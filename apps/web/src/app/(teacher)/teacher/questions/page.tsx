@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useApi } from '@/hooks/use-api'
 import { ImportPaperDialog, WriteQuestionDialog } from '@/components/questions/QuestionDialogs'
+import { MathText } from '@/components/math/MathText'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -91,7 +92,7 @@ function QuestionRow({
         {/* Content */}
         <div className="flex-1 min-w-0">
           <p className={`text-sm text-slate-800 font-medium leading-relaxed ${expanded ? '' : 'line-clamp-2'}`}>
-            {q.questionText}
+            <MathText>{q.questionText}</MathText>
           </p>
 
           {expanded && (
@@ -108,7 +109,7 @@ function QuestionRow({
                       }`}
                     >
                       <span className="font-mono w-4 flex-shrink-0">{opt.key}.</span>
-                      <span>{opt.text}</span>
+                      <span><MathText>{opt.text}</MathText></span>
                       {opt.key === q.correctAnswer && (
                         <svg className="ml-auto w-3.5 h-3.5 text-emerald-600 flex-shrink-0" fill="none"
                              stroke="currentColor" viewBox="0 0 24 24">
@@ -122,7 +123,7 @@ function QuestionRow({
               {!q.options && (
                 <div className="bg-emerald-50 border border-emerald-200 text-emerald-800
                                 text-xs rounded-lg px-3 py-2">
-                  <span className="font-semibold">Answer: </span>{q.correctAnswer}
+                  <span className="font-semibold">Answer: </span><MathText>{q.correctAnswer}</MathText>
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 pt-1">

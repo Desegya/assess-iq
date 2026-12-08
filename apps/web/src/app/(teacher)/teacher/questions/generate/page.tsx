@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { useApi } from '@/hooks/use-api'
+import { MathText } from '@/components/math/MathText'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -592,7 +593,7 @@ function QuestionCard({
           </div>
         </div>
 
-        <p className="text-sm text-slate-800 mt-2.5 font-medium leading-relaxed">{q.questionText}</p>
+        <p className="text-sm text-slate-800 mt-2.5 font-medium leading-relaxed"><MathText>{q.questionText}</MathText></p>
 
         {q.options && q.options.length > 0 && (
           <div className="mt-3 space-y-1.5">
@@ -606,7 +607,7 @@ function QuestionCard({
                 }`}
               >
                 <span className="font-mono text-xs w-4 flex-shrink-0">{opt.key}.</span>
-                <span>{opt.text}</span>
+                <span><MathText>{opt.text}</MathText></span>
                 {opt.key === q.correctAnswer && (
                   <span className="ml-auto text-xs text-emerald-600 font-semibold flex-shrink-0">correct</span>
                 )}
@@ -618,7 +619,7 @@ function QuestionCard({
         {!q.options && (
           <div className="mt-2.5 text-sm bg-emerald-50 border border-emerald-200
                           text-emerald-800 rounded-lg px-3 py-2">
-            <span className="font-semibold">Answer: </span>{q.correctAnswer}
+            <span className="font-semibold">Answer: </span><MathText>{q.correctAnswer}</MathText>
           </div>
         )}
 
@@ -636,7 +637,7 @@ function QuestionCard({
             </button>
             {expanded && (
               <p className="mt-1.5 text-xs text-slate-500 italic bg-slate-50 rounded-lg px-3 py-2">
-                {q.explanation}
+                <MathText>{q.explanation}</MathText>
               </p>
             )}
           </>

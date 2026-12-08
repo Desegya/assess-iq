@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, use } from 'react'
 import { useRouter } from 'next/navigation'
 import { useApi } from '@/hooks/use-api'
 import { ResultSettingsCard } from '@/components/assessments/ResultSettingsCard'
+import { MathText } from '@/components/math/MathText'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -489,7 +490,7 @@ export default function AssessmentDetailPage({
                       {aq.question.difficulty.charAt(0) + aq.question.difficulty.slice(1).toLowerCase()}
                     </span>
                   </div>
-                  <p className="text-sm text-slate-800 leading-relaxed">{aq.question.questionText}</p>
+                  <p className="text-sm text-slate-800 leading-relaxed"><MathText>{aq.question.questionText}</MathText></p>
                   {aq.question.options && (
                     <div className="mt-2 space-y-0.5">
                       {aq.question.options.map((opt: McqOption) => (
@@ -501,7 +502,7 @@ export default function AssessmentDetailPage({
                               : 'text-slate-500'
                           }`}
                         >
-                          {opt.key}. {opt.text}
+                          {opt.key}. <MathText>{opt.text}</MathText>
                           {opt.key === aq.question.correctAnswer && (
                             <svg className="ml-2 inline w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
@@ -784,7 +785,7 @@ export default function AssessmentDetailPage({
                           </span>
                         </div>
                         <p className="text-sm text-slate-800 line-clamp-2 leading-relaxed">
-                          {q.questionText}
+                          <MathText>{q.questionText}</MathText>
                         </p>
                       </div>
                     </label>

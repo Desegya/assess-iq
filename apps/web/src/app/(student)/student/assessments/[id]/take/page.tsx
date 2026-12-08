@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, use } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { useApi } from '@/hooks/use-api'
 import { Logo } from '@/components/ui/Logo'
+import { MathPreview, MathText } from '@/components/math/MathText'
 
 // ─── Proctoring lockdown ──────────────────────────────────────────────────────
 
@@ -506,7 +507,7 @@ export default function TakeTestPage({
 
             {/* Question text */}
             <p className="text-slate-900 text-lg font-semibold leading-relaxed mb-7">
-              {q.questionText}
+              <MathText>{q.questionText}</MathText>
             </p>
 
             {/* Answer options */}
@@ -536,7 +537,7 @@ export default function TakeTestPage({
                       </div>
                       <span className="text-sm font-mono text-slate-500 w-5 flex-shrink-0">{opt.key}.</span>
                       <span className={`text-sm flex-1 ${isSelected ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
-                        {opt.text}
+                        <MathText>{opt.text}</MathText>
                       </span>
                       <input
                         type="radio"
@@ -561,6 +562,9 @@ export default function TakeTestPage({
                            focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500
                            transition-all resize-none leading-relaxed"
               />
+            )}
+            {q.questionType !== 'MCQ' && q.questionType !== 'TRUE_FALSE' && (
+              <MathPreview text={currentAnswer.text} />
             )}
           </div>
 

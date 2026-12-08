@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Inter, Space_Grotesk } from 'next/font/google'
 import { Providers } from '@/components/providers'
 import { ProductTheme } from '@/components/product/ProductTheme'
+import 'katex/dist/katex.min.css'
 import '../styles/globals.css'
 
 const inter = Inter({

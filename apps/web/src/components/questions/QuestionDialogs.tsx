@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useApi } from '@/hooks/use-api'
 import { Notice } from '@/components/auth/FormParts'
+import { MathHint, MathPreview, MathText, hasMath } from '@/components/math/MathText'
 import {
   OPTION_KEYS,
   TEMPLATE_CSV,
@@ -141,6 +142,8 @@ export function WriteQuestionDialog({ courses, defaultCourseId, onClose, onSaved
       <div>
         <label htmlFor="qtext" className="mb-1.5 block text-sm font-medium text-slate-700">Question</label>
         <textarea id="qtext" rows={3} value={text} onChange={e => setText(e.target.value)} className="input-base" />
+        <MathHint />
+        <MathPreview text={text} />
       </div>
 
       {type === 'MCQ' && (
@@ -158,6 +161,14 @@ export function WriteQuestionDialog({ courses, defaultCourseId, onClose, onSaved
               )
             })}
           </div>
+          {options.some(hasMath) && (
+            <div className="mt-2 space-y-1 rounded-xl border border-violet-100 bg-violet-50/50 px-3 py-2 text-sm text-slate-800" aria-live="polite">
+              <span className="block text-[11px] font-semibold uppercase tracking-wide text-violet-700">Preview</span>
+              {options.map((opt, i) => opt.trim() && (
+                <div key={i} className="flex gap-2"><span className="font-mono text-slate-500">{OPTION_KEYS[i]}.</span><MathText>{opt}</MathText></div>
+              ))}
+            </div>
+          )}
           {options.length < 6 && (
             <button type="button" className="mt-2 text-xs font-medium text-violet-700" onClick={() => setOptions(o => [...o, ''])}>
               + Add option
@@ -181,6 +192,7 @@ export function WriteQuestionDialog({ courses, defaultCourseId, onClose, onSaved
             {type === 'THEORY' ? 'Model answer or marking guide' : 'Expected answer'}
           </label>
           <textarea id="model" rows={type === 'THEORY' ? 4 : 2} value={answer} onChange={e => setAnswer(e.target.value)} className="input-base" />
+          <MathPreview text={answer} />
           <p className="mt-1.5 text-xs text-slate-500">You mark written answers yourself after students submit.</p>
         </div>
       )}
@@ -197,6 +209,7 @@ export function WriteQuestionDialog({ courses, defaultCourseId, onClose, onSaved
         <div>
           <label htmlFor="explanation" className="mb-1.5 block text-sm font-medium text-slate-700">Explanation (optional)</label>
           <input id="explanation" value={explanation} onChange={e => setExplanation(e.target.value)} className="input-base" placeholder="Shown to students after the test, if you allow review" />
+          <MathPreview text={explanation} />
         </div>
       </div>
     </Dialog>

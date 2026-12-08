@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, use } from 'react'
 import { useApi } from '@/hooks/use-api'
+import { MathText } from '@/components/math/MathText'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -381,7 +382,7 @@ export default function ResultsPage({
                         </span>
                       )}
                     </div>
-                    <p className="text-sm text-slate-700 font-medium line-clamp-1">{q.questionText}</p>
+                    <p className="text-sm text-slate-700 font-medium line-clamp-1"><MathText>{q.questionText}</MathText></p>
                   </div>
 
                   <svg className={`w-4 h-4 text-slate-400 flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
@@ -394,7 +395,7 @@ export default function ResultsPage({
                 {isOpen && (
                   <div className="px-6 pb-5 bg-slate-50/40 border-t border-slate-50 animate-slide-up">
                     <p className="text-sm text-slate-800 font-medium leading-relaxed pt-3 mb-3">
-                      {q.questionText}
+                      <MathText>{q.questionText}</MathText>
                     </p>
 
                     {/* MCQ options */}
@@ -415,7 +416,7 @@ export default function ResultsPage({
                               }`}
                             >
                               <span className="font-mono text-xs w-4 flex-shrink-0">{opt.key}.</span>
-                              <span className="flex-1">{opt.text}</span>
+                              <span className="flex-1"><MathText>{opt.text}</MathText></span>
                               {isCorrectOpt && (
                                 <span className="text-xs text-emerald-600 font-semibold flex-shrink-0">correct</span>
                               )}
@@ -433,12 +434,12 @@ export default function ResultsPage({
                       <div className="space-y-2 mb-3">
                         {ans?.textAnswer && (
                           <div className="text-sm bg-blue-50 border border-blue-200 text-blue-800 rounded-xl px-3 py-2.5">
-                            <span className="font-semibold">Your answer: </span>{ans.textAnswer}
+                            <span className="font-semibold">Your answer: </span><MathText>{ans.textAnswer}</MathText>
                           </div>
                         )}
                         {q.correctAnswer !== undefined && (
                           <div className="text-sm bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-3 py-2.5">
-                            <span className="font-semibold">Model answer: </span>{q.correctAnswer}
+                            <span className="font-semibold">Model answer: </span><MathText>{q.correctAnswer}</MathText>
                           </div>
                         )}
                       </div>
@@ -453,7 +454,7 @@ export default function ResultsPage({
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                             d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                         </svg>
-                        {q.explanation}
+                        <MathText>{q.explanation}</MathText>
                       </div>
                     )}
                   </div>
