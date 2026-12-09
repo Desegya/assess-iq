@@ -131,7 +131,15 @@ export class BillingService {
     if (!this.paystack.verifyWebhook(rawBody, headers)) return { ok: false }
     const event = JSON.parse(rawBody!.toString('utf8')) as {
       event?: string
-      data?: { reference?: string; status?: string; amount?: number; currency?: string; channel?: string; paid_at?: string }
+      data?: {
+        reference?: string
+        status?: string
+        amount?: number
+        requested_amount?: number
+        currency?: string
+        channel?: string
+        paid_at?: string
+      }
     }
     if (event.event === 'charge.success' && event.data?.reference) {
       const d = event.data
@@ -139,6 +147,7 @@ export class BillingService {
         reference: d.reference!,
         status: d.status ?? 'success',
         amount: Number(d.amount),
+        requestedAmount: d.requested_amount === undefined ? null : Number(d.requested_amount),
         currency: d.currency ?? '',
         channel: d.channel ?? null,
         paidAt: d.paid_at ?? null,
@@ -162,9 +171,11 @@ export class BillingService {
     if (payment.status !== 'PENDING') return
 
     if (tx.status === 'success') {
-      if (tx.amount !== payment.amountKobo || tx.currency !== payment.currency) {
+      // When fees are passed on to the customer, amount includes them and requested_amount is our price
+      const price = tx.requestedAmount ?? tx.amount
+      if (price !== payment.amountKobo || tx.amount < payment.amountKobo || tx.currency !== payment.currency) {
         this.logger.error(
-          `event=paystack_amount_mismatch reference=${tx.reference} expected=${payment.amountKobo}${payment.currency} got=${tx.amount}${tx.currency}`,
+          `event=paystack_amount_mismatch reference=${tx.reference} expected=${payment.amountKobo}${payment.currency} got=${price}/${tx.amount}${tx.currency}`,
         )
         await this.prisma.payment.updateMany({
           where: { id: payment.id, status: 'PENDING' },

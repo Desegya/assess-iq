@@ -8,8 +8,10 @@ export interface PaystackTransaction {
   reference: string
   /** success, failed, abandoned, ongoing, pending, processing, queued, reversed */
   status: string
-  /** In kobo */
+  /** In kobo: what the customer paid, including any Paystack fee passed on to them */
   amount: number
+  /** In kobo: the price we asked for, before fees. Absent on some older events. */
+  requestedAmount: number | null
   currency: string
   channel: string | null
   paidAt: string | null
@@ -76,6 +78,7 @@ export class PaystackClient {
       reference: string
       status: string
       amount: number
+      requested_amount?: number
       currency: string
       channel?: string | null
       paid_at?: string | null
@@ -84,6 +87,7 @@ export class PaystackClient {
       reference: d.reference,
       status: d.status,
       amount: d.amount,
+      requestedAmount: d.requested_amount ?? null,
       currency: d.currency,
       channel: d.channel ?? null,
       paidAt: d.paid_at ?? null,

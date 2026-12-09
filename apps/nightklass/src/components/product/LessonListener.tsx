@@ -124,7 +124,8 @@ export function LessonListener({
       const data = await api.get<Speech>(`/learning/lessons/${lessonId}/speech`)
       setSpeech(data)
       const canUseNigerian = data.voice.available && (data.voice.premium || data.voice.remainingChars > 0)
-      setMode(canUseNigerian && data.voice.premium ? 'nigerian' : 'phone')
+      // Start in the Nigerian voice whenever it can be used; it falls back by itself when it can't
+      setMode(canUseNigerian ? 'nigerian' : 'phone')
       if (!canUseNigerian && data.voice.message && data.voice.reason !== 'not_configured') setNote(data.voice.message)
       return data
     } catch (err) {

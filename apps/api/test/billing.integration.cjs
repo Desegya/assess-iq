@@ -115,6 +115,18 @@ test('a signed webhook grants Premium once, and a second pass stacks after the f
   assert.equal(Math.round((until - passes[0].startsAt) / DAY), 150)
 })
 
+test('a payment where the customer also paid the Paystack fee still grants Premium', async () => {
+  const L = await learner('bill-fees')
+  const reference = await checkout(L, 'SEMESTER')
+  expectStatus(await webhook({ event: 'charge.success', data: { reference, status: 'success', amount: 517767, requested_amount: 500000, currency: 'NGN', channel: 'bank' } }), 200)
+  assert.equal((await prisma.payment.findUnique({ where: { reference } })).status, 'SUCCESS')
+
+  // Fees on top of the wrong price are still refused
+  const other = await checkout(L)
+  await webhook({ event: 'charge.success', data: { reference: other, status: 'success', amount: 20000, requested_amount: 10000, currency: 'NGN' } })
+  assert.equal((await prisma.payment.findUnique({ where: { reference: other } })).status, 'FAILED')
+})
+
 test('unsigned, forged or mismatched payments never grant Premium', async () => {
   const L = await learner('bill-forge')
   const reference = await checkout(L)
