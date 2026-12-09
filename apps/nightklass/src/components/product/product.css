@@ -2,18 +2,18 @@
   --nk-purple: #7545cf;
   --nk-tint: #f3edff;
   --nk-border: #eae6ef;
-  font-family: var(--product-sans), sans-serif;
+  font-family: var(--product-sans), var(--product-symbols), sans-serif;
   color: #241f2e;
   background: #fcfbfe;
   min-height: 100dvh;
 }
 .nk-product .font-heading {
-  font-family: var(--product-sans), sans-serif;
+  font-family: var(--product-sans), var(--product-symbols), sans-serif;
 }
 .nk-product h1,
 .nk-product h1.font-heading,
 .nk-product .product-display {
-  font-family: var(--product-serif), Georgia, serif;
+  font-family: var(--product-serif), Georgia, var(--product-symbols), serif;
   font-weight: 400;
   font-size: clamp(2.25rem, 3.8vw, 3.25rem);
   line-height: 1.12;

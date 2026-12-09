@@ -3,18 +3,18 @@
   --kwik-purple: #7545cf;
   --kwik-tint: #f3edff;
   --kwik-border: #eae6ef;
-  font-family: var(--product-sans), sans-serif;
+  font-family: var(--product-sans), var(--product-symbols), sans-serif;
   color: #241f2e;
   background: #fcfbfe;
   min-height: 100dvh;
 }
 .kwik-product .font-heading {
-  font-family: var(--product-sans), sans-serif;
+  font-family: var(--product-sans), var(--product-symbols), sans-serif;
 }
 .kwik-product h1,
 .kwik-product h1.font-heading,
 .kwik-product .product-display {
-  font-family: var(--product-serif), Georgia, serif;
+  font-family: var(--product-serif), Georgia, var(--product-symbols), serif;
   font-weight: 400;
   font-size: clamp(2.25rem, 3.8vw, 3.25rem);
   line-height: 1.12;
