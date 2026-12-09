@@ -98,6 +98,12 @@ export default function AdminLogin() {
                 </button>
               </div>
             </label>
+            <Link
+              href="/forgot-password"
+              className="-mt-2 inline-flex min-h-11 items-center text-xs font-medium text-violet-700 hover:underline"
+            >
+              Forgot password?
+            </Link>
             {error && (
               <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">
                 {error}
