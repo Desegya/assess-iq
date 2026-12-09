@@ -70,12 +70,13 @@ export class AiQuotaService {
     userBudget?: boolean
   }): Promise<string> {
     if (await this.isPaused()) throw new AiPausedException()
-    const [globalBudget, userBudgetUsd, adminBudgetUsd, userRequests, premiumBudgetUsd] = await Promise.all([
+    const [globalBudget, userBudgetUsd, adminBudgetUsd, userRequests, premiumBudgetUsd, premiumRequests] = await Promise.all([
       this.settings.get<number>('ai.globalDailyBudgetUsd'),
       this.settings.get<number>('ai.userDailyBudgetUsd'),
       this.settings.get<number>('ai.adminDailyBudgetUsd'),
       this.settings.get<number>('ai.userDailyRequests'),
       this.settings.get<number>('ai.premiumDailyBudgetUsd'),
+      this.settings.get<number>('ai.premiumDailyRequests'),
     ])
     const estimate = Math.max(0, input.estimateUsd)
     return this.prisma.$transaction(
@@ -92,7 +93,7 @@ export class AiQuotaService {
           // Premium learners get a larger allowance; it never drops below the free one
           const premium = !isAdmin && (await isPremium(tx, input.userId))
           const budget = isAdmin ? adminBudgetUsd : premium ? Math.max(premiumBudgetUsd, userBudgetUsd) : userBudgetUsd
-          const requestCap = isAdmin ? userRequests * 10 : premium ? userRequests * 5 : userRequests
+          const requestCap = isAdmin ? userRequests * 10 : premium ? Math.max(premiumRequests, userRequests) : userRequests
           const user = await this.totals(tx, input.userId)
           if (user.requests >= requestCap || user.cost + estimate > budget) {
             this.logger.warn(`event=ai_user_quota_reached userId=${input.userId} action=${input.action}`)

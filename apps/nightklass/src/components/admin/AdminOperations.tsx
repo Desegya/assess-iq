@@ -8,6 +8,7 @@ interface Setting {
   value: boolean | number | string
   overridden: boolean
   default: boolean | number | string
+  values?: readonly string[] | null
 }
 interface Summary {
   generatedAt: string
@@ -50,6 +51,9 @@ const LABELS: Record<string, string> = {
   'billing.semesterPriceNgn': 'Premium semester pass price (₦)',
   'billing.semesterDays': 'Semester pass length (days)',
   'ai.premiumDailyBudgetUsd': 'Premium learner AI budget per 24 h (USD)',
+  'ai.premiumDailyRequests': 'Premium learner AI requests per 24 h',
+  'premium.lessonVisuals': 'Who gets AI pictures in new lessons (premium / all / allowlist / off)',
+  'voice.name': 'Nigerian voice (changing it voices lessons afresh and uses credit again)',
   'voice.paused': 'Pause the Nigerian voice (read-aloud falls back to the phone voice)',
   'voice.premiumMonthlyChars': 'Nigerian voice per premium learner per month (characters; ~1,000 = 1 min)',
   'voice.freeMonthlyChars': 'Nigerian voice taster per free learner per month (characters)',
@@ -130,10 +134,19 @@ export function AdminOperations() {
                   <button className="btn-secondary" onClick={() => setSetting(s.key, !s.value)}>
                     {s.value ? 'On — turn off' : 'Off — turn on'}
                   </button>
-                ) : s.key === 'exam.access' ? (
-                  <button className="btn-secondary" onClick={() => setSetting(s.key, s.value === 'OPEN' ? 'COHORT' : 'OPEN')}>
-                    {String(s.value)} — switch to {s.value === 'OPEN' ? 'COHORT' : 'OPEN'}
-                  </button>
+                ) : s.values ? (
+                  <select
+                    className="input-base !w-auto"
+                    value={String(s.value)}
+                    aria-label={LABELS[s.key] ?? s.key}
+                    onChange={(e) => void setSetting(s.key, e.target.value)}
+                  >
+                    {s.values.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
                 ) : (
                   <form
                     className="flex gap-2"

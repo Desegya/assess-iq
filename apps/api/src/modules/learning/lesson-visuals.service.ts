@@ -8,6 +8,7 @@ import { LessonIllustrationsService } from './lesson-illustrations.service'
 import { canGenerateLessonVisuals } from './lesson-visuals'
 import { PrismaService } from '../prisma/prisma.service'
 import { isPremium } from '../billing/premium'
+import { RuntimeSettingsService } from '../operations/runtime-settings.service'
 
 @Injectable()
 export class LessonVisualsService {
@@ -18,11 +19,14 @@ export class LessonVisualsService {
     private readonly ai: AiService,
     private readonly storage: StorageService,
     private readonly prisma?: PrismaService,
+    private readonly settings?: RuntimeSettingsService,
   ) {}
 
-  /** LESSON_VISUALS_ACCESS: premium (default: Premium learners only), all, off or allowlist. */
+  /** Owner setting premium.lessonVisuals: premium (default), all, allowlist or off. */
   async canGenerate(userId: string) {
-    const access = this.config.get<string>('LESSON_VISUALS_ACCESS', 'premium')
+    const access = this.settings
+      ? await this.settings.get<string>('premium.lessonVisuals')
+      : this.config.get<string>('LESSON_VISUALS_ACCESS', 'premium')
     return canGenerateLessonVisuals(
       access,
       userId,

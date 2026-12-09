@@ -22,9 +22,24 @@ export const SETTINGS = {
   'billing.semesterPriceNgn': { env: 'BILLING_SEMESTER_PRICE_NGN', type: 'number', default: 5000, min: 100, max: 1_000_000 },
   'billing.semesterDays': { env: 'BILLING_SEMESTER_DAYS', type: 'number', default: 120, min: 30, max: 366 },
   'ai.premiumDailyBudgetUsd': { env: 'AI_PREMIUM_DAILY_BUDGET_USD', type: 'number', default: 2, min: 0, max: 100 },
+  'ai.premiumDailyRequests': { env: 'AI_PREMIUM_DAILY_REQUESTS', type: 'number', default: 1000, min: 0, max: 10000 },
+  // Who gets new AI pictures in lessons. Saved pictures stay visible to every reader.
+  'premium.lessonVisuals': {
+    env: 'LESSON_VISUALS_ACCESS',
+    type: 'enum',
+    values: ['premium', 'all', 'allowlist', 'off'],
+    default: 'premium',
+  },
   // Premium (Nigerian) voice for lesson read-aloud, counted in characters spoken per calendar month (UTC).
   // About 1,000 characters is one minute of audio. Phone-voice read-aloud is free and unlimited.
   'voice.paused': { env: 'VOICE_PAUSED', type: 'boolean', default: false },
+  // YarnGPT voice (GET /api/v1/voices). Changing it voices parts afresh, spending credit again.
+  'voice.name': {
+    env: 'YARNGPT_VOICE',
+    type: 'enum',
+    values: ['idera', 'zainab', 'osagie', 'femi', 'adaora', 'emma', 'regina', 'jude', 'chinenye', 'remi', 'umar', 'mary', 'adam', 'wura', 'tayo', 'nonso'],
+    default: 'idera',
+  },
   'voice.premiumMonthlyChars': { env: 'VOICE_PREMIUM_MONTHLY_CHARS', type: 'number', default: 15_000, min: 0, max: 10_000_000 },
   'voice.freeMonthlyChars': { env: 'VOICE_FREE_MONTHLY_CHARS', type: 'number', default: 1500, min: 0, max: 10_000_000 },
   'voice.globalMonthlyChars': { env: 'VOICE_GLOBAL_MONTHLY_CHARS', type: 'number', default: 60_000, min: 0, max: 100_000_000 },

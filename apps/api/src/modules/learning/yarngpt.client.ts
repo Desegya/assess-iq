@@ -39,11 +39,6 @@ export class YarnGptClient {
     return this.config.get<string>('YARNGPT_API_KEY', '')
   }
 
-  /** The voice id from GET /voices; empty uses YarnGPT's default voice. */
-  get voice() {
-    return this.config.get<string>('YARNGPT_VOICE', '') || 'default'
-  }
-
   /** Null when the voice can be tried now. */
   outage(): VoiceOutage | null {
     if (!this.key) return 'not_configured'
@@ -99,14 +94,14 @@ export class YarnGptClient {
   }
 
   /** Starts a job. The idempotency key makes a retried request bill only once. */
-  async createJob(text: string, idempotencyKey: string): Promise<string> {
+  async createJob(text: string, voice: string, idempotencyKey: string): Promise<string> {
     const body = await this.call<{ job_id: string }>('/tts', {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify({
         text,
         output_format: 'mp3',
-        ...(this.voice !== 'default' ? { voice: this.voice } : {}),
+        voice,
       }),
     })
     return body.job_id

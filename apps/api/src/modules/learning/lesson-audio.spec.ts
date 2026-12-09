@@ -67,10 +67,10 @@ function setup(opts: { premium?: boolean; settings?: Record<string, unknown> } =
     'voice.premiumMonthlyChars': 6000,
     'voice.freeMonthlyChars': 1500,
     'voice.globalMonthlyChars': 50000,
+    'voice.name': 'idera',
     ...opts.settings,
   }
   const yarn = {
-    voice: 'idera',
     outageValue: null as string | null,
     jobs: [] as string[],
     state: { state: 'running' } as any,

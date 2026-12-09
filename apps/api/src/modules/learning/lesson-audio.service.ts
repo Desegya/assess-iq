@@ -95,7 +95,7 @@ export class LessonAudioService {
   /** The words to read, plus whether the Nigerian voice can be used for them. */
   async overview(lessonId: string, user: AuthUser) {
     const script = await this.script(lessonId, user)
-    const voice = this.yarn.voice
+    const voice = await this.settings.get<string>('voice.name')
     const hashes = script.blocks.map((b) => blockHash(b, voice))
     const [ready, allowance, blocked] = await Promise.all([
       this.prisma.lessonAudioClip.findMany({
@@ -128,7 +128,7 @@ export class LessonAudioService {
     const script = await this.script(lessonId, user)
     const block = script.blocks.find((b) => b.id === blockId)
     if (!block) throw new NotFoundException('That part of the lesson has nothing to read')
-    const voice = this.yarn.voice
+    const voice = await this.settings.get<string>('voice.name')
     const key = { lessonId, blockId, textHash: blockHash(block, voice), voice }
 
     let clip = await this.prisma.lessonAudioClip.findUnique({ where: { lessonId_blockId_textHash_voice: key } })
@@ -171,7 +171,7 @@ export class LessonAudioService {
 
     try {
       // The clip id is the idempotency key: a retried request is billed once
-      const jobId = await this.yarn.createJob(text, clip.id)
+      const jobId = await this.yarn.createJob(text, voice, clip.id)
       await this.prisma.lessonAudioClip.update({ where: { id: clip.id }, data: { jobId } })
       this.logger.log(`event=voice_job_started clip=${clip.id} chars=${text.length} user=${user.id}`)
       return { status: 'pending' }
