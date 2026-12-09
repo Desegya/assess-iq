@@ -20,9 +20,9 @@ export class LessonVisualsService {
     private readonly prisma?: PrismaService,
   ) {}
 
-  /** LESSON_VISUALS_ACCESS: all (default), premium (premium learners only) or allowlist. */
+  /** LESSON_VISUALS_ACCESS: premium (default: Premium learners only), all, off or allowlist. */
   async canGenerate(userId: string) {
-    const access = this.config.get<string>('LESSON_VISUALS_ACCESS', 'all')
+    const access = this.config.get<string>('LESSON_VISUALS_ACCESS', 'premium')
     return canGenerateLessonVisuals(
       access,
       userId,

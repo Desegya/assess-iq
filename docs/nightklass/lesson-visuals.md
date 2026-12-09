@@ -9,7 +9,7 @@ New lessons can include up to two visuals beside the sections they explain. The 
 
 ## Access and rollout
 
-`LESSON_VISUALS_ACCESS` defaults to `all` while Nightklass is not monetized. Use `off` to stop new visual generation, or `allowlist` with comma-separated `LESSON_VISUALS_ALLOWED_USER_IDS` for a restricted rollout. Unknown values deny access. This is a server-side generation gate, **not a billing integration**. Connect `LessonVisualsService.canGenerate` to verified premium entitlements when subscriptions launch. Previously saved visuals remain readable by authorized lesson readers.
+`LESSON_VISUALS_ACCESS` defaults to `premium`: only learners with an active Premium pass (see the billing module) can generate new visuals. Use `all` to open generation to everyone, `off` to stop new visual generation, or `allowlist` with comma-separated `LESSON_VISUALS_ALLOWED_USER_IDS` for a restricted rollout. Unknown values deny access. Previously saved visuals remain readable by authorized lesson readers.
 
 `LESSON_ILLUSTRATIONS_ENABLED=false` disables paid raster calls while keeping process diagrams. Illustrations use the existing `OPENAI_API_KEY`; the account must have access to the configured image model. No database migration is needed: media metadata lives in lesson JSON and files use existing private local/R2 storage.
 

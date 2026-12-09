@@ -25,9 +25,9 @@ export const SETTINGS = {
   // Premium (Nigerian) voice for lesson read-aloud, counted in characters spoken per calendar month (UTC).
   // About 1,000 characters is one minute of audio. Phone-voice read-aloud is free and unlimited.
   'voice.paused': { env: 'VOICE_PAUSED', type: 'boolean', default: false },
-  'voice.premiumMonthlyChars': { env: 'VOICE_PREMIUM_MONTHLY_CHARS', type: 'number', default: 6000, min: 0, max: 10_000_000 },
+  'voice.premiumMonthlyChars': { env: 'VOICE_PREMIUM_MONTHLY_CHARS', type: 'number', default: 15_000, min: 0, max: 10_000_000 },
   'voice.freeMonthlyChars': { env: 'VOICE_FREE_MONTHLY_CHARS', type: 'number', default: 1500, min: 0, max: 10_000_000 },
-  'voice.globalMonthlyChars': { env: 'VOICE_GLOBAL_MONTHLY_CHARS', type: 'number', default: 50_000, min: 0, max: 100_000_000 },
+  'voice.globalMonthlyChars': { env: 'VOICE_GLOBAL_MONTHLY_CHARS', type: 'number', default: 60_000, min: 0, max: 100_000_000 },
 } as const
 
 export type SettingKey = keyof typeof SETTINGS
