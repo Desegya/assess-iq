@@ -1,6 +1,7 @@
 import { AuthGuard } from '@/components/auth/AuthGuard'
 import { AppShell, type NavSection } from '@/components/layout/AppShell'
 import { ICONS } from '@/components/layout/icons'
+import { AdminLink } from '@/components/admin/AdminLink'
 
 const SECTIONS: NavSection[] = [
   {
@@ -34,12 +35,15 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
         roleLabel="Lecturer"
         sections={SECTIONS}
         aside={
+          <>
+          <AdminLink />
           <div className="rounded-2xl border border-[#eee5fa] bg-[#faf7ff] p-4">
             <p className="product-display !text-[24px]">One link per class.</p>
             <p className="mt-1 text-xs leading-relaxed text-[#6d6378]">
               Students join with it, then every test you publish for that class shows up for them.
             </p>
           </div>
+          </>
         }
       >
         {children}

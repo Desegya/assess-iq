@@ -21,6 +21,7 @@ import { StudyModule } from './modules/study/study.module'
 import { LearningModule } from './modules/learning/learning.module'
 import { GpaModule } from './modules/gpa/gpa.module'
 import { AdminModule } from './modules/admin/admin.module'
+import { KwikevalAdminModule } from './modules/kwikeval-admin/kwikeval-admin.module'
 import { PrismaModule } from './modules/prisma/prisma.module'
 import { EmailModule } from './modules/email/email.module'
 import { OperationsModule } from './modules/operations/operations.module'
@@ -65,6 +66,7 @@ import { RuntimeSettingsModule } from './modules/operations/runtime-settings.mod
     LearningModule,
     GpaModule,
     AdminModule,
+    KwikevalAdminModule,
   ],
 })
 export class AppModule {}

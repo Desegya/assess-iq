@@ -305,6 +305,8 @@ model User {
   gpaEntries     GpaEntry[]    @relation("GpaEntryStudent")
   nightklassAdmin NightklassAdmin?
   adminAuditLogs NightklassAdminAudit[]
+  kwikevalAdmin  KwikevalAdmin?
+  kwikevalAuditLogs KwikevalAdminAudit[]
   emailTokens    EmailToken[]
   examCohort     ExamCohortMember?
   questionExposures ExamQuestionExposure[]
@@ -1307,4 +1309,37 @@ model ExamQuestionReport {
   @@unique([reporterId, questionId])
   @@index([status, createdAt])
   @@map("exam_question_reports")
+}
+
+// ─── KwikEval platform administration ────────────────────────────────────────
+// Separate from UserRole.SUPER_ADMIN on purpose: a grant opens only the admin
+// console, never other lecturers' classes, tests or answer keys.
+
+enum KwikevalAdminRole {
+  ADMIN
+  OWNER
+}
+
+model KwikevalAdmin {
+  userId    String            @id
+  role      KwikevalAdminRole @default(ADMIN)
+  createdAt DateTime          @default(now())
+  user      User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@map("kwikeval_admins")
+}
+
+/// Every KwikEval admin action, with the reason given. Never updated or deleted.
+model KwikevalAdminAudit {
+  id           String   @id @default(cuid())
+  actorId      String
+  action       String
+  resourceType String
+  resourceId   String
+  metadata     Json     @default("{}")
+  createdAt    DateTime @default(now())
+  actor        User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([createdAt])
+  @@index([resourceType, resourceId])
+  @@index([actorId])
+  @@map("kwikeval_admin_audits")
 }

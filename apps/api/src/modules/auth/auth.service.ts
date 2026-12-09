@@ -234,7 +234,8 @@ export class AuthService {
       if (!live) throw expired()
     }
 
-    if (stored.user.organizationId === null && ['SUSPENDED', 'INACTIVE'].includes(stored.user.status)) {
+    // Login refuses these accounts, so refresh must too (KwikEval lecturers included)
+    if (['SUSPENDED', 'INACTIVE'].includes(stored.user.status)) {
       throw new UnauthorizedException('Account is unavailable')
     }
 
