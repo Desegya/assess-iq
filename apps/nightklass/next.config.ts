@@ -8,6 +8,7 @@ const apiOrigin = (() => {
   }
 })()
 const dev = process.env.NODE_ENV !== 'production'
+const storageOrigins = 'https://*.r2.cloudflarestorage.com'
 
 // Next.js App Router injects inline bootstrap scripts, so script-src needs
 // 'unsafe-inline' unless every page becomes dynamic for nonces. The policy
@@ -17,8 +18,10 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  // YouTube thumbnails for recommended videos; data: for inline icons.
-  "img-src 'self' data: blob: https://i.ytimg.com",
+  // YouTube thumbnails for recommended videos; data: for inline icons. Lesson pictures
+  // and read-aloud audio are short-lived signed links from the API or R2 storage.
+  `img-src 'self' data: blob: https://i.ytimg.com ${apiOrigin} ${storageOrigins}`,
+  `media-src 'self' blob: ${apiOrigin} ${storageOrigins}`,
   "font-src 'self' data:",
   `connect-src 'self' ${apiOrigin}${dev ? ' ws: http://localhost:* http://127.0.0.1:*' : ''}`,
   // Downloads open short-lived signed storage links in a new tab.

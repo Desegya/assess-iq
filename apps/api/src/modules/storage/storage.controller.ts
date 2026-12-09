@@ -24,7 +24,8 @@ export class StorageController {
     res.setHeader('Cache-Control', 'private, no-store')
     // The signature is the permission; the Nightklass and KwikEval sites (other origins) embed these files, e.g. lesson audio
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
-    res.setHeader('Content-Disposition', 'attachment')
+    // Audio and pictures play or show in place; everything else (documents) downloads
+    res.setHeader('Content-Disposition', /\.(mp3|png|jpe?g|webp)$/i.test(key) ? 'inline' : 'attachment')
     res.sendFile(path, (err) => {
       if (err && !res.headersSent) res.status(404).json({ statusCode: 404, message: 'File not found' })
     })
