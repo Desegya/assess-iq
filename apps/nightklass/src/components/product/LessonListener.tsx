@@ -115,6 +115,11 @@ export function LessonListener({
 
   useEffect(() => {
     setPhoneSupported('speechSynthesis' in window)
+    // Phones load their voice list late; ask early so the first play has it
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices()
+      window.speechSynthesis.addEventListener?.('voiceschanged', () => window.speechSynthesis.getVoices())
+    }
     const s = Number(localStorage.getItem(SPEED_KEY))
     if (SPEEDS.includes(s)) setSpeed(s)
   }, [])
@@ -254,22 +259,44 @@ export function LessonListener({
   function speakPhone(blocks: Block[], i: number, token: number) {
     const synth = window.speechSynthesis
     const block = blocks[i]!
-    const voice = pickVoice()
+    let voice = pickVoice()
+    let failures = 0
     const say = () => {
+      if (run.current !== token) return
       setSentenceShown(sentence.current)
       savePlace()
       const u = new SpeechSynthesisUtterance(block.sentences[sentence.current])
+      // Without a known voice, leave the language to the phone: asking for one it lacks is silent
       if (voice) {
         u.voice = voice
         u.lang = voice.lang
-      } else u.lang = 'en-NG'
+      }
       u.rate = speedRef.current
+      let started = false
+      u.onstart = () => {
+        started = true
+        failures = 0
+      }
       u.onend = next
       u.onerror = (e) => {
         if (run.current !== token || e.error === 'interrupted' || e.error === 'canceled') return
-        next()
+        failures++
+        if (failures === 1) {
+          // Try the same sentence once more with the phone's default voice
+          voice = null
+          return void setTimeout(say, 50)
+        }
+        setPlaying(false)
+        setNote('Your phone could not read this aloud. Check that it has a text-to-speech voice installed.')
       }
+      const sentenceAt = sentence.current
       synth.speak(u)
+      // Some phones stay silent with no error (for example an iPhone on silent mode)
+      window.setTimeout(() => {
+        if (run.current === token && !started && !synth.speaking && sentence.current === sentenceAt) {
+          setNote('Nothing to hear? Turn your volume up and switch off silent mode, then press play again.')
+        }
+      }, 2500)
     }
     const next = () => {
       if (run.current !== token) return
@@ -277,8 +304,12 @@ export function LessonListener({
       if (sentence.current < block.sentences.length) say()
       else advance(blocks, i, token)
     }
-    synth.cancel()
-    say()
+    synth.resume() // Chrome can be left paused, which silences everything after
+    if (synth.speaking || synth.pending) {
+      // Chrome drops speech queued straight after cancel; give it a moment
+      synth.cancel()
+      window.setTimeout(say, 120)
+    } else say()
   }
 
   async function nigerianAudio(blockId: string, ready: boolean, token: number): Promise<BlockAudio> {
@@ -465,7 +496,12 @@ export function LessonListener({
   function chooseMode(next: VoiceMode) {
     setMode(next)
     setNote('')
+    // Drop any clip from the other voice, so Play uses the voice just chosen
     if (playing) start(index, next)
+    else {
+      stopSound()
+      seekTo.current = 0
+    }
   }
 
   function chooseSpeed(next: number) {
