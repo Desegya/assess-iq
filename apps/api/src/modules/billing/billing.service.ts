@@ -127,11 +127,8 @@ export class BillingService {
   // ─── Webhook ──────────────────────────────────────────────────────────────
 
   /** Paystack webhook. Only signed requests are acted on; unknown events are ignored. */
-  async webhook(rawBody: Buffer | undefined, signature: string | undefined) {
-    if (!this.paystack.isValidSignature(rawBody, signature)) {
-      this.logger.warn('event=paystack_webhook_rejected reason=signature')
-      return { ok: false }
-    }
+  async webhook(rawBody: Buffer | undefined, headers: Record<string, string | string[] | undefined>) {
+    if (!this.paystack.verifyWebhook(rawBody, headers)) return { ok: false }
     const event = JSON.parse(rawBody!.toString('utf8')) as {
       event?: string
       data?: { reference?: string; status?: string; amount?: number; currency?: string; channel?: string; paid_at?: string }

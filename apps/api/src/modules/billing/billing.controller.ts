@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Req } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import type { Request } from 'express'
 import { AuthUser } from '@assessiq/types'
@@ -40,7 +40,7 @@ export class BillingController {
   @Public()
   @Post('paystack/webhook')
   @HttpCode(200)
-  webhook(@Req() req: Request & { rawBody?: Buffer }, @Headers('x-paystack-signature') signature?: string) {
-    return this.billing.webhook(req.rawBody, signature)
+  webhook(@Req() req: Request & { rawBody?: Buffer }) {
+    return this.billing.webhook(req.rawBody, req.headers)
   }
 }

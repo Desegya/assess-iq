@@ -90,10 +90,80 @@ export class PaystackClient {
     }
   }
 
-  /** Paystack signs each webhook body with HMAC-SHA512 of the secret key. */
-  isValidSignature(rawBody: Buffer | undefined, signature: string | undefined) {
-    if (!this.isConfigured() || !rawBody || !signature || !/^[0-9a-f]{128}$/i.test(signature)) return false
-    const expected = createHmac('sha512', this.secret).update(rawBody).digest()
-    return timingSafeEqual(expected, Buffer.from(signature, 'hex'))
+  /**
+   * Checks that a webhook really came from Paystack. Two signing styles are accepted,
+   * because Paystack's newer webhook endpoints come with their own whsec_ signing secret:
+   *  - classic: x-paystack-signature = hex HMAC-SHA512 of the raw body
+   *  - Standard Webhooks: webhook-id / webhook-timestamp / webhook-signature ("v1,<base64>"),
+   *    HMAC-SHA256 of "id.timestamp.body", timestamp within 5 minutes
+   * Keys tried: PAYSTACK_WEBHOOK_SECRET (as given, without its prefix, and base64-decoded)
+   * and PAYSTACK_SECRET_KEY. Every candidate needs one of those secrets, so none is weaker.
+   */
+  verifyWebhook(rawBody: Buffer | undefined, headers: Record<string, string | string[] | undefined>) {
+    if (!rawBody) return false
+    const header = (name: string) => {
+      const value = headers[name]
+      return Array.isArray(value) ? value[0] : value
+    }
+    const keys = this.webhookKeys()
+    if (!keys.length) return false
+
+    const classic = header('x-paystack-signature')
+    if (classic && /^[0-9a-f]{128}$/i.test(classic)) {
+      const given = Buffer.from(classic, 'hex')
+      for (const [label, key] of keys) {
+        if (safeEqual(createHmac('sha512', key).update(rawBody).digest(), given)) {
+          this.logger.log(`event=paystack_webhook_verified scheme=classic key=${label}`)
+          return true
+        }
+      }
+    }
+
+    const id = header('webhook-id')
+    const timestamp = header('webhook-timestamp')
+    const signatures = header('webhook-signature')
+    if (id && timestamp && signatures && /^\d{1,12}$/.test(timestamp)) {
+      if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
+        this.logger.warn('event=paystack_webhook_rejected reason=stale_timestamp')
+        return false
+      }
+      const given = signatures
+        .split(' ')
+        .map((s) => s.split(','))
+        .filter(([version, sig]) => version === 'v1' && sig)
+        .map(([, sig]) => Buffer.from(sig!, 'base64'))
+      const signed = Buffer.concat([Buffer.from(`${id}.${timestamp}.`), rawBody])
+      for (const [label, key] of keys) {
+        const expected = createHmac('sha256', key).update(signed).digest()
+        if (given.some((g) => safeEqual(expected, g))) {
+          this.logger.log(`event=paystack_webhook_verified scheme=standard key=${label}`)
+          return true
+        }
+      }
+    }
+
+    const present = ['x-paystack-signature', 'webhook-id', 'webhook-timestamp', 'webhook-signature'].filter((h) => header(h))
+    this.logger.warn(`event=paystack_webhook_rejected reason=signature headers=${present.join('|') || 'none'}`)
+    return false
   }
+
+  private webhookKeys(): [string, Buffer][] {
+    const keys: [string, Buffer][] = []
+    const webhook = this.config.get<string>('PAYSTACK_WEBHOOK_SECRET', '').trim()
+    if (webhook) {
+      keys.push(['webhook_full', Buffer.from(webhook)])
+      const bare = webhook.replace(/^whsec_/, '')
+      if (bare !== webhook) {
+        keys.push(['webhook_bare', Buffer.from(bare)])
+        const decoded = Buffer.from(bare, 'base64')
+        if (decoded.length >= 16) keys.push(['webhook_base64', decoded])
+      }
+    }
+    if (this.secret) keys.push(['secret_key', Buffer.from(this.secret)])
+    return keys
+  }
+}
+
+function safeEqual(a: Buffer, b: Buffer) {
+  return a.length === b.length && timingSafeEqual(a, b)
 }
