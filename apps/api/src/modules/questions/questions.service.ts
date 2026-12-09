@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
+import { describeCourse } from '../courses/describe-course'
 import { AiService } from '../ai/ai.service'
 import { AuthUser, UserRole, QuestionType } from '@assessiq/types'
 import { GenerateQuestionsDto } from './dto/generate-questions.dto'
@@ -45,8 +46,15 @@ export class QuestionsService {
       throw new BadRequestException('Document has no extracted text')
     }
 
-    // 2. Call Claude
+    // 2. Generate, pitched at the class this file belongs to
+    const course = doc.courseId
+      ? await this.prisma.course.findUnique({
+          where: { id: doc.courseId },
+          select: { title: true, subject: true, courseCode: true, level: true, semester: true, examSubjectKey: true, description: true },
+        })
+      : null
     const rawQuestions = await this.ai.generateQuestions(doc.extractedText, {
+      courseContext: course ? describeCourse(course) : undefined,
       count: dto.count,
       types: dto.types,
       difficulty: dto.difficulty,

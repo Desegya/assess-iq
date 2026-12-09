@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useApi } from '@/hooks/use-api'
 import { MathText } from './MathText'
+import { ChatMarkdown } from './ChatMarkdown'
 
 type AnswerSource = 'ai' | 'lesson' | 'general' | 'fallback'
 interface Message {
@@ -259,7 +260,11 @@ export function StudyQuestions({
                 <p className="mb-1 text-xs font-semibold text-slate-500">
                   {message.role === 'user' ? 'You' : SOURCE_LABEL[message.source ?? 'general']}
                 </p>
-                <MathText>{message.content}</MathText>
+                {message.role === 'user' ? (
+                  <MathText>{message.content}</MathText>
+                ) : (
+                  <ChatMarkdown>{message.content}</ChatMarkdown>
+                )}
               </div>
             ))}
             {sending && (

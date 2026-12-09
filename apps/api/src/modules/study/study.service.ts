@@ -555,6 +555,7 @@ export class StudyService {
         organizationId: user.organizationId ?? undefined,
         documentId: doc?.id ?? topic.id,
         groundedInMaterial: !!doc,
+        courseContext: describeCourse(course),
       })
       raw = raw.filter(q => types.includes(q.type as QuestionType) && q.questionText && q.correctAnswer)
       if (raw.length === 0) throw new Error('No usable questions returned')
