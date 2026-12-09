@@ -44,6 +44,16 @@ const LABELS: Record<string, string> = {
   'ai.globalDailyBudgetUsd': 'Total AI budget per 24 h (USD)',
   'exam.access': 'WAEC/JAMB access (COHORT = invited learners only)',
   'exam.newAttemptsPaused': 'Pause new mock starts (in-progress mocks can finish)',
+  'billing.salesPaused': 'Pause Premium sales (people who already paid keep their Premium)',
+  'billing.monthDays': 'Monthly pass length (days)',
+  'billing.monthPriceNgn': 'Premium monthly pass price (₦)',
+  'billing.semesterPriceNgn': 'Premium semester pass price (₦)',
+  'billing.semesterDays': 'Semester pass length (days)',
+  'ai.premiumDailyBudgetUsd': 'Premium learner AI budget per 24 h (USD)',
+  'voice.paused': 'Pause the Nigerian voice (read-aloud falls back to the phone voice)',
+  'voice.premiumMonthlyChars': 'Nigerian voice per premium learner per month (characters; ~1,000 = 1 min)',
+  'voice.freeMonthlyChars': 'Nigerian voice taster per free learner per month (characters)',
+  'voice.globalMonthlyChars': 'Nigerian voice for everyone per month (characters; protects YarnGPT credits)',
 }
 const ATTENTION: Record<string, string> = {
   attemptsPastExpiryNotFinalized: 'Mocks past their deadline but not finalized',

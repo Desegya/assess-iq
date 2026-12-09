@@ -21,6 +21,30 @@ export interface AdminUser {
   _count: { ownedCourses: number; studyPlans: number; studySessions: number; flashcards: number }
   courses: SummaryCourse[]
   sessions: { id: string; status: string; scheduledDate: string; course: { title: string } }[]
+  premium: {
+    active: boolean
+    until: string | null
+    passes: {
+      id: string
+      plan: string | null
+      source: 'PAYSTACK' | 'ADMIN'
+      startsAt: string
+      endsAt: string
+      revokedAt: string | null
+      note: string | null
+      grantedBy: { name: string } | null
+    }[]
+    payments: {
+      reference: string
+      plan: string
+      amountKobo: number
+      status: string
+      channel: string | null
+      paidAt: string | null
+      createdAt: string
+      failureReason: string | null
+    }[]
+  }
 }
 export interface AdminTopic {
   id: string

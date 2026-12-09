@@ -6,6 +6,8 @@ import { AiService, type LessonContent } from '../ai/ai.service'
 import { StorageService } from '../storage/storage.service'
 import { LessonIllustrationsService } from './lesson-illustrations.service'
 import { canGenerateLessonVisuals } from './lesson-visuals'
+import { PrismaService } from '../prisma/prisma.service'
+import { isPremium } from '../billing/premium'
 
 @Injectable()
 export class LessonVisualsService {
@@ -15,13 +17,17 @@ export class LessonVisualsService {
     private readonly illustrations: LessonIllustrationsService,
     private readonly ai: AiService,
     private readonly storage: StorageService,
+    private readonly prisma?: PrismaService,
   ) {}
 
-  canGenerate(userId: string) {
+  /** LESSON_VISUALS_ACCESS: all (default), premium (premium learners only) or allowlist. */
+  async canGenerate(userId: string) {
+    const access = this.config.get<string>('LESSON_VISUALS_ACCESS', 'all')
     return canGenerateLessonVisuals(
-      this.config.get<string>('LESSON_VISUALS_ACCESS', 'all'),
+      access,
       userId,
       this.config.get<string>('LESSON_VISUALS_ALLOWED_USER_IDS', ''),
+      access === 'premium' && !!this.prisma && (await isPremium(this.prisma, userId)),
     )
   }
 
@@ -29,7 +35,7 @@ export class LessonVisualsService {
     content: LessonContent,
     context: { userId: string; organizationId?: string; relatedEntityId: string },
   ): Promise<LessonVisual[]> {
-    if (!this.canGenerate(context.userId)) return []
+    if (!(await this.canGenerate(context.userId))) return []
     const visuals: LessonVisual[] = []
     for (const plan of content.visualPlans ?? []) {
       const { imagePrompt: _, ...visual } = plan

@@ -76,6 +76,14 @@ export class LessonsService {
     }
   }
 
+  /** A lesson the user may read, without sources; for read-aloud. */
+  async readableLesson(lessonId: string, user: AuthUser) {
+    const lesson = await this.prisma.topicLesson.findUnique({ where: { id: lessonId } })
+    if (!lesson) throw new NotFoundException('Lesson not found')
+    await this.loadTopic(lesson.topicId, user)
+    return lesson
+  }
+
   async getVersion(lessonId: string, user: AuthUser) {
     const lesson = await this.prisma.topicLesson.findUnique({ where: { id: lessonId } })
     if (!lesson) throw new NotFoundException('Lesson not found')
@@ -118,7 +126,7 @@ export class LessonsService {
           relatedEntityId: topic.id,
           mode,
           feedback: dto.feedback,
-          visualsEnabled: this.visuals.canGenerate(user.id),
+          visualsEnabled: await this.visuals.canGenerate(user.id),
         },
       )
       content = sanitizeLesson(raw, new Set(excerpts.map(e => e.id)))

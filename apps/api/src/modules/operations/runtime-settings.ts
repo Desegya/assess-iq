@@ -14,6 +14,20 @@ export const SETTINGS = {
   'exam.access': { env: 'EXAM_ACCESS', type: 'enum', values: ['OPEN', 'COHORT'], default: 'COHORT' },
   // Emergency brake: blocks new mock/paper starts; in-progress attempts can still be saved and submitted.
   'exam.newAttemptsPaused': { env: 'EXAM_NEW_ATTEMPTS_PAUSED', type: 'boolean', default: false },
+  // Premium passes. A price change applies to new checkouts only; started ones keep their price.
+  // Stops new purchases; payments already made still settle
+  'billing.salesPaused': { env: 'BILLING_SALES_PAUSED', type: 'boolean', default: false },
+  'billing.monthDays': { env: 'BILLING_MONTH_DAYS', type: 'number', default: 30, min: 7, max: 62 },
+  'billing.monthPriceNgn': { env: 'BILLING_MONTH_PRICE_NGN', type: 'number', default: 1500, min: 100, max: 1_000_000 },
+  'billing.semesterPriceNgn': { env: 'BILLING_SEMESTER_PRICE_NGN', type: 'number', default: 5000, min: 100, max: 1_000_000 },
+  'billing.semesterDays': { env: 'BILLING_SEMESTER_DAYS', type: 'number', default: 120, min: 30, max: 366 },
+  'ai.premiumDailyBudgetUsd': { env: 'AI_PREMIUM_DAILY_BUDGET_USD', type: 'number', default: 2, min: 0, max: 100 },
+  // Premium (Nigerian) voice for lesson read-aloud, counted in characters spoken per calendar month (UTC).
+  // About 1,000 characters is one minute of audio. Phone-voice read-aloud is free and unlimited.
+  'voice.paused': { env: 'VOICE_PAUSED', type: 'boolean', default: false },
+  'voice.premiumMonthlyChars': { env: 'VOICE_PREMIUM_MONTHLY_CHARS', type: 'number', default: 6000, min: 0, max: 10_000_000 },
+  'voice.freeMonthlyChars': { env: 'VOICE_FREE_MONTHLY_CHARS', type: 'number', default: 1500, min: 0, max: 10_000_000 },
+  'voice.globalMonthlyChars': { env: 'VOICE_GLOBAL_MONTHLY_CHARS', type: 'number', default: 50_000, min: 0, max: 100_000_000 },
 } as const
 
 export type SettingKey = keyof typeof SETTINGS

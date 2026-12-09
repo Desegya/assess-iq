@@ -307,6 +307,10 @@ model User {
   adminAuditLogs NightklassAdminAudit[]
   kwikevalAdmin  KwikevalAdmin?
   kwikevalAuditLogs KwikevalAdminAudit[]
+  payments       Payment[]
+  premiumPasses  PremiumPass[] @relation("PremiumPassHolder")
+  premiumGrants  PremiumPass[] @relation("PremiumPassGrantedBy")
+  lessonAudioClips LessonAudioClip[]
   emailTokens    EmailToken[]
   examCohort     ExamCohortMember?
   questionExposures ExamQuestionExposure[]
@@ -508,6 +512,7 @@ model TopicLesson {
 
   topic             Topic      @relation(fields: [topicId], references: [id], onDelete: Cascade)
   reports           ContentReport[]
+  audioClips        LessonAudioClip[]
 
   @@unique([topicId, version])
   @@map("topic_lessons")
@@ -1342,4 +1347,100 @@ model KwikevalAdminAudit {
   @@index([resourceType, resourceId])
   @@index([actorId])
   @@map("kwikeval_admin_audits")
+}
+
+// ─── Nightklass Premium ──────────────────────────────────────────────────────
+// Premium is time-boxed passes, not auto-renewing subscriptions: Paystack can only
+// renew cards, and many students pay by bank transfer or USSD. A user is premium
+// while any unrevoked pass covers the current time.
+
+enum PremiumPlan {
+  MONTH
+  SEMESTER
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum PremiumSource {
+  PAYSTACK
+  ADMIN
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  userId        String
+  provider      String        @default("paystack")
+  // Our reference, sent to Paystack and echoed back by its webhook
+  reference     String        @unique
+  plan          PremiumPlan
+  // Price fixed when checkout started; fulfilment must match it exactly
+  amountKobo    Int
+  currency      String        @default("NGN")
+  status        PaymentStatus @default(PENDING)
+  channel       String?
+  paidAt        DateTime?
+  failureReason String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  user          User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  pass          PremiumPass?
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+model PremiumPass {
+  id          String        @id @default(cuid())
+  userId      String
+  plan        PremiumPlan?
+  source      PremiumSource
+  startsAt    DateTime
+  endsAt      DateTime
+  paymentId   String?       @unique
+  grantedById String?
+  note        String?
+  revokedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  user        User          @relation("PremiumPassHolder", fields: [userId], references: [id], onDelete: Cascade)
+  payment     Payment?      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  grantedBy   User?         @relation("PremiumPassGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+  @@index([userId, endsAt])
+  @@map("premium_passes")
+}
+
+// ─── Lesson read-aloud ───────────────────────────────────────────────────────
+// Premium voice audio, made one lesson section at a time when first played and
+// stored so replays cost nothing. textHash ties a clip to the exact words spoken.
+
+enum LessonAudioStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+model LessonAudioClip {
+  id            String            @id @default(cuid())
+  lessonId      String
+  blockId       String
+  textHash      String
+  provider      String
+  voice         String
+  status        LessonAudioStatus @default(PENDING)
+  jobId         String?
+  storageKey    String?
+  chars         Int
+  error         String?
+  requestedById String
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  lesson        TopicLesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  requestedBy   User              @relation(fields: [requestedById], references: [id], onDelete: Cascade)
+  @@unique([lessonId, blockId, textHash, voice])
+  @@index([requestedById, createdAt])
+  @@index([createdAt])
+  @@map("lesson_audio_clips")
 }

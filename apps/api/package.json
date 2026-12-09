@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:admin:integration": "npm run build && node --test test/nightklass-admin.integration.cjs",
     "test:kwikeval:integration": "npm run build && node --test --test-concurrency=1 test/kwikeval.integration.cjs test/kwikeval-admin.integration.cjs",
+    "test:billing:integration": "npm run build && node --test test/billing.integration.cjs",
     "test:exam:integration": "npm run build && node --test --test-concurrency=1 test/nightklass-exam.integration.cjs test/nightklass-security.integration.cjs"
   },
   "dependencies": {
@@ -33,6 +34,7 @@
     "exceljs": "^4.4.0",
     "file-type": "^20.4.1",
     "jszip": "^3.10.2",
+    "katex": "^0.16.47",
     "mammoth": "^1.8.0",
     "openai": "^7.8.0",
     "passport": "^0.7.0",
@@ -42,7 +44,8 @@
     "pdfkit": "^0.15.2",
     "reflect-metadata": "^0.2.2",
     "resend": "^4.0.1",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "speech-rule-engine": "^4.1.5"
   },
   "devDependencies": {
     "@assessiq/config": "*",

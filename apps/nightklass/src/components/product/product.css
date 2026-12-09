@@ -276,3 +276,18 @@
 .nk-product [data-study-focus='true'] [data-study-question-panel] {
   bottom: calc(1rem + env(safe-area-inset-bottom));
 }
+
+/* Read aloud: the part being read */
+.nk-product [data-speech-block] {
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+  border-radius: 12px;
+}
+.nk-product [data-speech-block].is-speaking {
+  background-color: #f7f2ff;
+  box-shadow: 0 0 0 8px #f7f2ff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nk-product [data-speech-block] {
+    transition: none;
+  }
+}

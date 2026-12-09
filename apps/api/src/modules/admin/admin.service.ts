@@ -9,6 +9,8 @@ import { Prisma } from '@assessiq/db'
 import { AuthUser, UserRole } from '@assessiq/types'
 import { LessonVisualsService } from '../learning/lesson-visuals.service'
 import { PrismaService } from '../prisma/prisma.service'
+import { AdminPremiumDto } from '../billing/billing.dto'
+import { addPass, lockPasses, revokePasses } from '../billing/premium'
 import { CoursesService } from '../courses/courses.service'
 import { TopicsService } from '../topics/topics.service'
 import { CreateCourseDto } from '../courses/dto/create-course.dto'
@@ -286,7 +288,8 @@ export class AdminService {
       },
     })
     if (!user) throw new NotFoundException('Nightklass user not found')
-    const [courses, sessions] = await Promise.all([
+    const now = new Date()
+    const [courses, sessions, passes, payments] = await Promise.all([
       this.prisma.course.findMany({
         where: { ownerId: id, ...NIGHTKLASS_COURSE },
         select: COURSE_SUMMARY,
@@ -305,8 +308,30 @@ export class AdminService {
         take: 10,
         orderBy: { scheduledDate: 'desc' },
       }),
+      this.prisma.premiumPass.findMany({
+        where: { userId: id },
+        orderBy: { endsAt: 'desc' },
+        take: 20,
+        select: {
+          id: true, plan: true, source: true, startsAt: true, endsAt: true, revokedAt: true, note: true,
+          grantedBy: { select: { name: true } },
+        },
+      }),
+      this.prisma.payment.findMany({
+        where: { userId: id },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: { reference: true, plan: true, amountKobo: true, status: true, channel: true, paidAt: true, createdAt: true, failureReason: true },
+      }),
     ])
-    return { ...user, courses, sessions }
+    const live = passes.filter((p) => !p.revokedAt && p.endsAt > now)
+    const premium = {
+      active: live.some((p) => p.startsAt <= now),
+      until: live.some((p) => p.startsAt <= now) ? live[0]!.endsAt : null,
+      passes,
+      payments,
+    }
+    return { ...user, courses, sessions, premium }
   }
   async status(id: string, dto: AdminStatusDto, actorId: string) {
     return this.transaction(actorId, async (tx) => {
@@ -358,6 +383,27 @@ export class AdminService {
       return { id, role: dto.role }
     })
   }
+  /** Grants extra premium days (stacked after any current pass), or ends premium when days is 0. */
+  async premium(id: string, dto: AdminPremiumDto, actorId: string) {
+    return this.transaction(actorId, async (tx) => {
+      const user = await tx.user.findFirst({ where: { id, ...NIGHTKLASS_USER }, select: { id: true } })
+      if (!user) throw new NotFoundException('Nightklass user not found')
+      await lockPasses(tx, id)
+      if (dto.days === 0) {
+        const ended = await revokePasses(tx, id)
+        await this.audit(tx, actorId, 'PREMIUM_REVOKED', 'user', id, { passesEnded: ended.count, reason: dto.reason })
+        return { id, premium: false }
+      }
+      const pass = await addPass(tx, id, dto.days, { source: 'ADMIN', grantedById: actorId, note: dto.reason })
+      await this.audit(tx, actorId, 'PREMIUM_GRANTED', 'user', id, {
+        days: dto.days,
+        until: pass.endsAt.toISOString(),
+        reason: dto.reason,
+      })
+      return { id, premium: true, until: pass.endsAt }
+    })
+  }
+
   async admins() {
     return this.prisma.nightklassAdmin.findMany({
       take: 100,

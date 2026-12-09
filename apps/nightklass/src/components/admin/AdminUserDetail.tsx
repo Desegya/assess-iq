@@ -12,6 +12,7 @@ export function AdminUserDetail({ id }: { id: string }) {
   const identity = useAdminIdentity()
   const [status, setStatus] = useState('SUSPENDED')
   const [role, setRole] = useState('ADMIN')
+  const [premiumDays, setPremiumDays] = useState(30)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -132,6 +133,89 @@ export function AdminUserDetail({ id }: { id: string }) {
                     />
                   </div>
                 </div>
+              )}
+            </section>
+            <section className="card p-6">
+              <h2 className="text-lg font-semibold">Premium</h2>
+              <p className="mt-3 text-sm text-[#716778]">
+                {d.premium.active && d.premium.until
+                  ? `Premium until ${date(d.premium.until)}.`
+                  : 'No active Premium.'}{' '}
+                Granted days start after any pass already running.
+              </p>
+              <div className="mt-5 flex flex-wrap items-end gap-3">
+                <label className="min-w-0 flex-1 text-sm">
+                  Grant
+                  <select
+                    className="input-base mt-2 w-full"
+                    value={premiumDays}
+                    onChange={(e) => setPremiumDays(Number(e.target.value))}
+                  >
+                    {[7, 30, 120].map((n) => (
+                      <option key={n} value={n}>
+                        {n} days
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <ActionDialog
+                  label="Grant Premium"
+                  title={`Grant ${premiumDays} days of Premium?`}
+                  description="The learner gets Premium at no charge. This is recorded with your reason."
+                  endpoint={`users/${id}/premium`}
+                  payload={{ days: premiumDays }}
+                  onSuccess={() => {
+                    setNotice('Premium granted.')
+                    state.reload()
+                  }}
+                />
+                {d.premium.until && (
+                  <ActionDialog
+                    label="End Premium now"
+                    title="End this learner’s Premium now?"
+                    description="Every current and upcoming pass ends immediately, including paid ones. Refunds are handled in Paystack, not here."
+                    endpoint={`users/${id}/premium`}
+                    payload={{ days: 0 }}
+                    onSuccess={() => {
+                      setNotice('Premium ended.')
+                      state.reload()
+                    }}
+                  />
+                )}
+              </div>
+              {d.premium.passes.length > 0 && (
+                <>
+                  <h3 className="mt-6 text-sm font-semibold">Passes</h3>
+                  <ul className="mt-2 divide-y divide-[#eae6ef] text-sm">
+                    {d.premium.passes.map((p) => (
+                      <li key={p.id} className="py-2">
+                        {date(p.startsAt)} – {date(p.endsAt)} ·{' '}
+                        {p.source === 'PAYSTACK' ? 'paid' : `granted${p.grantedBy ? ` by ${p.grantedBy.name}` : ''}`}
+                        {p.revokedAt ? ` · ended ${date(p.revokedAt)}` : ''}
+                        {p.note && <span className="block text-xs text-[#716778]">{p.note}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {d.premium.payments.length > 0 && (
+                <>
+                  <h3 className="mt-6 text-sm font-semibold">Payments</h3>
+                  <ul className="mt-2 divide-y divide-[#eae6ef] text-sm">
+                    {d.premium.payments.map((p) => (
+                      <li key={p.reference} className="flex flex-wrap justify-between gap-2 py-2">
+                        <span>
+                          ₦{(p.amountKobo / 100).toLocaleString('en-NG')} · {p.plan.toLowerCase()}
+                          {p.channel ? ` · ${p.channel}` : ''}
+                        </span>
+                        <span className="text-[#716778]">
+                          <Badge value={p.status} /> {date(p.paidAt ?? p.createdAt)}
+                        </span>
+                        <span className="w-full font-mono text-xs text-[#716778]">{p.reference}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
             </section>
             <section className="card p-6">

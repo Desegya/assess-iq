@@ -4,6 +4,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { AuthUser } from '@assessiq/types'
 import { LessonsService } from './lessons.service'
+import { LessonAudioService } from './lesson-audio.service'
 import { ResourcesService } from './resources.service'
 import { RetrievalService } from './retrieval.service'
 import { GenerateLessonDto, ReportLessonDto } from './dto/lesson.dto'
@@ -16,7 +17,27 @@ export class LearningController {
     private readonly lessons: LessonsService,
     private readonly resources: ResourcesService,
     private readonly retrieval: RetrievalService,
+    private readonly audio: LessonAudioService,
   ) {}
+
+  @Get('lessons/:id/speech')
+  @ApiOperation({ summary: 'What read-aloud says for a lesson, and whether the Nigerian voice is available' })
+  speech(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.audio.overview(id, user)
+  }
+
+  @Get('lessons/:id/speech/:blockId/audio')
+  @ApiOperation({ summary: 'Stored Nigerian-voice audio for one part of a lesson, or its progress' })
+  speechAudio(@Param('id') id: string, @Param('blockId') blockId: string, @CurrentUser() user: AuthUser) {
+    return this.audio.blockAudio(id, blockId, user, false)
+  }
+
+  @AiThrottle()
+  @Post('lessons/:id/speech/:blockId/audio')
+  @ApiOperation({ summary: 'Voice one part of a lesson in the Nigerian voice, using the monthly allowance' })
+  makeSpeechAudio(@Param('id') id: string, @Param('blockId') blockId: string, @CurrentUser() user: AuthUser) {
+    return this.audio.blockAudio(id, blockId, user, true)
+  }
 
   @Get('topics/:topicId/lesson')
   @ApiOperation({ summary: 'Get the latest lesson for a topic, plus its version history' })

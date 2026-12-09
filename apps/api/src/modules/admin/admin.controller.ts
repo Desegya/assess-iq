@@ -7,6 +7,7 @@ import { UpdateCourseDto } from '../courses/dto/update-course.dto'
 import { CreateTopicDto } from '../topics/dto/create-topic.dto'
 import { UpdateTopicDto } from '../topics/dto/update-topic.dto'
 import { AdminService } from './admin.service'
+import { AdminPremiumDto } from '../billing/billing.dto'
 import { NightklassAdminGuard } from './admin.guard'
 import {
   AdminAccessDto,
@@ -49,6 +50,13 @@ export class AdminController {
     @CurrentUser() u: AuthUser,
   ) {
     return this.admin.access(id, dto, u.id)
+  }
+  @Patch('users/:id/premium') premium(
+    @Param('id') id: string,
+    @Body() dto: AdminPremiumDto,
+    @CurrentUser() u: AuthUser,
+  ) {
+    return this.admin.premium(id, dto, u.id)
   }
   @Get('access') admins() {
     return this.admin.admins()

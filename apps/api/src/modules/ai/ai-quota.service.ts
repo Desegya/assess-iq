@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import type { AIAction } from '@assessiq/db'
+import { isPremium } from '../billing/premium'
 import { PrismaService } from '../prisma/prisma.service'
 import { RuntimeSettingsService } from '../operations/runtime-settings.service'
 
@@ -69,11 +70,12 @@ export class AiQuotaService {
     userBudget?: boolean
   }): Promise<string> {
     if (await this.isPaused()) throw new AiPausedException()
-    const [globalBudget, userBudgetUsd, adminBudgetUsd, userRequests] = await Promise.all([
+    const [globalBudget, userBudgetUsd, adminBudgetUsd, userRequests, premiumBudgetUsd] = await Promise.all([
       this.settings.get<number>('ai.globalDailyBudgetUsd'),
       this.settings.get<number>('ai.userDailyBudgetUsd'),
       this.settings.get<number>('ai.adminDailyBudgetUsd'),
       this.settings.get<number>('ai.userDailyRequests'),
+      this.settings.get<number>('ai.premiumDailyBudgetUsd'),
     ])
     const estimate = Math.max(0, input.estimateUsd)
     return this.prisma.$transaction(
@@ -87,9 +89,12 @@ export class AiQuotaService {
         }
         if (input.userBudget !== false) {
           const isAdmin = !!(await tx.nightklassAdmin.findUnique({ where: { userId: input.userId } }))
-          const budget = isAdmin ? adminBudgetUsd : userBudgetUsd
+          // Premium learners get a larger allowance; it never drops below the free one
+          const premium = !isAdmin && (await isPremium(tx, input.userId))
+          const budget = isAdmin ? adminBudgetUsd : premium ? Math.max(premiumBudgetUsd, userBudgetUsd) : userBudgetUsd
+          const requestCap = isAdmin ? userRequests * 10 : premium ? userRequests * 5 : userRequests
           const user = await this.totals(tx, input.userId)
-          if (user.requests >= (isAdmin ? userRequests * 10 : userRequests) || user.cost + estimate > budget) {
+          if (user.requests >= requestCap || user.cost + estimate > budget) {
             this.logger.warn(`event=ai_user_quota_reached userId=${input.userId} action=${input.action}`)
             throw new AiQuotaExceededException(
               'You have reached today’s AI study allowance. It refreshes over the next 24 hours; your saved materials, practice and mocks remain available.',
