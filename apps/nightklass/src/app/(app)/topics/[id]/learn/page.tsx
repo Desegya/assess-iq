@@ -13,6 +13,7 @@ import rehypeKatex from 'rehype-katex'
 import { Icon } from '@/components/product/Icon'
 import { StudyArtwork } from '@/components/product/StudyArtwork'
 import { useApi } from '@/hooks/use-api'
+import { LessonListener } from '@/components/product/LessonListener'
 import { SkeletonCard } from '@/components/ui/Skeleton'
 
 type Mode = 'COMBINED' | 'MATERIAL' | 'AI'
@@ -136,10 +137,11 @@ function Md({
   )
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Card({ title, speech, children }: { title: string; speech?: string; children: React.ReactNode }) {
   return (
     <section
       id={`lesson-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+      data-speech-block={speech}
       className="lesson-section scroll-mt-24"
     >
       <h2 className="font-heading font-bold text-slate-900 mb-3">{title}</h2>
@@ -415,11 +417,12 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
               ))}
             </div>
           </nav>
+          <LessonListener lessonId={lesson.id} containerRef={readingRef} />
           <div
             ref={readingRef}
             className="rounded-[20px] border border-[#eae6ef] bg-white px-5 sm:px-8 lg:px-10"
           >
-            <Card title="What you'll learn">
+            <Card title="What you'll learn" speech="intro">
               <ul className="list-disc pl-5 space-y-1 mb-4">
                 {c.objectives.map((o, i) => (
                   <li key={i}>
@@ -431,7 +434,7 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
             </Card>
 
             {c.sections.map((s, i) => (
-              <Card key={i} title={`${i + 1}. ${s.heading}`}>
+              <Card key={i} title={`${i + 1}. ${s.heading}`} speech={`section-${i}`}>
                 <Md onCitation={openSource}>{s.body}</Md>
                 {c.visuals
                   ?.filter((visual) => visual.sectionIndex === i)
@@ -449,7 +452,7 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
               <Card title="Worked examples">
                 <div className="space-y-5">
                   {c.workedExamples.map((w, i) => (
-                    <div key={i} className="rounded-xl bg-slate-50 p-4">
+                    <div key={i} data-speech-block={`example-${i}`} className="rounded-xl bg-slate-50 p-4">
                       <p className="font-semibold text-slate-900">{w.title}</p>
                       <div className="mt-1">
                         <Md onCitation={openSource}>{w.problem}</Md>
@@ -471,7 +474,7 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
             )}
 
             {c.keyTerms.length > 0 && (
-              <Card title="Key terms">
+              <Card title="Key terms" speech="terms">
                 <dl className="space-y-2">
                   {c.keyTerms.map((k, i) => (
                     <div key={i}>
@@ -488,7 +491,7 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
             )}
 
             {(c.applications.length > 0 || c.diagramIdeas.length > 0) && (
-              <Card title="In practice">
+              <Card title="In practice" speech="practice">
                 {c.applications.length > 0 && (
                   <ul className="list-disc pl-5 space-y-1">
                     {c.applications.map((a, i) => (
@@ -513,7 +516,7 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
               </Card>
             )}
 
-            <Card title="Summary">
+            <Card title="Summary" speech="summary">
               <ul className="list-disc pl-5 space-y-1">
                 {c.summary.map((s, i) => (
                   <li key={i}>

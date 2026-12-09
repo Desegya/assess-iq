@@ -36,6 +36,7 @@ const ICONS = {
   flashcards: 'M4 6a2 2 0 012-2h9l5 5v9a2 2 0 01-2 2H6a2 2 0 01-2-2V6z M14 4v5h5',
   gpa: 'M9 7h6m-6 4h6m-6 4h3M5 3h14a1 1 0 011 1v16a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z',
   profile: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
+  premium: 'M5 16l-2-9 5 4 4-7 4 7 5-4-2 9H5zm0 4h14',
 }
 
 // Grouped per docs/nightklass/02-onboarding-and-curriculum.md §18 — only pages that exist are listed
@@ -64,6 +65,7 @@ const NAV_SECTIONS = [
     label: 'Account',
     items: [
       { href: '/onboarding', label: 'Profile', icon: ICONS.profile },
+      { href: '/premium', label: 'Premium', icon: ICONS.premium },
       { href: '/account', label: 'Account & privacy', icon: ICONS.profile },
       { href: '/guide', label: 'Quick guide', icon: ICONS.courses },
     ],

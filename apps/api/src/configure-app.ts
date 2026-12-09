@@ -47,7 +47,13 @@ export function configureApp(app: NestExpressApplication, corsOrigins = allowedO
   app.disable('x-powered-by')
   app.use(securityHeaders)
   // Bounded JSON payloads accommodate saved written papers and shared teaching notes.
-  app.useBodyParser('json', { limit: '2mb' })
+  app.useBodyParser('json', {
+    limit: '2mb',
+    // Paystack signs the exact bytes it sends, so keep them for that one route
+    verify: (req: Request & { rawBody?: Buffer }, _res: Response, buf: Buffer) => {
+      if (req.originalUrl?.includes('/billing/paystack/webhook')) req.rawBody = Buffer.from(buf)
+    },
+  })
   app.setGlobalPrefix('api', { exclude: ['health', 'health/ready'] })
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })
   // Content-Disposition carries export file names to the browser

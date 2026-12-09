@@ -53,8 +53,10 @@ export function canGenerateLessonVisuals(
   access: string,
   userId: string,
   allowedUsers: string,
+  premium = false,
 ): boolean {
   if (access === 'all') return true
+  if (access === 'premium') return premium
   return (
     access === 'allowlist' &&
     allowedUsers

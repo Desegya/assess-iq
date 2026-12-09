@@ -47,6 +47,7 @@ export class RuntimeSettingsService {
         value: await this.get(key),
         overridden: overrides.has(key),
         default: environmentDefault(key, process.env),
+        values: ((SETTINGS[key] as { values?: readonly string[] }).values ?? null) as readonly string[] | null,
       })),
     )
   }

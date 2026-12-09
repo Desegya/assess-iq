@@ -1,0 +1,174 @@
+// Nightklass Premium payments against a real API and PostgreSQL, with Paystack's
+// network calls stubbed. Requires the disposable kwikeval_test database (migrated).
+// Never run against production.
+require('reflect-metadata')
+const { test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const { randomUUID, createHmac } = require('node:crypto')
+const { NestFactory } = require('@nestjs/core')
+const { PrismaClient } = require('../../../packages/db/generated/client')
+if (!process.env.DATABASE_URL || new URL(process.env.DATABASE_URL).pathname !== '/kwikeval_test') throw new Error('Use disposable database kwikeval_test')
+process.env.JWT_SECRET = randomUUID() + randomUUID()
+process.env.JWT_REFRESH_SECRET = randomUUID() + randomUUID()
+process.env.OPENAI_API_KEY = 'test-only-not-a-real-key'
+process.env.R2_ACCESS_KEY_ID = ''
+process.env.R2_ENDPOINT = ''
+process.env.NIGHTKLASS_URL = 'https://nightklass.test'
+const SECRET = `sk_test_${randomUUID()}`
+process.env.PAYSTACK_SECRET_KEY = SECRET
+
+const prisma = new PrismaClient()
+const suffix = randomUUID().slice(0, 8)
+const PASSWORD = 'Integration-pass-1!'
+const DAY = 86_400_000
+let app, base
+const initialized = []
+const paystack = {} // reference -> transaction Paystack would report
+
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+async function call(path, token, body, method = body ? 'POST' : 'GET', headers = {}) {
+  if (!token) await sleep(120)
+  const res = await fetch(base + path, {
+    method,
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json', ...headers },
+    ...(body !== undefined ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {}),
+  })
+  const text = await res.text()
+  let parsed; try { parsed = JSON.parse(text) } catch { parsed = text }
+  return { status: res.status, body: parsed }
+}
+const expectStatus = (r, status) => assert.equal(r.status, status, JSON.stringify(r.body))
+const sign = raw => createHmac('sha512', SECRET).update(raw).digest('hex')
+const webhook = (event, signature) => {
+  const raw = JSON.stringify(event)
+  return call('/billing/paystack/webhook', null, raw, 'POST', { 'x-paystack-signature': signature ?? sign(raw) })
+}
+
+async function learner(tag) {
+  const email = `${tag}-${suffix}@mail.test`
+  const r = await call('/auth/register-student', null, { name: tag, email, password: PASSWORD })
+  expectStatus(r, 201)
+  const user = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } })
+  return { token: r.body.accessToken, id: user.id, email }
+}
+async function checkout(L, plan = 'MONTH') {
+  const r = await call('/billing/checkout', L.token, { plan })
+  expectStatus(r, 201)
+  return r.body.reference
+}
+
+before(async () => {
+  const { AppModule } = require('../dist/app.module')
+  app = await NestFactory.create(AppModule, { logger: false, rawBody: false })
+  require('../dist/configure-app').configureApp(app)
+  app.get(require('../dist/modules/email/email.service').EmailService).deliver = async () => {}
+  const client = app.get(require('../dist/modules/billing/paystack.client').PaystackClient)
+  client.initialize = async input => {
+    initialized.push(input)
+    return { authorizationUrl: `https://checkout.paystack.test/${input.reference}` }
+  }
+  client.verify = async reference => paystack[reference] ?? { reference, status: 'abandoned', amount: 0, currency: 'NGN', channel: null, paidAt: null }
+  await app.listen(0, '127.0.0.1')
+  base = `http://127.0.0.1:${app.getHttpServer().address().port}/api/v1`
+}, { timeout: 60000 })
+after(async () => {
+  if (app) await app.close()
+  await prisma.$disconnect()
+})
+
+test('plans show the configured prices', async () => {
+  const L = await learner('bill-plans')
+  const plans = await call('/billing/plans', L.token)
+  expectStatus(plans, 200)
+  assert.equal(plans.body.paymentsEnabled, true)
+  assert.deepEqual(plans.body.plans.map(p => p.id), ['MONTH', 'SEMESTER'])
+  const me = await call('/billing/me', L.token)
+  assert.equal(me.body.premium, false)
+})
+
+test('a signed webhook grants Premium once, and a second pass stacks after the first', async () => {
+  const L = await learner('bill-pay')
+  const reference = await checkout(L)
+  const init = initialized.find(i => i.reference === reference)
+  assert.equal(init.amountKobo, 150000)
+  assert.equal(init.email, L.email)
+  assert.equal(init.callbackUrl, 'https://nightklass.test/premium/return')
+
+  const event = { event: 'charge.success', data: { reference, status: 'success', amount: 150000, currency: 'NGN', channel: 'bank_transfer' } }
+  expectStatus(await webhook(event), 200)
+  expectStatus(await webhook(event), 200) // Paystack retries: must not add a second pass
+  const passes = await prisma.premiumPass.findMany({ where: { userId: L.id } })
+  assert.equal(passes.length, 1)
+  assert.equal(Math.round((passes[0].endsAt - passes[0].startsAt) / DAY), 30)
+
+  const confirmed = await call(`/billing/payments/${reference}`, L.token)
+  expectStatus(confirmed, 200)
+  assert.equal(confirmed.body.payment.status, 'SUCCESS')
+  assert.equal(confirmed.body.premium, true)
+
+  // Buying early adds days after the current pass
+  const second = await checkout(L, 'SEMESTER')
+  paystack[second] = { reference: second, status: 'success', amount: 500000, currency: 'NGN', channel: 'card', paidAt: new Date().toISOString() }
+  const viaReturn = await call(`/billing/payments/${second}`, L.token)
+  assert.equal(viaReturn.body.payment.status, 'SUCCESS')
+  const until = new Date(viaReturn.body.premiumUntil)
+  assert.equal(Math.round((until - passes[0].startsAt) / DAY), 150)
+})
+
+test('unsigned, forged or mismatched payments never grant Premium', async () => {
+  const L = await learner('bill-forge')
+  const reference = await checkout(L)
+  const event = { event: 'charge.success', data: { reference, status: 'success', amount: 150000, currency: 'NGN' } }
+  await webhook(event, '0'.repeat(128))
+  await webhook(event, '') // missing
+  const raw = JSON.stringify(event)
+  await call('/billing/paystack/webhook', null, raw, 'POST', { 'x-paystack-signature': createHmac('sha512', 'wrong').update(raw).digest('hex') })
+  assert.equal((await prisma.payment.findUnique({ where: { reference } })).status, 'PENDING')
+
+  // Correctly signed but for less money
+  await webhook({ event: 'charge.success', data: { reference, status: 'success', amount: 100, currency: 'NGN' } })
+  const payment = await prisma.payment.findUnique({ where: { reference } })
+  assert.equal(payment.status, 'FAILED')
+  assert.equal(await prisma.premiumPass.count({ where: { userId: L.id } }), 0)
+
+  // Someone else's reference is not visible
+  const other = await learner('bill-other')
+  expectStatus(await call(`/billing/payments/${reference}`, other.token), 404)
+  // An abandoned checkout stays open
+  const open = await checkout(L)
+  assert.equal((await call(`/billing/payments/${open}`, L.token)).body.payment.status, 'PENDING')
+})
+
+test('pausing sales stops new checkouts', async () => {
+  const L = await learner('bill-pause')
+  const settings = app.get(require('../dist/modules/operations/runtime-settings.service').RuntimeSettingsService)
+  await prisma.runtimeSetting.upsert({ where: { key: 'billing.salesPaused' }, create: { key: 'billing.salesPaused', value: true }, update: { value: true } })
+  settings.cache = null
+  try {
+    const plans = await call('/billing/plans', L.token)
+    assert.equal(plans.body.paymentsEnabled, false)
+    expectStatus(await call('/billing/checkout', L.token, { plan: 'MONTH' }), 503)
+  } finally {
+    await prisma.runtimeSetting.delete({ where: { key: 'billing.salesPaused' } })
+    settings.cache = null
+  }
+})
+
+test('a Nightklass admin grants and ends Premium, with an audit trail', async () => {
+  const A = await learner('bill-admin')
+  await prisma.nightklassAdmin.create({ data: { userId: A.id, role: 'ADMIN' } })
+  const L = await learner('bill-granted')
+  expectStatus(await call(`/admin/nightklass/users/${L.id}/premium`, L.token, { days: 30, reason: 'Scholarship winner' }, 'PATCH'), 403)
+
+  const granted = await call(`/admin/nightklass/users/${L.id}/premium`, A.token, { days: 30, reason: 'Scholarship winner' }, 'PATCH')
+  expectStatus(granted, 200)
+  assert.equal((await call('/billing/me', L.token)).body.premium, true)
+  const detail = await call(`/admin/nightklass/users/${L.id}`, A.token)
+  assert.equal(detail.body.premium.active, true)
+  assert.equal(detail.body.premium.passes[0].note, 'Scholarship winner')
+
+  expectStatus(await call(`/admin/nightklass/users/${L.id}/premium`, A.token, { days: 0, reason: 'Granted by mistake' }, 'PATCH'), 200)
+  assert.equal((await call('/billing/me', L.token)).body.premium, false)
+  const actions = await prisma.nightklassAdminAudit.findMany({ where: { resourceId: L.id }, select: { action: true } })
+  assert.deepEqual(actions.map(a => a.action).sort(), ['PREMIUM_GRANTED', 'PREMIUM_REVOKED'])
+})

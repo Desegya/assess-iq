@@ -1,0 +1,169 @@
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
+import { createHmac, timingSafeEqual } from 'crypto'
+
+const BASE = 'https://api.paystack.co'
+
+export interface PaystackTransaction {
+  reference: string
+  /** success, failed, abandoned, ongoing, pending, processing, queued, reversed */
+  status: string
+  /** In kobo */
+  amount: number
+  currency: string
+  channel: string | null
+  paidAt: string | null
+}
+
+/** Minimal Paystack REST client: one-off transactions and webhook signatures only. */
+@Injectable()
+export class PaystackClient {
+  private readonly logger = new Logger(PaystackClient.name)
+  constructor(private readonly config: ConfigService) {}
+
+  private get secret() {
+    return this.config.get<string>('PAYSTACK_SECRET_KEY', '')
+  }
+
+  isConfigured() {
+    return !!this.secret
+  }
+
+  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    if (!this.isConfigured()) throw new ServiceUnavailableException("Payments aren't switched on yet. Please try again later.")
+    let res: Response
+    try {
+      res = await fetch(`${BASE}${path}`, {
+        ...init,
+        headers: { Authorization: `Bearer ${this.secret}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+        signal: AbortSignal.timeout(15_000),
+      })
+    } catch (error) {
+      this.logger.error(`event=paystack_unreachable path=${path} error=${error instanceof Error ? error.message : error}`)
+      throw new ServiceUnavailableException("We couldn't reach the payment provider. Please try again in a moment.")
+    }
+    const body = (await res.json().catch(() => null)) as { status?: boolean; message?: string; data?: T } | null
+    if (!res.ok || !body?.status || body.data === undefined) {
+      this.logger.error(`event=paystack_error path=${path} http=${res.status} message=${body?.message ?? 'none'}`)
+      throw new ServiceUnavailableException("The payment provider didn't accept the request. Please try again.")
+    }
+    return body.data
+  }
+
+  async initialize(input: {
+    email: string
+    amountKobo: number
+    reference: string
+    callbackUrl: string
+    metadata: Record<string, unknown>
+  }): Promise<{ authorizationUrl: string }> {
+    const data = await this.request<{ authorization_url: string }>('/transaction/initialize', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: input.email,
+        amount: input.amountKobo,
+        currency: 'NGN',
+        reference: input.reference,
+        callback_url: input.callbackUrl,
+        metadata: input.metadata,
+      }),
+    })
+    return { authorizationUrl: data.authorization_url }
+  }
+
+  async verify(reference: string): Promise<PaystackTransaction> {
+    const d = await this.request<{
+      reference: string
+      status: string
+      amount: number
+      currency: string
+      channel?: string | null
+      paid_at?: string | null
+    }>(`/transaction/verify/${encodeURIComponent(reference)}`)
+    return {
+      reference: d.reference,
+      status: d.status,
+      amount: d.amount,
+      currency: d.currency,
+      channel: d.channel ?? null,
+      paidAt: d.paid_at ?? null,
+    }
+  }
+
+  /**
+   * Checks that a webhook really came from Paystack. Two signing styles are accepted,
+   * because Paystack's newer webhook endpoints come with their own whsec_ signing secret:
+   *  - classic: x-paystack-signature = hex HMAC-SHA512 of the raw body
+   *  - Standard Webhooks: webhook-id / webhook-timestamp / webhook-signature ("v1,<base64>"),
+   *    HMAC-SHA256 of "id.timestamp.body", timestamp within 5 minutes
+   * Keys tried: PAYSTACK_WEBHOOK_SECRET (as given, without its prefix, and base64-decoded)
+   * and PAYSTACK_SECRET_KEY. Every candidate needs one of those secrets, so none is weaker.
+   */
+  verifyWebhook(rawBody: Buffer | undefined, headers: Record<string, string | string[] | undefined>) {
+    if (!rawBody) return false
+    const header = (name: string) => {
+      const value = headers[name]
+      return Array.isArray(value) ? value[0] : value
+    }
+    const keys = this.webhookKeys()
+    if (!keys.length) return false
+
+    const classic = header('x-paystack-signature')
+    if (classic && /^[0-9a-f]{128}$/i.test(classic)) {
+      const given = Buffer.from(classic, 'hex')
+      for (const [label, key] of keys) {
+        if (safeEqual(createHmac('sha512', key).update(rawBody).digest(), given)) {
+          this.logger.log(`event=paystack_webhook_verified scheme=classic key=${label}`)
+          return true
+        }
+      }
+    }
+
+    const id = header('webhook-id')
+    const timestamp = header('webhook-timestamp')
+    const signatures = header('webhook-signature')
+    if (id && timestamp && signatures && /^\d{1,12}$/.test(timestamp)) {
+      if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
+        this.logger.warn('event=paystack_webhook_rejected reason=stale_timestamp')
+        return false
+      }
+      const given = signatures
+        .split(' ')
+        .map((s) => s.split(','))
+        .filter(([version, sig]) => version === 'v1' && sig)
+        .map(([, sig]) => Buffer.from(sig!, 'base64'))
+      const signed = Buffer.concat([Buffer.from(`${id}.${timestamp}.`), rawBody])
+      for (const [label, key] of keys) {
+        const expected = createHmac('sha256', key).update(signed).digest()
+        if (given.some((g) => safeEqual(expected, g))) {
+          this.logger.log(`event=paystack_webhook_verified scheme=standard key=${label}`)
+          return true
+        }
+      }
+    }
+
+    const present = ['x-paystack-signature', 'webhook-id', 'webhook-timestamp', 'webhook-signature'].filter((h) => header(h))
+    this.logger.warn(`event=paystack_webhook_rejected reason=signature headers=${present.join('|') || 'none'}`)
+    return false
+  }
+
+  private webhookKeys(): [string, Buffer][] {
+    const keys: [string, Buffer][] = []
+    const webhook = this.config.get<string>('PAYSTACK_WEBHOOK_SECRET', '').trim()
+    if (webhook) {
+      keys.push(['webhook_full', Buffer.from(webhook)])
+      const bare = webhook.replace(/^whsec_/, '')
+      if (bare !== webhook) {
+        keys.push(['webhook_bare', Buffer.from(bare)])
+        const decoded = Buffer.from(bare, 'base64')
+        if (decoded.length >= 16) keys.push(['webhook_base64', decoded])
+      }
+    }
+    if (this.secret) keys.push(['secret_key', Buffer.from(this.secret)])
+    return keys
+  }
+}
+
+function safeEqual(a: Buffer, b: Buffer) {
+  return a.length === b.length && timingSafeEqual(a, b)
+}
