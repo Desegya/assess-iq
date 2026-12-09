@@ -370,3 +370,83 @@ test('lecturers export results as CSV, Excel and PDF', async () => {
   expectStatus(await download(`/assessments/${quizId}/results/export`, other), 404)
   expectStatus(await download(`/classes/${courseId}/results/export`, other), 404)
 })
+
+test('each test has its own code, lock and open/close times, changeable after publishing', async () => {
+  const L = await lecturer('access')
+  const { code, quizId } = await classWithQuiz(L)
+  const S = await student('access-student', 'mail.test', { confirm: false })
+  expectStatus(await call(`/classes/join/${code}`, S.token, {}), 200)
+  const start = (body = {}) => call('/attempts', S.token, { assessmentId: quizId, ...body })
+  const listed = async () => (await call('/assessments', S.token)).body.find(a => a.id === quizId)
+
+  // Test code: required, never shown to students, checked case-insensitively
+  const withCode = await call(`/assessments/${quizId}/access`, L, { requireCode: true }, 'PATCH')
+  expectStatus(withCode, 200)
+  assert.match(withCode.body.accessCode, /^[A-Z2-9]{6}$/)
+  const seen = await listed()
+  assert.equal(seen.requiresCode, true)
+  assert.ok(!JSON.stringify(seen).includes(withCode.body.accessCode), 'test code leaked to a student')
+  expectStatus(await start(), 403)
+  expectStatus(await start({ accessCode: 'WRONG1' }), 403)
+  const renewed = await call(`/assessments/${quizId}/access`, L, { newCode: true }, 'PATCH')
+  assert.notEqual(renewed.body.accessCode, withCode.body.accessCode)
+  expectStatus(await start({ accessCode: withCode.body.accessCode }), 403)
+
+  // Lock beats a correct code; unlocking lets the student in
+  expectStatus(await call(`/assessments/${quizId}/access`, L, { locked: true }, 'PATCH'), 200)
+  assert.equal((await listed()).locked, true)
+  expectStatus(await start({ accessCode: renewed.body.accessCode }), 403)
+  expectStatus(await call(`/assessments/${quizId}/access`, L, { locked: false }, 'PATCH'), 200)
+
+  // Times can be set on a published test; closing must follow opening
+  const later = new Date(Date.now() + 3_600_000).toISOString()
+  expectStatus(await call(`/assessments/${quizId}/access`, L, { startTime: later }, 'PATCH'), 200)
+  expectStatus(await start({ accessCode: renewed.body.accessCode.toLowerCase() }), 400)
+  expectStatus(await call(`/assessments/${quizId}/access`, L, { endTime: new Date().toISOString() }, 'PATCH'), 400)
+  expectStatus(await call(`/assessments/${quizId}/access`, L, { startTime: null }, 'PATCH'), 200)
+
+  const attempt = await start({ accessCode: ` ${renewed.body.accessCode.toLowerCase()} ` })
+  expectStatus(attempt, 201)
+  // Locking does not throw out a student already writing, and resuming needs no code
+  expectStatus(await call(`/assessments/${quizId}/access`, L, { locked: true }, 'PATCH'), 200)
+  expectStatus(await start(), 201)
+
+  // Only the lecturer who owns the test can change access
+  expectStatus(await call(`/assessments/${quizId}/access`, S.token, { locked: false }, 'PATCH'), 403)
+  expectStatus(await call(`/assessments/${quizId}/access`, await lecturer('access-other', 'other.test'), { locked: false }, 'PATCH'), 404)
+})
+
+test('unpublishing hides a test from students, submits open attempts and keeps it for the lecturer', async () => {
+  const L = await lecturer('unpub')
+  const { code, quizId, questions } = await classWithQuiz(L)
+  const S = await student('unpub-student', 'mail.test', { confirm: false })
+  expectStatus(await call(`/classes/join/${code}`, S.token, {}), 200)
+  const attempt = await call('/attempts', S.token, { assessmentId: quizId })
+  expectStatus(attempt, 201)
+  const mcq = questions.find(q => q.questionType === 'MCQ')
+  expectStatus(await call(`/attempts/${attempt.body.id}/answers`, S.token, { questionId: mcq.id, selectedAnswer: 'A' }), 201)
+
+  expectStatus(await call(`/assessments/${quizId}/unpublish`, S.token, {}, 'PATCH'), 403)
+  const off = await call(`/assessments/${quizId}/unpublish`, L, {}, 'PATCH')
+  expectStatus(off, 200)
+  assert.equal(off.body.status, 'DRAFT')
+  assert.equal(off.body.submittedInProgress, 1)
+  expectStatus(await call(`/assessments/${quizId}/unpublish`, L, {}, 'PATCH'), 400)
+
+  assert.equal(await sees(S.token, quizId), false)
+  expectStatus(await call('/attempts', S.token, { assessmentId: quizId }), 404)
+  const closed = await call(`/attempts/${attempt.body.id}`, L)
+  // Blank written answers score 0 automatically, so this one is fully marked
+  assert.notEqual(closed.body.status, 'IN_PROGRESS')
+  assert.ok(closed.body.submittedAt)
+  assert.equal(closed.body.score, 1, 'saved answers must be marked')
+
+  // The lecturer keeps the test and results, but questions are frozen once taken
+  expectStatus(await call(`/assessments/${quizId}`, L), 200)
+  expectStatus(await call(`/attempts?assessmentId=${quizId}`, L), 200)
+  expectStatus(await call(`/assessments/${quizId}/questions/${mcq.id}`, L, undefined, 'DELETE'), 400)
+  expectStatus(await call(`/assessments/${quizId}`, L, undefined, 'DELETE'), 400)
+
+  expectStatus(await call(`/assessments/${quizId}/publish`, L, {}, 'PATCH'), 200)
+  assert.equal(await sees(S.token, quizId), true)
+})

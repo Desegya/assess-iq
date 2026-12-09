@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import {
   Injectable,
   NotFoundException,
@@ -39,7 +40,10 @@ export class AttemptsService {
         status: { in: ['PUBLISHED', 'ACTIVE'] },
         course: { enrollments: { some: { studentId: user.id, status: 'ACTIVE' } } },
       },
-      select: { id: true, totalQuestions: true, startTime: true, endTime: true, settings: true },
+      select: {
+        id: true, totalQuestions: true, startTime: true, endTime: true, settings: true,
+        lockedAt: true, accessCode: true,
+      },
     })
 
     if (!assessment) {
@@ -60,6 +64,11 @@ export class AttemptsService {
       await this.finalize(existing.id, true)
     }
 
+    // A student already inside (above) may finish; nobody new can start a locked test
+    if (assessment.lockedAt) {
+      throw new ForbiddenException('Your lecturer has locked this test. Ask them to unlock it.')
+    }
+
     // Enforce time window
     const now = new Date()
     if (assessment.startTime && now < new Date(assessment.startTime)) {
@@ -70,6 +79,14 @@ export class AttemptsService {
     }
     if (assessment.endTime && now > new Date(assessment.endTime)) {
       throw new BadRequestException('This assessment has closed and is no longer accepting submissions.')
+    }
+
+    if (assessment.accessCode) {
+      const typed = (dto.accessCode ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+      if (!typed) throw new ForbiddenException('Enter the test code your lecturer gave you.')
+      if (!codesMatch(typed, assessment.accessCode)) {
+        throw new ForbiddenException("That test code isn't right. Check it with your lecturer.")
+      }
     }
 
     const settings = assessment.settings as { maxAttempts?: number }
@@ -340,6 +357,20 @@ export class AttemptsService {
   }
 
   /**
+   * Submit everyone still in the middle of a test, with the answers saved so far.
+   * Used when a lecturer unpublishes it. Returns how many attempts were closed.
+   */
+  async closeOpenAttempts(assessmentId: string) {
+    const open = await this.prisma.attempt.findMany({
+      where: { assessmentId, status: 'IN_PROGRESS' },
+      select: { id: true },
+    })
+    let closed = 0
+    for (const { id } of open) if (await this.finalize(id, true)) closed++
+    return closed
+  }
+
+  /**
    * Close an in-progress attempt exactly once and mark what can be marked automatically.
    * Returns null if someone else (a double-click, the auto-submit timer) already closed it.
    */
@@ -444,4 +475,11 @@ function withheld<T extends { score?: number | null; percentageScore?: number | 
   return visibility === 'HIDDEN'
     ? { ...attempt, score: null, percentageScore: null, resultVisibility: visibility }
     : { ...attempt, resultVisibility: visibility }
+}
+
+/** Compares a typed test code with the stored one in constant time. */
+function codesMatch(typed: string, stored: string) {
+  const a = Buffer.from(typed)
+  const b = Buffer.from(stored)
+  return a.length === b.length && timingSafeEqual(a, b)
 }

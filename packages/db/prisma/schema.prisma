@@ -618,6 +618,11 @@ model Assessment {
   status          AssessmentStatus @default(DRAFT)
   startTime       DateTime?
   endTime         DateTime?
+  // Students must enter this to start the test; null means no code is needed.
+  // Staff-only: never select it in a student-facing query.
+  accessCode      String?
+  // Set when the lecturer locks the test: no new attempts until it is unlocked.
+  lockedAt        DateTime?
   settings        Json             // AssessmentSettings object
   totalQuestions  Int              @default(0)
   totalMarks      Int              @default(0)

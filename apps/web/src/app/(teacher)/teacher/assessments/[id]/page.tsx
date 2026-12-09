@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, use } from 'react'
 import { useRouter } from 'next/navigation'
 import { useApi } from '@/hooks/use-api'
 import { ResultSettingsCard } from '@/components/assessments/ResultSettingsCard'
+import { TestAccessCard } from '@/components/assessments/TestAccessCard'
 import { MathText } from '@/components/math/MathText'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -42,8 +43,10 @@ interface Assessment {
   description?: string
   instructions?: string
   durationMinutes: number
-  startTime?: string
-  endTime?: string
+  startTime?: string | null
+  endTime?: string | null
+  accessCode?: string | null
+  lockedAt?: string | null
   status: 'DRAFT' | 'PUBLISHED' | 'ACTIVE' | 'CLOSED' | 'ARCHIVED'
   settings: AssessmentSettings
   totalQuestions: number
@@ -121,6 +124,7 @@ export default function AssessmentDetailPage({
 
   // Publish / archive / delete
   const [publishing,   setPublishing]   = useState(false)
+  const [unpublishing, setUnpublishing] = useState(false)
   const [deleting,     setDeleting]     = useState(false)
   const [actionError,  setActionError]  = useState<string | null>(null)
 
@@ -129,7 +133,6 @@ export default function AssessmentDetailPage({
   const [editSaving,   setEditSaving]   = useState(false)
   const [editForm, setEditForm] = useState({
     title: '', description: '', instructions: '', durationMinutes: 30,
-    startTime: '', endTime: '',
   })
   const [settings, setSettings] = useState<AssessmentSettings>({
     shuffleQuestions: false, shuffleOptions: false,
@@ -146,8 +149,6 @@ export default function AssessmentDetailPage({
           description: a.description ?? '',
           instructions: a.instructions ?? '',
           durationMinutes: a.durationMinutes,
-          startTime: a.startTime ? a.startTime.slice(0, 16) : '',
-          endTime:   a.endTime   ? a.endTime.slice(0, 16)   : '',
         })
         setSettings(a.settings ?? {
           shuffleQuestions: false, shuffleOptions: false,
@@ -217,6 +218,22 @@ export default function AssessmentDetailPage({
     }
   }
 
+  async function handleUnpublish() {
+    const msg =
+      'Unpublish this test?\n\nStudents will no longer see it. You keep the test, its questions and every result, ' +
+      'and you can publish it again later.\n\nAnyone in the middle of it will be submitted with the answers saved so far.'
+    if (!confirm(msg)) return
+    setUnpublishing(true); setActionError(null)
+    try {
+      await api.patch(`/assessments/${id}/unpublish`, {})
+      setAssessment(prev => prev ? { ...prev, status: 'DRAFT' } : prev)
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to unpublish')
+    } finally {
+      setUnpublishing(false)
+    }
+  }
+
   async function handleSaveEdit() {
     setEditSaving(true); setActionError(null)
     try {
@@ -225,8 +242,6 @@ export default function AssessmentDetailPage({
         description:     editForm.description.trim() || undefined,
         instructions:    editForm.instructions.trim() || undefined,
         durationMinutes: editForm.durationMinutes,
-        startTime:       editForm.startTime ? new Date(editForm.startTime).toISOString() : undefined,
-        endTime:         editForm.endTime   ? new Date(editForm.endTime).toISOString()   : undefined,
         // Result visibility is saved by its own card; never overwrite it from this form
         settings: { shuffleQuestions: settings.shuffleQuestions, shuffleOptions: settings.shuffleOptions, maxAttempts: settings.maxAttempts },
       })
@@ -293,6 +308,9 @@ export default function AssessmentDetailPage({
   }
 
   const isDraft = assessment.status === 'DRAFT'
+  const isPublished = assessment.status === 'PUBLISHED' || assessment.status === 'ACTIVE' || assessment.status === 'CLOSED'
+  // Once students have taken it, the question list is frozen so their marks stay valid
+  const questionsEditable = isDraft && assessment._count.attempts === 0
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -310,7 +328,17 @@ export default function AssessmentDetailPage({
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-2">
-              <StatusBadge status={assessment.status} />
+              {isDraft && assessment._count.attempts > 0 ? (
+                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Unpublished</span>
+              ) : (
+                <StatusBadge status={assessment.status} />
+              )}
+              {assessment.lockedAt && (
+                <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">Locked</span>
+              )}
+              {assessment.accessCode && (
+                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Code needed</span>
+              )}
               <span className="text-xs text-slate-400 font-medium">{assessment.course.title}</span>
             </div>
             <div className="flex items-start gap-2">
@@ -359,16 +387,20 @@ export default function AssessmentDetailPage({
               {assessment.settings?.shuffleQuestions && (
                 <span>Shuffled</span>
               )}
-              {assessment.startTime && (
-                <span>Opens {new Date(assessment.startTime).toLocaleDateString()}</span>
-              )}
-              {assessment.endTime && (
-                <span>Closes {new Date(assessment.endTime).toLocaleDateString()}</span>
-              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2 flex-shrink-0">
+            {isPublished && (
+              <button
+                onClick={() => void handleUnpublish()}
+                disabled={unpublishing}
+                className="btn-secondary"
+                title="Hide this test from students. You keep it and its results."
+              >
+                {unpublishing ? 'Unpublishing…' : 'Unpublish'}
+              </button>
+            )}
             {isDraft && (
               <>
                 <button
@@ -442,7 +474,7 @@ export default function AssessmentDetailPage({
           <h2 className="font-heading font-semibold text-slate-800">
             Questions ({assessment.questions.length})
           </h2>
-          {isDraft && (
+          {questionsEditable && (
             <button
               onClick={() => void openBank()}
               className="text-sm font-semibold text-violet-600 hover:text-violet-700 transition-colors"
@@ -461,7 +493,7 @@ export default function AssessmentDetailPage({
               </svg>
             </div>
             <p className="text-slate-500 font-medium">No questions yet</p>
-            {isDraft && (
+            {questionsEditable && (
               <button
                 onClick={() => void openBank()}
                 className="mt-3 text-sm font-semibold text-violet-600 hover:underline"
@@ -513,7 +545,7 @@ export default function AssessmentDetailPage({
                     </div>
                   )}
                 </div>
-                {isDraft && (
+                {questionsEditable && (
                   <button
                     onClick={() => void handleRemoveQuestion(aq.question.id)}
                     className="flex-shrink-0 w-6 h-6 rounded-lg hover:bg-red-100 hover:text-red-600
@@ -532,13 +564,31 @@ export default function AssessmentDetailPage({
         )}
       </div>
 
+      {isDraft && assessment._count.attempts > 0 && (
+        <p className="mt-3 text-xs text-slate-500">
+          Students have already taken this test, so its questions are fixed to keep their marks valid. To change questions, create a new test.
+        </p>
+      )}
+
+      {/* ── Access: times, lock, code ── */}
+      {assessment.status !== 'ARCHIVED' && (
+        <div className="my-6">
+          <TestAccessCard
+            key={assessment.id}
+            assessmentId={assessment.id}
+            access={assessment}
+            onChange={a => setAssessment(prev => prev ? { ...prev, ...a } : prev)}
+          />
+        </div>
+      )}
+
       {/* ── Result visibility ── */}
       <div className="mb-6">
         <ResultSettingsCard key={assessment.id} assessmentId={assessment.id} settings={assessment.settings} />
       </div>
 
       {/* ── Results link ── */}
-      {!isDraft && assessment._count.attempts > 0 && (
+      {assessment._count.attempts > 0 && (
         <div className="mt-5 text-center">
           <button
             onClick={() => router.push(`/teacher/assessments/${id}/results`)}
@@ -623,30 +673,6 @@ export default function AssessmentDetailPage({
                 />
                 <div className="flex justify-between text-xs text-slate-400 mt-1">
                   <span>5 min</span><span>8 hrs</span>
-                </div>
-              </div>
-
-              {/* Time window */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Opens at</label>
-                  <input
-                    type="datetime-local"
-                    value={editForm.startTime}
-                    onChange={e => setEditForm(p => ({ ...p, startTime: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm
-                               focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Closes at</label>
-                  <input
-                    type="datetime-local"
-                    value={editForm.endTime}
-                    onChange={e => setEditForm(p => ({ ...p, endTime: e.target.value }))}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm
-                               focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
-                  />
                 </div>
               </div>
 

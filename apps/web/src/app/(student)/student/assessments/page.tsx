@@ -16,6 +16,8 @@ interface Assessment {
   startTime?: string
   endTime?: string
   settings?: { maxAttempts?: number }
+  locked?: boolean
+  requiresCode?: boolean
   course: { id: string; title: string }
   createdBy: { id: string; name: string }
   _count: { questions: number }
@@ -49,6 +51,10 @@ export default function StudentAssessmentsPage() {
   const [attempts,    setAttempts]    = useState<Attempt[]>([])
   const [loading,     setLoading]     = useState(true)
   const [starting,    setStarting]    = useState<string | null>(null)
+  // The test whose code box is open, what the student typed, and any error
+  const [codeFor,     setCodeFor]     = useState<string | null>(null)
+  const [code,        setCode]        = useState('')
+  const [codeError,   setCodeError]   = useState<string | null>(null)
 
   useEffect(() => {
     Promise.all([
@@ -67,20 +73,31 @@ export default function StudentAssessmentsPage() {
     attemptsByAssessment.set(a.assessmentId, bucket)
   }
 
-  function getWindowStatus(a: Assessment): 'not-open' | 'open' | 'closed' {
+  function getWindowStatus(a: Assessment): 'locked' | 'not-open' | 'open' | 'closed' {
+    if (a.locked) return 'locked'
     const now = Date.now()
     if (a.startTime && now < new Date(a.startTime).getTime()) return 'not-open'
     if (a.endTime   && now > new Date(a.endTime).getTime())   return 'closed'
     return 'open'
   }
 
-  async function handleStart(assessmentId: string) {
-    setStarting(assessmentId)
+  // Resuming never needs the code: the server lets a student back into their own attempt
+  async function handleStart(a: Assessment, resume = false) {
+    if (a.requiresCode && !resume && codeFor !== a.id) {
+      setCodeFor(a.id); setCode(''); setCodeError(null)
+      return
+    }
+    setStarting(a.id); setCodeError(null)
     try {
-      const result = await api.post<{ id: string }>('/attempts', { assessmentId })
-      router.push(`/student/assessments/${assessmentId}/take?attemptId=${result.id}`)
+      const result = await api.post<{ id: string }>('/attempts', {
+        assessmentId: a.id,
+        ...(a.requiresCode && !resume ? { accessCode: code.trim() } : {}),
+      })
+      router.push(`/student/assessments/${a.id}/take?attemptId=${result.id}`)
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Could not start assessment')
+      const message = err instanceof Error ? err.message : 'Could not start the test'
+      if (codeFor === a.id) setCodeError(message)
+      else alert(message)
       setStarting(null)
     }
   }
@@ -162,6 +179,18 @@ export default function StudentAssessmentsPage() {
                           In Progress
                         </span>
                       )}
+                      {windowStatus === 'locked' && !isInProgress && (
+                        <span className="text-xs font-semibold bg-red-100 text-red-700
+                                         px-2 py-0.5 rounded-full">
+                          Locked by lecturer
+                        </span>
+                      )}
+                      {a.requiresCode && windowStatus === 'open' && !isInProgress && (
+                        <span className="text-xs font-semibold bg-slate-100 text-slate-600
+                                         px-2 py-0.5 rounded-full">
+                          Code needed
+                        </span>
+                      )}
                       {windowStatus === 'not-open' && !isSubmitted && !isInProgress && (
                         <span className="text-xs font-semibold bg-blue-100 text-blue-700
                                          px-2 py-0.5 rounded-full">
@@ -230,7 +259,7 @@ export default function StudentAssessmentsPage() {
                   <div className="flex-shrink-0 flex flex-col items-end gap-2">
                     {isInProgress ? (
                       <button
-                        onClick={() => void handleStart(a.id)}
+                        onClick={() => void handleStart(a, true)}
                         disabled={starting === a.id}
                         className="bg-amber-500 hover:bg-amber-600 active:scale-[0.97] disabled:opacity-60
                                    text-white text-sm font-semibold px-4 py-2 rounded-xl transition-all"
@@ -247,7 +276,7 @@ export default function StudentAssessmentsPage() {
                         </button>
                         {canRetake && windowStatus === 'open' && (
                           <button
-                            onClick={() => void handleStart(a.id)}
+                            onClick={() => void handleStart(a)}
                             disabled={starting === a.id}
                             className="bg-violet-600 hover:bg-violet-700 active:scale-[0.97] disabled:opacity-60
                                        text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition-all shadow-sm"
@@ -272,9 +301,11 @@ export default function StudentAssessmentsPage() {
                       </div>
                     ) : windowStatus === 'closed' ? (
                       <span className="text-xs font-medium text-slate-400">Ended</span>
+                    ) : windowStatus === 'locked' ? (
+                      <span className="text-xs font-medium text-red-600">Locked</span>
                     ) : (
                       <button
-                        onClick={() => void handleStart(a.id)}
+                        onClick={() => void handleStart(a)}
                         disabled={starting === a.id}
                         className="bg-violet-600 hover:bg-violet-700 active:scale-[0.97] disabled:opacity-60
                                    text-white text-sm font-semibold px-4 py-2 rounded-xl transition-all shadow-sm"
@@ -284,6 +315,42 @@ export default function StudentAssessmentsPage() {
                     )}
                   </div>
                 </div>
+
+                {codeFor === a.id && (
+                  <form
+                    className="mt-4 border-t border-slate-100 pt-4"
+                    onSubmit={e => { e.preventDefault(); void handleStart(a) }}
+                  >
+                    <label htmlFor={`code-${a.id}`} className="block text-sm font-medium text-slate-700">
+                      Enter the test code from your lecturer
+                    </label>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <input
+                        id={`code-${a.id}`}
+                        value={code}
+                        onChange={e => { setCode(e.target.value.toUpperCase()); setCodeError(null) }}
+                        autoFocus
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        maxLength={12}
+                        placeholder="e.g. K7MQ2P"
+                        className="input-base !w-44 font-mono tracking-[0.2em] uppercase"
+                        aria-invalid={!!codeError}
+                        aria-describedby={codeError ? `code-error-${a.id}` : undefined}
+                      />
+                      <button type="submit" disabled={!code.trim() || starting === a.id} className="btn-primary">
+                        {starting === a.id ? 'Checking…' : 'Start test'}
+                      </button>
+                      <button type="button" className="btn-secondary" onClick={() => { setCodeFor(null); setCodeError(null) }}>
+                        Cancel
+                      </button>
+                    </div>
+                    {codeError && (
+                      <p id={`code-error-${a.id}`} role="alert" className="mt-2 text-sm text-red-600">{codeError}</p>
+                    )}
+                  </form>
+                )}
               </div>
             )
           })}

@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import {
   Injectable,
   NotFoundException,
@@ -10,8 +11,13 @@ import { CreateAssessmentDto } from './dto/create-assessment.dto'
 import { AddQuestionsDto } from './dto/add-questions.dto'
 import { UpdateAssessmentDto } from './dto/update-assessment.dto'
 import { ResultSettingsDto } from './dto/result-settings.dto'
+import { AccessSettingsDto } from './dto/access-settings.dto'
+import { AttemptsService } from '../attempts/attempts.service'
 import { resultVisibility } from '../attempts/result-visibility'
 import { orgScope } from '../../common/org-scope'
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // no 0/O/1/I
+const newAccessCode = () => Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')
 
 // Default assessment settings applied on creation
 const DEFAULT_SETTINGS = {
@@ -43,7 +49,10 @@ const QUESTION_SELECT = {
 
 @Injectable()
 export class AssessmentsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly attempts: AttemptsService,
+  ) {}
 
   // ─── Create ───────────────────────────────────────────────────────────────
 
@@ -116,12 +125,18 @@ export class AssessmentsService {
       select: {
         id: true, title: true, description: true, durationMinutes: true,
         status: true, totalQuestions: true, startTime: true, endTime: true,
-        settings: true,
+        settings: true, lockedAt: true,
+        // Only whether a code is needed: the code itself is staff-only
+        accessCode: true,
         course: { select: { id: true, title: true } },
         createdBy: { select: { id: true, name: true } },
         _count: { select: { questions: true } },
       },
-    })
+    }).then(list => list.map(({ accessCode, lockedAt, ...a }) => ({
+      ...a,
+      locked: !!lockedAt,
+      requiresCode: !!accessCode,
+    })))
   }
 
   // ─── Single ───────────────────────────────────────────────────────────────
@@ -155,6 +170,7 @@ export class AssessmentsService {
     if (assessment.status !== 'DRAFT') {
       throw new BadRequestException('Only DRAFT assessments can be modified')
     }
+    this.assertQuestionsOpen(assessment)
 
     // Verify all questions belong to the assessment's organisation
     const questions = await this.prisma.question.findMany({
@@ -215,6 +231,7 @@ export class AssessmentsService {
     if (assessment.status !== 'DRAFT') {
       throw new BadRequestException('Only DRAFT assessments can be modified')
     }
+    this.assertQuestionsOpen(assessment)
 
     await this.prisma.assessmentQuestion.deleteMany({
       where: { assessmentId: id, questionId },
@@ -246,6 +263,65 @@ export class AssessmentsService {
       where: { id },
       data: { status: 'PUBLISHED' },
       select: { id: true, status: true, title: true },
+    })
+  }
+
+  // ─── Unpublish ────────────────────────────────────────────────────────────
+
+  /**
+   * Takes a test back from students. The lecturer keeps the test, its questions and
+   * every result. Anyone in the middle of it is submitted with the answers saved so far.
+   */
+  async unpublish(id: string, user: AuthUser) {
+    const assessment = await this.findOne(id, user)
+    this.assertCanEdit(assessment, user)
+
+    if (assessment.status === 'DRAFT') {
+      throw new BadRequestException('This test is not published')
+    }
+    if (assessment.status === 'ARCHIVED') {
+      throw new BadRequestException('Archived tests cannot be unpublished')
+    }
+
+    // Hide it first so nobody can start while open attempts are being closed
+    const updated = await this.prisma.assessment.update({
+      where: { id },
+      data: { status: 'DRAFT' },
+      select: { id: true, status: true, title: true },
+    })
+    const submitted = await this.attempts.closeOpenAttempts(id)
+    return { ...updated, submittedInProgress: submitted }
+  }
+
+  // ─── Access: open/close times, lock and test code (any status) ───────────
+
+  async updateAccess(id: string, dto: AccessSettingsDto, user: AuthUser) {
+    const assessment = await this.findOne(id, user)
+    this.assertCanEdit(assessment, user)
+    if (assessment.status === 'ARCHIVED') {
+      throw new BadRequestException('Archived tests cannot be changed')
+    }
+
+    const startTime =
+      dto.startTime === undefined ? assessment.startTime : dto.startTime && new Date(dto.startTime)
+    const endTime =
+      dto.endTime === undefined ? assessment.endTime : dto.endTime && new Date(dto.endTime)
+    if (startTime && endTime && endTime <= startTime) {
+      throw new BadRequestException('The closing time must be after the opening time')
+    }
+
+    let accessCode = assessment.accessCode
+    if (dto.requireCode === false) accessCode = null
+    else if (dto.newCode || (dto.requireCode && !accessCode)) accessCode = newAccessCode()
+
+    let lockedAt = assessment.lockedAt
+    if (dto.locked === true && !lockedAt) lockedAt = new Date()
+    if (dto.locked === false) lockedAt = null
+
+    return this.prisma.assessment.update({
+      where: { id },
+      data: { startTime: startTime ?? null, endTime: endTime ?? null, accessCode, lockedAt },
+      select: { id: true, startTime: true, endTime: true, accessCode: true, lockedAt: true },
     })
   }
 
@@ -340,6 +416,15 @@ export class AssessmentsService {
   }
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
+
+  // Once students have taken a test, changing its questions would invalidate their marks
+  private assertQuestionsOpen(assessment: { _count: { attempts: number } }) {
+    if (assessment._count.attempts > 0) {
+      throw new BadRequestException(
+        "Students have already taken this test, so its questions can't change. Create a new test instead.",
+      )
+    }
+  }
 
   private assertCanEdit(assessment: { createdById: string }, user: AuthUser) {
     const canEdit =

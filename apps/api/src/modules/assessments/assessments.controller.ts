@@ -15,6 +15,7 @@ import { CreateAssessmentDto } from './dto/create-assessment.dto'
 import { AddQuestionsDto } from './dto/add-questions.dto'
 import { UpdateAssessmentDto } from './dto/update-assessment.dto'
 import { ResultSettingsDto } from './dto/result-settings.dto'
+import { AccessSettingsDto } from './dto/access-settings.dto'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { Roles } from '../auth/decorators/roles.decorator'
 import { RolesGuard } from '../auth/guards/roles.guard'
@@ -105,6 +106,20 @@ export class AssessmentsController {
   @ApiOperation({ summary: 'Publish a draft assessment' })
   publish(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.assessmentsService.publish(id, user)
+  }
+
+  @Patch(':id/unpublish')
+  @Roles(UserRole.ORG_ADMIN, UserRole.TEACHER)
+  @ApiOperation({ summary: 'Hide a published test from students; the lecturer keeps it and its results' })
+  unpublish(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.assessmentsService.unpublish(id, user)
+  }
+
+  @Patch(':id/access')
+  @Roles(UserRole.ORG_ADMIN, UserRole.TEACHER)
+  @ApiOperation({ summary: 'Set opening/closing times, lock, and test code (any status)' })
+  updateAccess(@Param('id') id: string, @Body() dto: AccessSettingsDto, @CurrentUser() user: AuthUser) {
+    return this.assessmentsService.updateAccess(id, dto, user)
   }
 
   @Patch(':id/result-settings')

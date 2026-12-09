@@ -16,6 +16,8 @@ interface Assessment {
   status: 'DRAFT' | 'PUBLISHED' | 'ACTIVE' | 'CLOSED' | 'ARCHIVED'
   totalQuestions: number
   createdAt: string
+  lockedAt?: string | null
+  accessCode?: string | null
   course: { id: string; title: string }
   _count: { questions: number; attempts: number }
 }
@@ -182,8 +184,18 @@ export default function AssessmentsPage() {
             >
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <StatusBadge status={a.status} />
+                  <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                    {a.status === 'DRAFT' && a._count.attempts > 0 ? (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">Unpublished</span>
+                    ) : (
+                      <StatusBadge status={a.status} />
+                    )}
+                    {a.lockedAt && (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Locked</span>
+                    )}
+                    {a.accessCode && (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">Code needed</span>
+                    )}
                     <span className="text-xs text-slate-400 font-medium">{a.course.title}</span>
                   </div>
                   <h2 className="font-heading text-base font-bold text-slate-900 truncate">
