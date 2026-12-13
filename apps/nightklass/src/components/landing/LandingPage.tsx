@@ -6,6 +6,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Geist, Instrument_Serif } from 'next/font/google'
 import { useAuth } from '@/contexts/auth-context'
+import { COMPANY_NAME, SUPPORT_EMAIL } from '@/lib/company'
 
 const geist = Geist({ subsets: ['latin'], display: 'swap' })
 
@@ -369,7 +370,7 @@ function LandingContent() {
 
       <footer className={`${geist.className} bg-white text-black`}>
         <div className="mx-auto max-w-[1272px] px-5 pt-14 sm:px-8 sm:pt-16 lg:px-0 lg:pt-20">
-          <div className="grid grid-cols-2 gap-x-6 gap-y-10 pb-10 sm:grid-cols-[1.5fr_1fr_1fr] sm:gap-x-10 sm:pb-14 lg:gap-x-20">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 pb-10 sm:grid-cols-[1.5fr_1fr_1fr_1fr] sm:gap-x-10 sm:pb-14 lg:gap-x-20">
             <div className="col-span-2 sm:col-span-1">
               <Link href="/" aria-label="NightKlass home" className="inline-flex min-h-11 items-center gap-3 text-base font-semibold tracking-[-0.4px]">
                 <Image src="/landing/nightklass-logo.svg" alt="" width={35} height={35} />
@@ -388,9 +389,18 @@ function LandingContent() {
               <Link href="/register" className="flex min-h-11 w-fit items-center gap-2 text-sm font-medium transition-colors hover:text-[#7040ff]">Start studying <span aria-hidden="true">↗</span></Link>
               <Link href="/login" className="flex min-h-11 w-fit items-center text-sm text-[#707070] transition-colors hover:text-[#7040ff]">Sign in</Link>
             </nav>
+            <nav aria-label="Footer legal navigation">
+              <p className="mb-3 text-xs font-medium uppercase tracking-[0.08em] text-[#9060ef]">Company</p>
+              <Link href="/terms" className="flex min-h-11 w-fit items-center text-sm text-[#707070] transition-colors hover:text-[#7040ff]">Terms of use</Link>
+              <Link href="/privacy" className="flex min-h-11 w-fit items-center text-sm text-[#707070] transition-colors hover:text-[#7040ff]">Privacy notice</Link>
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="flex min-h-11 w-fit items-center text-sm text-[#707070] transition-colors hover:text-[#7040ff]">Contact us</a>
+            </nav>
           </div>
           <div className="flex flex-col gap-3 border-t border-[#eee] py-6 text-xs text-[#767676] sm:flex-row sm:items-center sm:justify-between sm:py-7">
-            <p>&copy; {new Date().getFullYear()} NightKlass. All rights reserved.</p>
+            <p className="leading-relaxed">
+              &copy; {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.<br />
+              NightKlass is a product of {COMPANY_NAME}.
+            </p>
             <a href="#hero-heading" className="inline-flex min-h-11 w-fit items-center gap-2 transition-colors hover:text-[#7040ff]">Back to top <span aria-hidden="true">↑</span></a>
           </div>
         </div>

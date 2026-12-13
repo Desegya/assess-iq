@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { PRIVACY_NOTICE_VERSION, SUPPORT_EMAIL } from '@/lib/privacy'
+import { COMPANY_NAME } from '@/lib/company'
 
 export const metadata: Metadata = { title: 'Privacy notice' }
 
@@ -14,12 +15,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function PrivacyPage() {
-  const contact = SUPPORT_EMAIL ? (
+  const contact = (
     <a className="text-violet-700 underline" href={`mailto:${SUPPORT_EMAIL}`}>
       {SUPPORT_EMAIL}
     </a>
-  ) : (
-    <strong>the support contact shown in the app (being set up)</strong>
   )
   return (
     <main className="mx-auto max-w-3xl space-y-8 px-4 py-10">
@@ -34,6 +33,13 @@ export default function PrivacyPage() {
           get a copy or delete it. If you are under 18, please read it with a parent or guardian.
         </p>
       </header>
+
+      <Section title="Who we are">
+        <p>
+          Nightklass is run by {COMPANY_NAME}, which is responsible for the information described in this notice. To
+          contact us, use {contact}.
+        </p>
+      </Section>
 
       <Section title="What we collect">
         <ul className="list-disc space-y-1 pl-5">

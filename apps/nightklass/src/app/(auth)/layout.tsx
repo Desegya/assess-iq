@@ -3,6 +3,7 @@ import { ProductTheme } from '@/components/product/ProductTheme'
 import { Brand } from '@/components/product/Brand'
 import { StudyArtwork } from '@/components/product/StudyArtwork'
 import { Icon } from '@/components/product/Icon'
+import { COMPANY_NAME } from '@/lib/company'
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -35,7 +36,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               ))}
             </div>
           </div>
-          <p className="text-xs text-[#716778]">&copy; {new Date().getFullYear()} NightKlass</p>
+          <p className="text-xs leading-relaxed text-[#716778]">
+            &copy; {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.<br />
+            NightKlass is a product of {COMPANY_NAME}.
+          </p>
         </aside>
         <div className="flex min-w-0 flex-col px-5 py-7 sm:px-10 lg:px-16">
           <div className="flex items-center justify-between gap-4">

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Logo } from '@/components/ui/Logo'
+import { COMPANY_NAME, SUPPORT_EMAIL } from '@/lib/company'
 
 const FEATURES = [
   {
@@ -118,9 +119,13 @@ export default function LandingPage() {
           <nav className="flex gap-5 text-xs text-[#716778]">
             <Link href="/terms" className="hover:text-violet-700">Terms</Link>
             <Link href="/privacy" className="hover:text-violet-700">Privacy</Link>
-            <span>&copy; {new Date().getFullYear()} KwikEval</span>
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-violet-700">Contact</a>
           </nav>
         </div>
+        <p className="mx-auto mt-4 max-w-6xl px-6 text-xs leading-relaxed text-[#716778]">
+          &copy; {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.<br />
+          KwikEval is a product of {COMPANY_NAME}.
+        </p>
       </footer>
     </div>
   )

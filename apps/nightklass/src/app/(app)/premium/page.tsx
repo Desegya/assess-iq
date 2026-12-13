@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useApi } from '@/hooks/use-api'
+import { SUPPORT_EMAIL } from '@/lib/company'
 
 interface Plan {
   id: 'MONTH' | 'SEMESTER'
@@ -138,7 +140,17 @@ export default function PremiumPage() {
         </section>
       )}
 
-      <p className="text-xs text-slate-500">Payments are handled securely by Paystack. Nightklass never sees your card details.</p>
+      <p className="text-xs text-slate-500">
+        Payments are handled securely by Paystack. Nightklass never sees your card details. By paying you agree to our{' '}
+        <Link href="/terms#premium" className="text-violet-700 underline">
+          terms, including the refund policy
+        </Link>
+        . Questions about a payment:{' '}
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="text-violet-700 underline">
+          {SUPPORT_EMAIL}
+        </a>
+        .
+      </p>
     </div>
   )
 }

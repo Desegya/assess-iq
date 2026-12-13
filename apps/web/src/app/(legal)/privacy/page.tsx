@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Contact, LegalPage, Section } from '@/components/legal/LegalPage'
+import { COMPANY_NAME } from '@/lib/company'
 
 export const metadata: Metadata = { title: 'Privacy notice' }
 
@@ -7,9 +8,16 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy notice"
-      updated="26 November 2026"
+      updated="13 December 2026"
       intro="This notice explains what KwikEval stores, who can see it, who helps us process it, and how to get a copy or have it deleted."
     >
+      <Section title="Who we are">
+        <p>
+          KwikEval is run by {COMPANY_NAME}, which is responsible for the information described in this notice. To contact us,
+          use <Contact />.
+        </p>
+      </Section>
+
       <Section title="What we collect">
         <ul className="list-disc space-y-1 pl-5">
           <li>Account details: your name, email address and a scrambled (hashed) password. Lecturers may add where they teach.</li>

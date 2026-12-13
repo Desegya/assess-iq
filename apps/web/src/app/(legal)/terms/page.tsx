@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Contact, LegalPage, Section } from '@/components/legal/LegalPage'
+import { COMPANY_NAME } from '@/lib/company'
 
 export const metadata: Metadata = { title: 'Terms' }
 
@@ -8,10 +9,10 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of use"
-      updated="26 November 2026"
+      updated="13 December 2026"
       intro={
         <>
-          These terms cover using KwikEval as a lecturer or a student. By creating an account you agree to them and to our{' '}
+          These terms are an agreement between you and {COMPANY_NAME}, which runs KwikEval, and cover using KwikEval as a lecturer or a student. By creating an account you agree to them and to our{' '}
           <Link href="/privacy" className="text-violet-700 underline">privacy notice</Link>.
         </>
       }

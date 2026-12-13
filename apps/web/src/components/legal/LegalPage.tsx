@@ -1,14 +1,10 @@
 import Link from 'next/link'
 import { Logo } from '@/components/ui/Logo'
 
-export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? ''
+import { SUPPORT_EMAIL } from '@/lib/company'
 
 export function Contact() {
-  return SUPPORT_EMAIL ? (
-    <a className="text-violet-700 underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-  ) : (
-    <strong>the support contact shown in the app (being set up)</strong>
-  )
+  return <a className="text-violet-700 underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
 }
 
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {

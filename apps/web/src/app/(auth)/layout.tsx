@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { Logo } from '@/components/ui/Logo'
+import { COMPANY_NAME } from '@/lib/company'
 
 const POINTS = ['Questions from your own notes', 'One link per class', 'Marks the moment they submit']
 
@@ -32,7 +33,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             ))}
           </div>
         </div>
-        <p className="text-xs text-[#716778]">&copy; {new Date().getFullYear()} KwikEval</p>
+        <p className="text-xs leading-relaxed text-[#716778]">
+          &copy; {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.<br />
+          KwikEval is a product of {COMPANY_NAME}.
+        </p>
       </aside>
       <div className="flex min-w-0 flex-col px-5 py-7 sm:px-10 lg:px-16">
         <div className="flex items-center justify-between gap-4">

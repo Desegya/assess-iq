@@ -25,6 +25,9 @@ export interface EmailContent {
   footer: string
 }
 
+/** The registered company behind both products, named in every email footer. */
+export const COMPANY_NAME = 'Gemnol Technologies Ltd'
+
 const PURPLE = '#7545cf'
 const INK = '#241f2e'
 const MUTED = '#716778'
@@ -70,7 +73,8 @@ export function renderEmail(brand: EmailBrand, c: EmailContent): { html: string;
       </td></tr>
       <tr><td style="padding:20px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:${MUTED};">
         ${escapeHtml(c.footer)}<br><br>
-        ${escapeHtml(brand.name)} · ${escapeHtml(brand.tagline)} · <a href="${escapeHtml(brand.siteUrl)}" style="color:${MUTED};">${escapeHtml(brand.siteUrl.replace(/^https?:\/\//, ''))}</a>
+        ${escapeHtml(brand.name)} · ${escapeHtml(brand.tagline)} · <a href="${escapeHtml(brand.siteUrl)}" style="color:${MUTED};">${escapeHtml(brand.siteUrl.replace(/^https?:\/\//, ''))}</a><br>
+        &copy; ${new Date().getFullYear()} ${COMPANY_NAME}. ${escapeHtml(brand.name)} is a product of ${COMPANY_NAME}.
       </td></tr>
     </table>
   </td></tr>
@@ -89,6 +93,7 @@ export function renderEmail(brand: EmailBrand, c: EmailContent): { html: string;
     c.footer,
     '',
     `${brand.name} · ${brand.siteUrl}`,
+    `© ${new Date().getFullYear()} ${COMPANY_NAME}. ${brand.name} is a product of ${COMPANY_NAME}.`,
   ].join('\n')
 
   return { html, text }

@@ -171,7 +171,11 @@ export function RegisterForm() {
         <label className="flex items-start gap-3 text-sm text-slate-600">
           <input type="checkbox" required className="mt-1" name="privacy" />
           <span>
-            I have read the{' '}
+            I agree to the{' '}
+            <a href="/terms" target="_blank" className="font-medium text-violet-700 underline">
+              terms of use
+            </a>{' '}
+            and have read the{' '}
             <a href="/privacy" target="_blank" className="font-medium text-violet-700 underline">
               privacy notice
             </a>
