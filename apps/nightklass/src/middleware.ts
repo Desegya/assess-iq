@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-const PROTECTED_PREFIXES = ['/dashboard', '/courses', '/today', '/topics', '/weak-topics', '/flashcards', '/exam-preparation', '/onboarding', '/gpa', '/account', '/guide']
+const PROTECTED_PREFIXES = ['/premium', '/dashboard', '/courses', '/today', '/topics', '/weak-topics', '/flashcards', '/exam-preparation', '/onboarding', '/gpa', '/account', '/guide']
 const AUTH_ONLY_ROUTES = ['/login', '/register']
 
 export function middleware(request: NextRequest) {
@@ -19,7 +19,7 @@ export function middleware(request: NextRequest) {
   // Without any session the client could not refresh either, so go straight to login.
   if (isProtected && !hasSession) {
     const loginUrl = new URL('/login', request.url)
-    loginUrl.searchParams.set('redirect', pathname)
+    loginUrl.searchParams.set('redirect', pathname + request.nextUrl.search)
     return NextResponse.redirect(loginUrl)
   }
 

@@ -109,6 +109,21 @@ export class PaystackClient {
       const value = headers[name]
       return Array.isArray(value) ? value[0] : value
     }
+    // Current Paystack contract: whole whsec_ secret, timestamp.rawBody, hex SHA512.
+    const modern = header('paystack-signature')
+    if (modern) {
+      const parts = modern.split(',').map(p => p.trim())
+      const times = parts.filter(p => p.startsWith('t=')).map(p => p.slice(2))
+      const secret = this.config.get<string>('PAYSTACK_WEBHOOK_SECRET', '').trim()
+      if (secret && times.length === 1 && /^\d+$/.test(times[0]!) && Math.abs(Date.now() / 1000 - Number(times[0])) <= 300) {
+        const expected = createHmac('sha512', secret).update(times[0]! + '.').update(rawBody).digest()
+        if (parts.filter(p => p.startsWith('v1=')).some(p => {
+          const sig = p.slice(p.indexOf(':') + 1)
+          return /^v1=whk_[^:]+:/.test(p) && /^[0-9a-f]{128}$/.test(sig) && safeEqual(expected, Buffer.from(sig, 'hex'))
+        })) return true
+      }
+      return false
+    }
     const keys = this.webhookKeys()
     if (!keys.length) return false
 

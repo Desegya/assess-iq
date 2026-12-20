@@ -28,6 +28,13 @@ describe('PaystackClient.verifyWebhook', () => {
     expect(both.verifyWebhook(body, standard(Buffer.from(bare)))).toBe(true)
   })
 
+  it('accepts the documented timestamped Paystack header and rejects stale deliveries', () => {
+    const at = Math.floor(Date.now() / 1000)
+    const sig = createHmac('sha512', WEBHOOK).update(`${at}.`).update(body).digest('hex')
+    expect(both.verifyWebhook(body, { 'paystack-signature': `t=${at},v1=whk_test:${sig}` })).toBe(true)
+    expect(both.verifyWebhook(body, { 'paystack-signature': `t=${at - 600},v1=whk_test:${sig}` })).toBe(false)
+  })
+
   it('rejects forged, stale, tampered or unsigned webhooks', () => {
     const forged = createHmac('sha512', 'not-the-key').update(body).digest('hex')
     expect(both.verifyWebhook(body, { 'x-paystack-signature': forged })).toBe(false)

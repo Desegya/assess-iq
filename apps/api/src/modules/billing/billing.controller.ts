@@ -1,3 +1,4 @@
+import { SkipThrottle } from '@nestjs/throttler'
 import { Body, Controller, Get, HttpCode, Param, Post, Req } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import type { Request } from 'express'
@@ -38,6 +39,7 @@ export class BillingController {
 
   /** Paystack calls this; it is authenticated by its signature, not a sign-in. */
   @Public()
+  @SkipThrottle({ short: true, medium: true })
   @Post('paystack/webhook')
   @HttpCode(200)
   webhook(@Req() req: Request & { rawBody?: Buffer }) {

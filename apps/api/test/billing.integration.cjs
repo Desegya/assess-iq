@@ -124,7 +124,7 @@ test('a payment where the customer also paid the Paystack fee still grants Premi
   // Fees on top of the wrong price are still refused
   const other = await checkout(L)
   await webhook({ event: 'charge.success', data: { reference: other, status: 'success', amount: 20000, requested_amount: 10000, currency: 'NGN' } })
-  assert.equal((await prisma.payment.findUnique({ where: { reference: other } })).status, 'FAILED')
+  assert.equal((await prisma.payment.findUnique({ where: { reference: other } })).status, 'REVIEW')
 })
 
 test('unsigned, forged or mismatched payments never grant Premium', async () => {
@@ -140,7 +140,7 @@ test('unsigned, forged or mismatched payments never grant Premium', async () => 
   // Correctly signed but for less money
   await webhook({ event: 'charge.success', data: { reference, status: 'success', amount: 100, currency: 'NGN' } })
   const payment = await prisma.payment.findUnique({ where: { reference } })
-  assert.equal(payment.status, 'FAILED')
+  assert.equal(payment.status, 'REVIEW')
   assert.equal(await prisma.premiumPass.count({ where: { userId: L.id } }), 0)
 
   // Someone else's reference is not visible
@@ -183,4 +183,37 @@ test('a Nightklass admin grants and ends Premium, with an audit trail', async ()
   assert.equal((await call('/billing/me', L.token)).body.premium, false)
   const actions = await prisma.nightklassAdminAudit.findMany({ where: { resourceId: L.id }, select: { action: true } })
   assert.deepEqual(actions.map(a => a.action).sort(), ['PREMIUM_GRANTED', 'PREMIUM_REVOKED'])
+})
+
+
+test('duration is fixed at checkout and a verified reversal preserves other paid time', async () => {
+  const L = await learner('bill-duration')
+  const first = await checkout(L)
+  const payment = await prisma.payment.findUniqueOrThrow({ where: { reference: first } })
+  assert.equal(payment.durationDays, 30)
+  const second = await checkout(L)
+  const service = app.get(require('../dist/modules/billing/billing.service').BillingService)
+  const tx = reference => ({ reference, status: 'success', amount: 150000, currency: 'NGN', paidAt: null, channel: null })
+  await service.settle(tx(first))
+  await service.settle(tx(second))
+  await service.settle({ ...tx(first), status: 'reversed' })
+  const passes = await prisma.premiumPass.findMany({ where: { userId: L.id, revokedAt: null } })
+  assert.equal(passes.length, 1)
+  assert.ok(passes[0].startsAt <= new Date())
+  assert.equal(Math.round((passes[0].endsAt - passes[0].startsAt) / DAY), 30)
+  assert.equal((await prisma.payment.findUniqueOrThrow({ where: { reference: first } })).status, 'REVERSED')
+})
+
+test('background reconciliation grants a missed payment and corrections recover review states', async () => {
+  const L = await learner('bill-recovery')
+  const reference = await checkout(L)
+  const service = app.get(require('../dist/modules/billing/billing.service').BillingService)
+  await service.settle({ reference, status: 'success', amount: 1, currency: 'NGN', channel: null, paidAt: null })
+  assert.equal((await prisma.payment.findUniqueOrThrow({ where: { reference } })).status, 'REVIEW')
+  paystack[reference] = { reference, status: 'success', amount: 150000, currency: 'NGN', channel: null, paidAt: null }
+  const worker = app.get(require('../dist/modules/billing/billing-reconciliation.service').BillingReconciliationService)
+  // Isolate this worker's bounded scan from older test fixtures.
+  await prisma.payment.updateMany({ where: { reference: { not: reference } }, data: { nextVerifyAt: new Date(Date.now() + DAY) } })
+  await worker.run()
+  assert.equal((await call('/billing/me', L.token)).body.premium, true)
 })

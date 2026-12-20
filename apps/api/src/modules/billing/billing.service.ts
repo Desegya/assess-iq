@@ -1,12 +1,14 @@
 import {
   ForbiddenException,
+  UnauthorizedException,
+  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
-import { randomBytes } from 'crypto'
+import { randomBytes, createHash } from 'crypto'
 import { Prisma } from '@assessiq/db'
 import { AuthUser } from '@assessiq/types'
 import { PrismaService } from '../prisma/prisma.service'
@@ -92,10 +94,12 @@ export class BillingService {
     const account = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { email: true } })
     const price = await this.settings.get<number>(plan === 'MONTH' ? 'billing.monthPriceNgn' : 'billing.semesterPriceNgn')
     const amountKobo = Math.round(price * 100)
+    if (!this.paystack.isConfigured()) throw new ServiceUnavailableException('Payments are not configured')
+    const durationDays = await this.days(plan)
     const reference = `nk_${randomBytes(12).toString('hex')}`
 
     // Record first, so a payment Paystack confirms is always ours to match
-    await this.prisma.payment.create({ data: { userId: user.id, reference, plan, amountKobo } })
+    await this.prisma.payment.create({ data: { userId: user.id, reference, plan, amountKobo, durationDays, initializedAt: new Date() } })
     const site = this.siteUrl()
     const { authorizationUrl } = await this.paystack.initialize({
       email: account.email,
@@ -104,6 +108,7 @@ export class BillingService {
       callbackUrl: `${site}/premium/return`,
       metadata: { plan, product: 'nightklass-premium', cancel_action: `${site}/premium` },
     })
+    await this.prisma.payment.update({ where: { reference }, data: { authorizationUrl } })
     return { reference, authorizationUrl }
   }
 
@@ -111,7 +116,7 @@ export class BillingService {
   async confirm(user: AuthUser, reference: string) {
     const payment = await this.prisma.payment.findFirst({ where: { reference, userId: user.id } })
     if (!payment) throw new NotFoundException('Payment not found')
-    if (payment.status === 'PENDING' && this.paystack.isConfigured()) {
+    if (['PENDING', 'FAILED', 'REVIEW', 'SUCCESS'].includes(payment.status) && this.paystack.isConfigured()) {
       await this.settle(await this.paystack.verify(reference))
     }
     const [latest, status] = await Promise.all([
@@ -128,31 +133,29 @@ export class BillingService {
 
   /** Paystack webhook. Only signed requests are acted on; unknown events are ignored. */
   async webhook(rawBody: Buffer | undefined, headers: Record<string, string | string[] | undefined>) {
-    if (!this.paystack.verifyWebhook(rawBody, headers)) return { ok: false }
-    const event = JSON.parse(rawBody!.toString('utf8')) as {
-      event?: string
-      data?: {
-        reference?: string
-        status?: string
-        amount?: number
-        requested_amount?: number
-        currency?: string
-        channel?: string
-        paid_at?: string
+    if (!this.paystack.verifyWebhook(rawBody, headers)) throw new UnauthorizedException('Invalid payment notification')
+    const event = JSON.parse(rawBody!.toString('utf8')) as { event?: string; data?: Record<string, any> }
+    if (!event.event || !event.data) throw new BadRequestException('Invalid payment event')
+    const d = event.data
+    const reference = event.event.startsWith('refund.') || event.event.startsWith('charge.dispute.')
+      ? d.transaction?.reference : d.reference
+    const id = createHash('sha256').update(rawBody!).digest('hex')
+    const saved = await this.prisma.paymentEvent.upsert({
+      where: { id }, update: {}, create: { id, reference: typeof reference === 'string' ? reference : null,
+        event: event.event, data: { amount: d.amount ?? null, status: d.status ?? null } },
+    })
+    if (saved.processedAt) return { ok: true }
+    if (typeof reference === 'string') {
+      // Ask the provider for authoritative state; event ordering cannot decide money state.
+      if (event.event === 'charge.success') {
+        await this.settle({ reference, status: d.status ?? 'success', amount: Number(d.amount),
+          requestedAmount: d.requested_amount == null ? null : Number(d.requested_amount),
+          currency: d.currency ?? '', channel: d.channel ?? null, paidAt: d.paid_at ?? null })
+      } else if (event.event.startsWith('refund.') || event.event.startsWith('charge.dispute.')) {
+        await this.settle(await this.paystack.verify(reference))
       }
     }
-    if (event.event === 'charge.success' && event.data?.reference) {
-      const d = event.data
-      await this.settle({
-        reference: d.reference!,
-        status: d.status ?? 'success',
-        amount: Number(d.amount),
-        requestedAmount: d.requested_amount === undefined ? null : Number(d.requested_amount),
-        currency: d.currency ?? '',
-        channel: d.channel ?? null,
-        paidAt: d.paid_at ?? null,
-      })
-    }
+    await this.prisma.paymentEvent.update({ where: { id }, data: { processedAt: new Date() } })
     return { ok: true }
   }
 
@@ -168,9 +171,26 @@ export class BillingService {
       this.logger.warn(`event=paystack_unknown_reference reference=${tx.reference}`)
       return
     }
-    if (payment.status !== 'PENDING') return
+    if (tx.status === 'reversed') {
+      await this.transaction(payment.userId, async db => {
+        await db.payment.update({ where: { id: payment.id }, data: { status: 'REVERSED', failureReason: 'Payment reversed by provider' } })
+        await db.premiumPass.updateMany({ where: { paymentId: payment.id, revokedAt: null }, data: { revokedAt: new Date() } })
+        const now = new Date()
+        const remaining = await db.premiumPass.findMany({ where: { userId: payment.userId, revokedAt: null, endsAt: { gt: now } }, orderBy: { startsAt: 'asc' } })
+        let cursor = now
+        for (const pass of remaining) {
+          if (pass.startsAt <= now) { cursor = pass.endsAt; continue }
+          const endsAt = new Date(cursor.getTime() + pass.endsAt.getTime() - pass.startsAt.getTime())
+          await db.premiumPass.update({ where: { id: pass.id }, data: { startsAt: cursor, endsAt } })
+          cursor = endsAt
+        }
+      })
+      return
+    }
+    if (payment.status === 'SUCCESS' || payment.status === 'REVERSED') return
 
     if (tx.status === 'success') {
+      if (!Number.isSafeInteger(tx.amount) || tx.amount < 0 || (tx.requestedAmount != null && !Number.isSafeInteger(tx.requestedAmount))) throw new BadRequestException('Invalid payment amount')
       // When fees are passed on to the customer, amount includes them and requested_amount is our price
       const price = tx.requestedAmount ?? tx.amount
       if (price !== payment.amountKobo || tx.amount < payment.amountKobo || tx.currency !== payment.currency) {
@@ -179,14 +199,14 @@ export class BillingService {
         )
         await this.prisma.payment.updateMany({
           where: { id: payment.id, status: 'PENDING' },
-          data: { status: 'FAILED', failureReason: 'Amount or currency did not match the checkout' },
+          data: { status: 'REVIEW', failureReason: 'Amount or currency did not match the checkout' },
         })
         return
       }
-      const days = await this.days(payment.plan)
+      const days = payment.durationDays ?? await this.days(payment.plan)
       await this.transaction(payment.userId, async (db) => {
         const claimed = await db.payment.updateMany({
-          where: { id: payment.id, status: 'PENDING' },
+          where: { id: payment.id, status: { in: ['PENDING', 'FAILED', 'REVIEW'] } },
           data: { status: 'SUCCESS', channel: tx.channel, paidAt: tx.paidAt ? new Date(tx.paidAt) : new Date() },
         })
         if (claimed.count === 0) return // the webhook and the return page raced; the other one won

@@ -1363,6 +1363,8 @@ enum PaymentStatus {
   PENDING
   SUCCESS
   FAILED
+  REVIEW
+  REVERSED
 }
 
 enum PremiumSource {
@@ -1384,6 +1386,11 @@ model Payment {
   channel       String?
   paidAt        DateTime?
   failureReason String?
+  durationDays Int?
+  authorizationUrl String?
+  initializedAt DateTime?
+  lastVerifiedAt DateTime?
+  nextVerifyAt DateTime @default(now())
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   user          User          @relation(fields: [userId], references: [id], onDelete: Restrict)
@@ -1443,4 +1450,16 @@ model LessonAudioClip {
   @@index([requestedById, createdAt])
   @@index([createdAt])
   @@map("lesson_audio_clips")
+}
+
+// Durable, authenticated provider notifications. Payload contains financial fields only.
+model PaymentEvent {
+  id String @id
+  reference String?
+  event String
+  data Json
+  processedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([processedAt, createdAt])
+  @@map("payment_events")
 }
