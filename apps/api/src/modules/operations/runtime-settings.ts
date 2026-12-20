@@ -61,7 +61,8 @@ export function parseSetting(key: SettingKey, raw: unknown): SettingValue {
     if (raw === 'false' || raw === '0') return false
   } else if (spec.type === 'number') {
     const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : NaN
-    if (Number.isFinite(n) && n >= spec.min! && n <= spec.max!) return n
+    const integral = key.endsWith('Days') || key.endsWith('Requests') || key.endsWith('Chars')
+    if (Number.isFinite(n) && (!integral || Number.isSafeInteger(n)) && n >= spec.min! && n <= spec.max!) return n
   } else if (typeof raw === 'string' && spec.values!.includes(raw)) return raw
   throw new BadRequestException(`Invalid value for ${key}`)
 }

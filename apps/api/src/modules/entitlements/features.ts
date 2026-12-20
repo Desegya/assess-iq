@@ -19,15 +19,34 @@ export const FEATURES = {
 export type Feature = keyof typeof FEATURES
 export type Limits = Record<Feature, number | null>
 export function validateLimits(value: unknown): Limits {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new BadRequestException('Provide feature limits')
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new BadRequestException('Provide feature limits')
   const limits = value as Record<string, unknown>
-  if (Object.keys(limits).length !== Object.keys(FEATURES).length || Object.keys(limits).some(k => !Object.prototype.hasOwnProperty.call(FEATURES, k))) throw new BadRequestException('Provide exactly the supported feature limits')
+  if (
+    Object.keys(limits).length !== Object.keys(FEATURES).length ||
+    Object.keys(limits).some((k) => !Object.prototype.hasOwnProperty.call(FEATURES, k))
+  )
+    throw new BadRequestException('Provide exactly the supported feature limits')
   for (const [key, limit] of Object.entries(limits)) {
-    if (limit !== null && (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 0 || limit > 2_000_000_000)) throw new BadRequestException(`Invalid limit for ${key}`)
-    if (key === 'uploadBytes' && (limit === null || Number(limit) > 20 * 1024 * 1024)) throw new BadRequestException('Maximum file size must be at most 20 MB')
+    if (
+      limit !== null &&
+      (typeof limit !== 'number' ||
+        !Number.isSafeInteger(limit) ||
+        limit < 0 ||
+        limit > 2_000_000_000)
+    )
+      throw new BadRequestException(`Invalid limit for ${key}`)
+    if (key === 'uploadBytes' && (limit === null || Number(limit) > 20 * 1024 * 1024))
+      throw new BadRequestException('Maximum file size must be at most 20 MB')
   }
   return limits as Limits
 }
 export function windowStart(feature: Feature, now = new Date()) {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), FEATURES[feature].period === 'month' ? 1 : now.getUTCDate()))
+  return new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      FEATURES[feature].period === 'month' ? 1 : now.getUTCDate(),
+    ),
+  )
 }

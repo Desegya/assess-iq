@@ -56,7 +56,9 @@ export class BillingService {
   }
 
   private async days(plan: Plan) {
-    return this.settings.get<number>(plan === 'MONTH' ? 'billing.monthDays' : 'billing.semesterDays')
+    return this.settings.get<number>(
+      plan === 'MONTH' ? 'billing.monthDays' : 'billing.semesterDays',
+    )
   }
 
   /** Current premium status, from the latest-ending active pass chain. */
@@ -79,7 +81,17 @@ export class BillingService {
         where: { userId: user.id },
         orderBy: { createdAt: 'desc' },
         take: 20,
-        select: { reference: true, plan: true, amountKobo: true, status: true, paidAt: true, createdAt: true, channel: true, discountKobo: true, baseAmountKobo: true },
+        select: {
+          reference: true,
+          plan: true,
+          amountKobo: true,
+          status: true,
+          paidAt: true,
+          createdAt: true,
+          channel: true,
+          discountKobo: true,
+          baseAmountKobo: true,
+        },
       }),
     ])
     return { ...status, payments }
@@ -90,55 +102,126 @@ export class BillingService {
   private siteUrl() {
     const explicit = this.config.get<string>('NIGHTKLASS_URL')
     if (explicit) return explicit.replace(/\/$/, '')
-    return new URL(this.config.get<string>('PASSWORD_RESET_URL', 'http://localhost:3002/reset-password')).origin
+    return new URL(
+      this.config.get<string>('PASSWORD_RESET_URL', 'http://localhost:3002/reset-password'),
+    ).origin
   }
 
   private async assertSales(user: AuthUser) {
-    if (user.organizationId !== null || user.role !== 'STUDENT') throw new ForbiddenException('Premium is available on Nightklass learner accounts')
-    if (await this.settings.get<boolean>('billing.salesPaused')) throw new ServiceUnavailableException('Premium sales are paused. Existing purchases can still be confirmed.')
+    if (user.organizationId !== null || user.role !== 'STUDENT')
+      throw new ForbiddenException('Premium is available on Nightklass learner accounts')
+    if (await this.settings.get<boolean>('billing.salesPaused'))
+      throw new ServiceUnavailableException(
+        'Premium sales are paused. Existing purchases can still be confirmed.',
+      )
   }
 
   async quote(user: AuthUser, plan: Plan, code?: string) {
     await this.assertSales(user)
-    const baseAmountKobo = Math.round(await this.settings.get<number>(plan === 'MONTH' ? 'billing.monthPriceNgn' : 'billing.semesterPriceNgn') * 100)
+    const baseAmountKobo = Math.round(
+      (await this.settings.get<number>(
+        plan === 'MONTH' ? 'billing.monthPriceNgn' : 'billing.semesterPriceNgn',
+      )) * 100,
+    )
     const durationDays = await this.days(plan)
     const policy = await this.entitlements.policy('PREMIUM')
-    const payment = await this.prisma.$transaction(async db => {
+    const payment = await this.prisma.$transaction(async (db) => {
       // Serialise code reservations across every buyer before checking its use limits.
-      const discount = code?.trim() ? await this.promotions.discount(db, code, user.id, plan, baseAmountKobo) : { promotionId: null, discountKobo: 0, existing: null }
+      const discount = code?.trim()
+        ? await this.promotions.discount(db, code, user.id, plan, baseAmountKobo)
+        : { promotionId: null, discountKobo: 0, existing: null }
       if (discount.existing) return discount.existing
       const amountKobo = baseAmountKobo - discount.discountKobo
-      if (amountKobo > 0 && !this.paystack.isConfigured()) throw new ServiceUnavailableException('Payments are not configured')
-      return db.payment.create({ data: { userId: user.id, reference: `nk_${randomBytes(12).toString('hex')}`, plan,
-        baseAmountKobo, amountKobo, promotionId: discount.promotionId, discountKobo: discount.discountKobo, durationDays, benefits: policy.limits, policyVersion: policy.version,
-        provider: amountKobo === 0 ? 'promotion' : 'paystack', quoteExpiresAt: new Date(Date.now() + 15 * 60_000) } })
+      if (amountKobo > 0 && !this.paystack.isConfigured())
+        throw new ServiceUnavailableException('Payments are not configured')
+      return db.payment.create({
+        data: {
+          userId: user.id,
+          reference: `nk_${randomBytes(12).toString('hex')}`,
+          plan,
+          baseAmountKobo,
+          amountKobo,
+          promotionId: discount.promotionId,
+          discountKobo: discount.discountKobo,
+          durationDays,
+          benefits: policy.limits,
+          policyVersion: policy.version,
+          provider: amountKobo === 0 ? 'promotion' : 'paystack',
+          quoteExpiresAt: new Date(Date.now() + 15 * 60_000),
+        },
+      })
     })
-    return { reference: payment.reference, plan, baseAmountKobo: payment.baseAmountKobo, amountKobo: payment.amountKobo, discountKobo: payment.discountKobo,
-      days: payment.durationDays, benefits: payment.benefits, expiresAt: payment.quoteExpiresAt }
+    return {
+      reference: payment.reference,
+      plan,
+      baseAmountKobo: payment.baseAmountKobo,
+      amountKobo: payment.amountKobo,
+      discountKobo: payment.discountKobo,
+      days: payment.durationDays,
+      benefits: payment.benefits,
+      expiresAt: payment.quoteExpiresAt,
+    }
   }
 
   async checkout(user: AuthUser, plan: Plan, reference?: string) {
-    if (user.organizationId !== null || user.role !== 'STUDENT') throw new ForbiddenException('Premium is available on Nightklass learner accounts')
+    if (user.organizationId !== null || user.role !== 'STUDENT')
+      throw new ForbiddenException('Premium is available on Nightklass learner accounts')
     const ref = reference ?? (await this.quote(user, plan)).reference
-    const payment = await this.prisma.payment.findFirst({ where: { reference: ref, userId: user.id, plan } })
+    const payment = await this.prisma.payment.findFirst({
+      where: { reference: ref, userId: user.id, plan },
+    })
     if (!payment) throw new NotFoundException('Purchase not found')
     const returnUrl = `${this.siteUrl()}/premium/return?reference=${encodeURIComponent(ref)}`
     if (payment.status === 'SUCCESS') return { reference: ref, authorizationUrl: returnUrl }
-    if (payment.status === 'REVERSED') throw new ConflictException('This purchase was reversed. Review your payment history.')
-    if (payment.authorizationUrl) return { reference: ref, authorizationUrl: payment.authorizationUrl }
+    if (payment.status === 'REVERSED')
+      throw new ConflictException('This purchase was reversed. Review your payment history.')
+    if (payment.authorizationUrl)
+      return { reference: ref, authorizationUrl: payment.authorizationUrl }
     await this.assertSales(user)
-    if (!payment.initializedAt && payment.quoteExpiresAt && payment.quoteExpiresAt <= new Date()) throw new ConflictException('This offer expired. Review a fresh price before paying.')
+    if (!payment.initializedAt && payment.quoteExpiresAt && payment.quoteExpiresAt <= new Date())
+      throw new ConflictException('This offer expired. Review a fresh price before paying.')
     if (payment.amountKobo === 0) {
-      await this.settle({ reference: ref, status: 'success', amount: 0, requestedAmount: 0, currency: 'NGN', channel: 'promotion', paidAt: new Date().toISOString() })
+      await this.settle({
+        reference: ref,
+        status: 'success',
+        amount: 0,
+        requestedAmount: 0,
+        currency: 'NGN',
+        channel: 'promotion',
+        paidAt: new Date().toISOString(),
+      })
       return { reference: ref, authorizationUrl: returnUrl }
     }
     const now = new Date()
-    const claimed = await this.prisma.payment.updateMany({ where: { id: payment.id, OR: [{ checkoutLeaseUntil: null }, { checkoutLeaseUntil: { lte: now } }] }, data: { initializedAt: payment.initializedAt ?? now, checkoutLeaseUntil: new Date(Date.now() + 30_000) } })
-    if (!claimed.count) throw new ConflictException('Checkout is already opening. Check this purchase before retrying.')
-    const account = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { email: true } })
-    const { authorizationUrl } = await this.paystack.initialize({ email: account.email, amountKobo: payment.amountKobo,
-      reference: ref, callbackUrl: `${this.siteUrl()}/premium/return`, metadata: { plan, product: 'nightklass-premium', cancel_action: `${this.siteUrl()}/premium` } })
-    await this.prisma.payment.update({ where: { id: payment.id }, data: { authorizationUrl, checkoutLeaseUntil: null } })
+    const claimed = await this.prisma.payment.updateMany({
+      where: {
+        id: payment.id,
+        OR: [{ checkoutLeaseUntil: null }, { checkoutLeaseUntil: { lte: now } }],
+      },
+      data: {
+        initializedAt: payment.initializedAt ?? now,
+        checkoutLeaseUntil: new Date(Date.now() + 30_000),
+      },
+    })
+    if (!claimed.count)
+      throw new ConflictException(
+        'Checkout is already opening. Check this purchase before retrying.',
+      )
+    const account = await this.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { email: true },
+    })
+    const { authorizationUrl } = await this.paystack.initialize({
+      email: account.email,
+      amountKobo: payment.amountKobo,
+      reference: ref,
+      callbackUrl: `${this.siteUrl()}/premium/return`,
+      metadata: { plan, product: 'nightklass-premium', cancel_action: `${this.siteUrl()}/premium` },
+    })
+    await this.prisma.payment.update({
+      where: { id: payment.id },
+      data: { authorizationUrl, checkoutLeaseUntil: null },
+    })
     return { reference: ref, authorizationUrl }
   }
 
@@ -146,13 +229,25 @@ export class BillingService {
   async confirm(user: AuthUser, reference: string) {
     const payment = await this.prisma.payment.findFirst({ where: { reference, userId: user.id } })
     if (!payment) throw new NotFoundException('Payment not found')
-    if (payment.provider === 'paystack' && payment.initializedAt !== null && ['PENDING', 'FAILED', 'REVIEW', 'SUCCESS'].includes(payment.status) && this.paystack.isConfigured()) {
+    if (
+      payment.provider === 'paystack' &&
+      payment.initializedAt !== null &&
+      ['PENDING', 'FAILED', 'REVIEW', 'SUCCESS'].includes(payment.status) &&
+      this.paystack.isConfigured()
+    ) {
       await this.settle(await this.paystack.verify(reference))
     }
     const [latest, status] = await Promise.all([
       this.prisma.payment.findUniqueOrThrow({
         where: { reference },
-        select: { reference: true, plan: true, amountKobo: true, status: true, paidAt: true, failureReason: true },
+        select: {
+          reference: true,
+          plan: true,
+          amountKobo: true,
+          status: true,
+          paidAt: true,
+          failureReason: true,
+        },
       }),
       this.status(user.id),
     ])
@@ -162,25 +257,46 @@ export class BillingService {
   // ─── Webhook ──────────────────────────────────────────────────────────────
 
   /** Paystack webhook. Only signed requests are acted on; unknown events are ignored. */
-  async webhook(rawBody: Buffer | undefined, headers: Record<string, string | string[] | undefined>) {
-    if (!this.paystack.verifyWebhook(rawBody, headers)) throw new UnauthorizedException('Invalid payment notification')
-    const event = JSON.parse(rawBody!.toString('utf8')) as { event?: string; data?: Record<string, any> }
+  async webhook(
+    rawBody: Buffer | undefined,
+    headers: Record<string, string | string[] | undefined>,
+  ) {
+    if (!this.paystack.verifyWebhook(rawBody, headers))
+      throw new UnauthorizedException('Invalid payment notification')
+    const event = JSON.parse(rawBody!.toString('utf8')) as {
+      event?: string
+      data?: Record<string, any>
+    }
     if (!event.event || !event.data) throw new BadRequestException('Invalid payment event')
     const d = event.data
-    const reference = event.event.startsWith('refund.') || event.event.startsWith('charge.dispute.')
-      ? d.transaction?.reference : d.reference
+    const reference =
+      event.event.startsWith('refund.') || event.event.startsWith('charge.dispute.')
+        ? d.transaction?.reference
+        : d.reference
     const id = createHash('sha256').update(rawBody!).digest('hex')
     const saved = await this.prisma.paymentEvent.upsert({
-      where: { id }, update: {}, create: { id, reference: typeof reference === 'string' ? reference : null,
-        event: event.event, data: { amount: d.amount ?? null, status: d.status ?? null } },
+      where: { id },
+      update: {},
+      create: {
+        id,
+        reference: typeof reference === 'string' ? reference : null,
+        event: event.event,
+        data: { amount: d.amount ?? null, status: d.status ?? null },
+      },
     })
     if (saved.processedAt) return { ok: true }
     if (typeof reference === 'string') {
       // Ask the provider for authoritative state; event ordering cannot decide money state.
       if (event.event === 'charge.success') {
-        await this.settle({ reference, status: d.status ?? 'success', amount: Number(d.amount),
+        await this.settle({
+          reference,
+          status: d.status ?? 'success',
+          amount: Number(d.amount),
           requestedAmount: d.requested_amount == null ? null : Number(d.requested_amount),
-          currency: d.currency ?? '', channel: d.channel ?? null, paidAt: d.paid_at ?? null })
+          currency: d.currency ?? '',
+          channel: d.channel ?? null,
+          paidAt: d.paid_at ?? null,
+        })
       } else if (event.event.startsWith('refund.') || event.event.startsWith('charge.dispute.')) {
         await this.settle(await this.paystack.verify(reference))
       }
@@ -202,16 +318,33 @@ export class BillingService {
       return
     }
     if (tx.status === 'reversed') {
-      await this.transaction(payment.userId, async db => {
-        await db.payment.update({ where: { id: payment.id }, data: { status: 'REVERSED', failureReason: 'Payment reversed by provider' } })
-        await db.premiumPass.updateMany({ where: { paymentId: payment.id, revokedAt: null }, data: { revokedAt: new Date() } })
+      await this.transaction(payment.userId, async (db) => {
+        await db.payment.update({
+          where: { id: payment.id },
+          data: { status: 'REVERSED', failureReason: 'Payment reversed by provider' },
+        })
+        await db.premiumPass.updateMany({
+          where: { paymentId: payment.id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        })
         const now = new Date()
-        const remaining = await db.premiumPass.findMany({ where: { userId: payment.userId, revokedAt: null, endsAt: { gt: now } }, orderBy: { startsAt: 'asc' } })
+        const remaining = await db.premiumPass.findMany({
+          where: { userId: payment.userId, revokedAt: null, endsAt: { gt: now } },
+          orderBy: { startsAt: 'asc' },
+        })
         let cursor = now
         for (const pass of remaining) {
-          if (pass.startsAt <= now) { cursor = pass.endsAt; continue }
-          const endsAt = new Date(cursor.getTime() + pass.endsAt.getTime() - pass.startsAt.getTime())
-          await db.premiumPass.update({ where: { id: pass.id }, data: { startsAt: cursor, endsAt } })
+          if (pass.startsAt <= now) {
+            cursor = pass.endsAt
+            continue
+          }
+          const endsAt = new Date(
+            cursor.getTime() + pass.endsAt.getTime() - pass.startsAt.getTime(),
+          )
+          await db.premiumPass.update({
+            where: { id: pass.id },
+            data: { startsAt: cursor, endsAt },
+          })
           cursor = endsAt
         }
       })
@@ -220,29 +353,54 @@ export class BillingService {
     if (payment.status === 'SUCCESS' || payment.status === 'REVERSED') return
 
     if (tx.status === 'success') {
-      if (!Number.isSafeInteger(tx.amount) || tx.amount < 0 || (tx.requestedAmount != null && !Number.isSafeInteger(tx.requestedAmount))) throw new BadRequestException('Invalid payment amount')
+      if (
+        !Number.isSafeInteger(tx.amount) ||
+        tx.amount < 0 ||
+        (tx.requestedAmount != null && !Number.isSafeInteger(tx.requestedAmount))
+      )
+        throw new BadRequestException('Invalid payment amount')
       // When fees are passed on to the customer, amount includes them and requested_amount is our price
       const price = tx.requestedAmount ?? tx.amount
-      if (price !== payment.amountKobo || tx.amount < payment.amountKobo || tx.currency !== payment.currency) {
+      if (
+        price !== payment.amountKobo ||
+        tx.amount < payment.amountKobo ||
+        tx.currency !== payment.currency
+      ) {
         this.logger.error(
           `event=paystack_amount_mismatch reference=${tx.reference} expected=${payment.amountKobo}${payment.currency} got=${price}/${tx.amount}${tx.currency}`,
         )
         await this.prisma.payment.updateMany({
           where: { id: payment.id, status: 'PENDING' },
-          data: { status: 'REVIEW', failureReason: 'Amount or currency did not match the checkout' },
+          data: {
+            status: 'REVIEW',
+            failureReason: 'Amount or currency did not match the checkout',
+          },
         })
         return
       }
-      const days = payment.durationDays ?? await this.days(payment.plan)
-      await this.transaction(payment.userId, async (db) => {
+      const days = payment.durationDays ?? (await this.days(payment.plan))
+      const granted = await this.transaction(payment.userId, async (db) => {
         const claimed = await db.payment.updateMany({
           where: { id: payment.id, status: { in: ['PENDING', 'FAILED', 'REVIEW'] } },
-          data: { status: 'SUCCESS', channel: tx.channel, paidAt: tx.paidAt ? new Date(tx.paidAt) : new Date() },
+          data: {
+            status: 'SUCCESS',
+            failureReason: null,
+            channel: tx.channel,
+            paidAt: tx.paidAt ? new Date(tx.paidAt) : new Date(),
+          },
         })
         if (claimed.count === 0) return // the webhook and the return page raced; the other one won
-        await addPass(db, payment.userId, days, { source: payment.provider === 'promotion' ? 'PROMOTION' : 'PAYSTACK', plan: payment.plan, paymentId: payment.id, benefits: payment.benefits as Prisma.InputJsonValue ?? undefined, policyVersion: payment.policyVersion ?? undefined })
+        await addPass(db, payment.userId, days, {
+          source: payment.provider === 'promotion' ? 'PROMOTION' : 'PAYSTACK',
+          plan: payment.plan,
+          paymentId: payment.id,
+          benefits: (payment.benefits as Prisma.InputJsonValue) ?? undefined,
+          policyVersion: payment.policyVersion ?? undefined,
+        })
+        return true
       })
-      this.logger.log(`event=premium_purchased reference=${tx.reference} plan=${payment.plan}`)
+      if (granted)
+        this.logger.log(`event=premium_purchased reference=${tx.reference} plan=${payment.plan}`)
       return
     }
 
@@ -265,7 +423,64 @@ export class BillingService {
     })
   }
 
+  async operations() {
+    const pendingWhere = {
+      status: 'PENDING' as const,
+      initializedAt: { not: null },
+      createdAt: { lt: new Date(Date.now() - 600_000) },
+    }
+    const [pending, review, queuedEvents, payments, events] = await Promise.all([
+      this.prisma.payment.count({ where: pendingWhere }),
+      this.prisma.payment.count({ where: { status: 'REVIEW' } }),
+      this.prisma.paymentEvent.count({ where: { processedAt: null } }),
+      this.prisma.payment.findMany({
+        where: { OR: [pendingWhere, { status: 'REVIEW' }] },
+        orderBy: { updatedAt: 'desc' },
+        take: 30,
+        select: {
+          reference: true,
+          userId: true,
+          amountKobo: true,
+          status: true,
+          failureReason: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.paymentEvent.findMany({
+        where: { event: { startsWith: 'refund.' } },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
+    ])
+    return { pending, review, queuedEvents, payments, events }
+  }
+
+  async verifyAsAdmin(reference: string, reason: string, actorId: string) {
+    await this.prisma.$transaction(async (db) => {
+      await this.entitlements.owner(db, actorId)
+      if (!(await db.payment.findUnique({ where: { reference } })))
+        throw new NotFoundException('Payment not found')
+      await db.nightklassAdminAudit.create({
+        data: {
+          actorId,
+          action: 'payment.verify',
+          resourceType: 'payment',
+          resourceId: reference,
+          metadata: { reason },
+        },
+      })
+    })
+    const payment = await this.prisma.payment.findUniqueOrThrow({ where: { reference } })
+    if (payment.provider === 'paystack') await this.settle(await this.paystack.verify(reference))
+    return this.prisma.payment.findUniqueOrThrow({
+      where: { reference },
+      select: { reference: true, status: true, amountKobo: true, failureReason: true },
+    })
+  }
+
   isActive(userId: string) {
-    return this.prisma.premiumPass.findFirst({ where: activePassWhere(userId), select: { id: true } }).then(Boolean)
+    return this.prisma.premiumPass
+      .findFirst({ where: activePassWhere(userId), select: { id: true } })
+      .then(Boolean)
   }
 }

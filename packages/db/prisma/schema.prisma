@@ -1407,6 +1407,7 @@ model Payment {
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@index([promotionId])
+  @@index([nextVerifyAt])
   @@map("payments")
 }
 
@@ -1471,6 +1472,9 @@ model PaymentEvent {
   event String
   data Json
   processedAt DateTime?
+  nextAttemptAt DateTime @default(now())
+  attempts Int @default(0)
+  lastError String?
   createdAt DateTime @default(now())
   @@index([processedAt, createdAt])
   @@map("payment_events")

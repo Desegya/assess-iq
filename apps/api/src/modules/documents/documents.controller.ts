@@ -41,7 +41,7 @@ export class DocumentsController {
   @AiThrottle()
   @Post('upload')
   @Roles(UserRole.TEACHER, UserRole.ORG_ADMIN, UserRole.SUPER_ADMIN, UserRole.STUDENT)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 20 * 1024 * 1024 } }))
   @ApiOperation({ summary: 'Upload a document (PDF, DOCX, PPT, PPTX, or TXT) and extract text' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({

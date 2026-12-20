@@ -26,6 +26,7 @@ export class LessonVisualsService {
 
   /** Owner setting premium.lessonVisuals: premium (default), all, allowlist or off. */
   async canGenerate(userId: string) {
+    if (this.settings && await this.settings.get<string>('premium.lessonVisuals') === 'off') return false
     if (this.entitlements) return (await this.entitlements.resolve(userId)).limits.visuals !== 0
     const access = this.settings
       ? await this.settings.get<string>('premium.lessonVisuals')

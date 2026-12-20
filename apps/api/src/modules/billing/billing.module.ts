@@ -1,3 +1,4 @@
+import { BillingAdminController } from './billing-admin.controller'
 import { PromotionsController } from './promotions.controller'
 import { PromotionsService } from './promotions.service'
 import { NightklassAdminGuard } from '../admin/admin.guard'
@@ -10,8 +11,14 @@ import { PaystackClient } from './paystack.client'
 
 @Module({
   imports: [RuntimeSettingsModule],
-  controllers: [BillingController, PromotionsController],
-  providers: [PromotionsService, NightklassAdminGuard, BillingService, PaystackClient, BillingReconciliationService],
+  controllers: [BillingController, PromotionsController, BillingAdminController],
+  providers: [
+    PromotionsService,
+    NightklassAdminGuard,
+    BillingService,
+    PaystackClient,
+    BillingReconciliationService,
+  ],
   exports: [BillingService],
 })
 export class BillingModule {}

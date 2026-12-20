@@ -32,22 +32,41 @@ export class PaystackClient {
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    if (!this.isConfigured()) throw new ServiceUnavailableException("Payments aren't switched on yet. Please try again later.")
+    if (!this.isConfigured())
+      throw new ServiceUnavailableException(
+        "Payments aren't switched on yet. Please try again later.",
+      )
     let res: Response
     try {
       res = await fetch(`${BASE}${path}`, {
         ...init,
-        headers: { Authorization: `Bearer ${this.secret}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+        headers: {
+          Authorization: `Bearer ${this.secret}`,
+          'Content-Type': 'application/json',
+          ...(init.headers ?? {}),
+        },
         signal: AbortSignal.timeout(15_000),
       })
     } catch (error) {
-      this.logger.error(`event=paystack_unreachable path=${path} error=${error instanceof Error ? error.message : error}`)
-      throw new ServiceUnavailableException("We couldn't reach the payment provider. Please try again in a moment.")
+      this.logger.error(
+        `event=paystack_unreachable path=${path} error=${error instanceof Error ? error.message : error}`,
+      )
+      throw new ServiceUnavailableException(
+        "We couldn't reach the payment provider. Please try again in a moment.",
+      )
     }
-    const body = (await res.json().catch(() => null)) as { status?: boolean; message?: string; data?: T } | null
+    const body = (await res.json().catch(() => null)) as {
+      status?: boolean
+      message?: string
+      data?: T
+    } | null
     if (!res.ok || !body?.status || body.data === undefined) {
-      this.logger.error(`event=paystack_error path=${path} http=${res.status} message=${body?.message ?? 'none'}`)
-      throw new ServiceUnavailableException("The payment provider didn't accept the request. Please try again.")
+      this.logger.error(
+        `event=paystack_error path=${path} http=${res.status} message=${body?.message ?? 'none'}`,
+      )
+      throw new ServiceUnavailableException(
+        "The payment provider didn't accept the request. Please try again.",
+      )
     }
     return body.data
   }
@@ -103,7 +122,10 @@ export class PaystackClient {
    * Keys tried: PAYSTACK_WEBHOOK_SECRET (as given, without its prefix, and base64-decoded)
    * and PAYSTACK_SECRET_KEY. Every candidate needs one of those secrets, so none is weaker.
    */
-  verifyWebhook(rawBody: Buffer | undefined, headers: Record<string, string | string[] | undefined>) {
+  verifyWebhook(
+    rawBody: Buffer | undefined,
+    headers: Record<string, string | string[] | undefined>,
+  ) {
     if (!rawBody) return false
     const header = (name: string) => {
       const value = headers[name]
@@ -112,15 +134,32 @@ export class PaystackClient {
     // Current Paystack contract: whole whsec_ secret, timestamp.rawBody, hex SHA512.
     const modern = header('paystack-signature')
     if (modern) {
-      const parts = modern.split(',').map(p => p.trim())
-      const times = parts.filter(p => p.startsWith('t=')).map(p => p.slice(2))
+      const parts = modern.split(',').map((p) => p.trim())
+      const times = parts.filter((p) => p.startsWith('t=')).map((p) => p.slice(2))
       const secret = this.config.get<string>('PAYSTACK_WEBHOOK_SECRET', '').trim()
-      if (secret && times.length === 1 && /^\d+$/.test(times[0]!) && Math.abs(Date.now() / 1000 - Number(times[0])) <= 300) {
-        const expected = createHmac('sha512', secret).update(times[0]! + '.').update(rawBody).digest()
-        if (parts.filter(p => p.startsWith('v1=')).some(p => {
-          const sig = p.slice(p.indexOf(':') + 1)
-          return /^v1=whk_[^:]+:/.test(p) && /^[0-9a-f]{128}$/.test(sig) && safeEqual(expected, Buffer.from(sig, 'hex'))
-        })) return true
+      if (
+        secret &&
+        times.length === 1 &&
+        /^\d+$/.test(times[0]!) &&
+        Math.abs(Date.now() / 1000 - Number(times[0])) <= 300
+      ) {
+        const expected = createHmac('sha512', secret)
+          .update(times[0]! + '.')
+          .update(rawBody)
+          .digest()
+        if (
+          parts
+            .filter((p) => p.startsWith('v1='))
+            .some((p) => {
+              const sig = p.slice(p.indexOf(':') + 1)
+              return (
+                /^v1=whk_[^:]+:/.test(p) &&
+                /^[0-9a-f]{128}$/.test(sig) &&
+                safeEqual(expected, Buffer.from(sig, 'hex'))
+              )
+            })
+        )
+          return true
       }
       return false
     }
@@ -161,8 +200,15 @@ export class PaystackClient {
       }
     }
 
-    const present = ['x-paystack-signature', 'webhook-id', 'webhook-timestamp', 'webhook-signature'].filter((h) => header(h))
-    this.logger.warn(`event=paystack_webhook_rejected reason=signature headers=${present.join('|') || 'none'}`)
+    const present = [
+      'x-paystack-signature',
+      'webhook-id',
+      'webhook-timestamp',
+      'webhook-signature',
+    ].filter((h) => header(h))
+    this.logger.warn(
+      `event=paystack_webhook_rejected reason=signature headers=${present.join('|') || 'none'}`,
+    )
     return false
   }
 

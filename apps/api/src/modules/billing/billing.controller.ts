@@ -27,7 +27,9 @@ export class BillingController {
 
   @ApiBearerAuth()
   @Post('quote')
-  quote(@Body() dto: QuoteDto, @CurrentUser() user: AuthUser) { return this.billing.quote(user, dto.plan, dto.code) }
+  quote(@Body() dto: QuoteDto, @CurrentUser() user: AuthUser) {
+    return this.billing.quote(user, dto.plan, dto.code)
+  }
 
   @ApiBearerAuth()
   @Post('checkout')

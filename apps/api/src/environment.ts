@@ -31,6 +31,12 @@ export function productionEnvironmentProblems(env: Env) {
   if (!origins.length) problems.push('APP_URL must list the allowed frontend origins')
   if (origins.some((o) => !o.startsWith('https://')))
     problems.push('APP_URL origins must use https in production')
+  if (env.PAYSTACK_SECRET_KEY) {
+    try {
+      const site = new URL(env.NIGHTKLASS_URL ?? '')
+      if (site.protocol !== 'https:' || site.origin !== env.NIGHTKLASS_URL?.replace(/\/$/, '')) throw new Error('invalid origin')
+    } catch { problems.push('NIGHTKLASS_URL must be an explicit HTTPS frontend origin when payments are configured') }
+  }
   try {
     trustProxySetting(env.TRUST_PROXY)
   } catch (err) {

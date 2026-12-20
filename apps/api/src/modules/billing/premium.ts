@@ -12,11 +12,16 @@ export const activePassWhere = (userId: string, at = new Date()): Prisma.Premium
   endsAt: { gt: at },
 })
 
-type PassReader = { premiumPass: { findFirst: (args: Prisma.PremiumPassFindFirstArgs) => Promise<unknown> } }
+type PassReader = {
+  premiumPass: { findFirst: (args: Prisma.PremiumPassFindFirstArgs) => Promise<unknown> }
+}
 
 /** Works with the Prisma client or a transaction client. */
 export async function isPremium(db: PassReader, userId: string, at = new Date()) {
-  return !!(await db.premiumPass.findFirst({ where: activePassWhere(userId, at), select: { id: true } }))
+  return !!(await db.premiumPass.findFirst({
+    where: activePassWhere(userId, at),
+    select: { id: true },
+  }))
 }
 
 /** Call inside a transaction before changing a user's passes. */
@@ -32,7 +37,15 @@ export async function addPass(
   db: Prisma.TransactionClient,
   userId: string,
   days: number,
-  meta: { source: 'PAYSTACK' | 'ADMIN' | 'PROMOTION'; plan?: 'MONTH' | 'SEMESTER'; paymentId?: string; grantedById?: string; note?: string; benefits?: Prisma.InputJsonValue; policyVersion?: number },
+  meta: {
+    source: 'PAYSTACK' | 'ADMIN' | 'PROMOTION'
+    plan?: 'MONTH' | 'SEMESTER'
+    paymentId?: string
+    grantedById?: string
+    note?: string
+    benefits?: Prisma.InputJsonValue
+    policyVersion?: number
+  },
 ) {
   const now = new Date()
   const latest = await db.premiumPass.findFirst({
