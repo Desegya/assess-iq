@@ -32,7 +32,7 @@ export async function addPass(
   db: Prisma.TransactionClient,
   userId: string,
   days: number,
-  meta: { source: 'PAYSTACK' | 'ADMIN'; plan?: 'MONTH' | 'SEMESTER'; paymentId?: string; grantedById?: string; note?: string; benefits?: Prisma.InputJsonValue; policyVersion?: number },
+  meta: { source: 'PAYSTACK' | 'ADMIN' | 'PROMOTION'; plan?: 'MONTH' | 'SEMESTER'; paymentId?: string; grantedById?: string; note?: string; benefits?: Prisma.InputJsonValue; policyVersion?: number },
 ) {
   const now = new Date()
   const latest = await db.premiumPass.findFirst({

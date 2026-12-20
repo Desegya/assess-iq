@@ -27,7 +27,7 @@ export interface AdminUser {
     passes: {
       id: string
       plan: string | null
-      source: 'PAYSTACK' | 'ADMIN'
+      source: 'PAYSTACK' | 'ADMIN' | 'PROMOTION'
       startsAt: string
       endsAt: string
       revokedAt: string | null

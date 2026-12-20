@@ -16,7 +16,7 @@ export class BillingReconciliationService implements OnModuleInit, OnModuleDestr
     this.running = true
     try {
       const now = new Date()
-      const rows = await this.prisma.payment.findMany({ where: { initializedAt: { not: null }, status: { in: ['PENDING', 'REVIEW', 'SUCCESS'] }, nextVerifyAt: { lte: now } }, orderBy: { nextVerifyAt: 'asc' }, take: 10 })
+      const rows = await this.prisma.payment.findMany({ where: { provider: 'paystack', initializedAt: { not: null }, status: { in: ['PENDING', 'REVIEW', 'SUCCESS'] }, nextVerifyAt: { lte: now } }, orderBy: { nextVerifyAt: 'asc' }, take: 10 })
       for (const payment of rows) {
         // Claim before network access; multiple API processes cannot all verify the same row.
         const claimed = await this.prisma.payment.updateMany({ where: { id: payment.id, nextVerifyAt: { lte: now } }, data: { nextVerifyAt: new Date(Date.now() + 300_000) } })

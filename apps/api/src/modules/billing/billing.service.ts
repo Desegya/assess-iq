@@ -1,8 +1,10 @@
+import { PromotionsService } from './promotions.service'
 import { EntitlementsService } from '../entitlements/entitlements.service'
 import {
   ForbiddenException,
   UnauthorizedException,
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -28,6 +30,7 @@ export class BillingService {
     private readonly paystack: PaystackClient,
     private readonly config: ConfigService,
     private readonly entitlements: EntitlementsService,
+    private readonly promotions: PromotionsService,
   ) {}
 
   // ─── Plans and status ──────────────────────────────────────────────────────
@@ -40,7 +43,10 @@ export class BillingService {
       this.settings.get<number>('billing.semesterDays'),
       this.settings.get<boolean>('billing.salesPaused'),
     ])
+    const premium = await this.entitlements.policy('PREMIUM')
     return {
+      benefits: premium.limits,
+      salesPaused: paused,
       paymentsEnabled: this.paystack.isConfigured() && !paused,
       plans: [
         { id: 'MONTH' as const, name: 'Monthly pass', priceNgn: month, days: monthDays },
@@ -73,7 +79,7 @@ export class BillingService {
         where: { userId: user.id },
         orderBy: { createdAt: 'desc' },
         take: 20,
-        select: { reference: true, plan: true, amountKobo: true, status: true, paidAt: true, createdAt: true, channel: true },
+        select: { reference: true, plan: true, amountKobo: true, status: true, paidAt: true, createdAt: true, channel: true, discountKobo: true, baseAmountKobo: true },
       }),
     ])
     return { ...status, payments }
@@ -87,39 +93,60 @@ export class BillingService {
     return new URL(this.config.get<string>('PASSWORD_RESET_URL', 'http://localhost:3002/reset-password')).origin
   }
 
-  async checkout(user: AuthUser, plan: Plan) {
-    // Premium is a Nightklass learner product
-    if (user.organizationId !== null || user.role !== 'STUDENT')
-      throw new ForbiddenException('Premium is available on Nightklass learner accounts')
-    if (await this.settings.get<boolean>('billing.salesPaused'))
-      throw new ServiceUnavailableException('Premium sales are paused for now. Please try again later.')
-    const account = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { email: true } })
-    const price = await this.settings.get<number>(plan === 'MONTH' ? 'billing.monthPriceNgn' : 'billing.semesterPriceNgn')
-    const amountKobo = Math.round(price * 100)
-    if (!this.paystack.isConfigured()) throw new ServiceUnavailableException('Payments are not configured')
-    const policy = await this.entitlements.policy('PREMIUM')
-    const durationDays = await this.days(plan)
-    const reference = `nk_${randomBytes(12).toString('hex')}`
+  private async assertSales(user: AuthUser) {
+    if (user.organizationId !== null || user.role !== 'STUDENT') throw new ForbiddenException('Premium is available on Nightklass learner accounts')
+    if (await this.settings.get<boolean>('billing.salesPaused')) throw new ServiceUnavailableException('Premium sales are paused. Existing purchases can still be confirmed.')
+  }
 
-    // Record first, so a payment Paystack confirms is always ours to match
-    await this.prisma.payment.create({ data: { userId: user.id, reference, plan, amountKobo, durationDays, benefits: policy.limits, policyVersion: policy.version, initializedAt: new Date() } })
-    const site = this.siteUrl()
-    const { authorizationUrl } = await this.paystack.initialize({
-      email: account.email,
-      amountKobo,
-      reference,
-      callbackUrl: `${site}/premium/return`,
-      metadata: { plan, product: 'nightklass-premium', cancel_action: `${site}/premium` },
+  async quote(user: AuthUser, plan: Plan, code?: string) {
+    await this.assertSales(user)
+    const baseAmountKobo = Math.round(await this.settings.get<number>(plan === 'MONTH' ? 'billing.monthPriceNgn' : 'billing.semesterPriceNgn') * 100)
+    const durationDays = await this.days(plan)
+    const policy = await this.entitlements.policy('PREMIUM')
+    const payment = await this.prisma.$transaction(async db => {
+      // Serialise code reservations across every buyer before checking its use limits.
+      const discount = code?.trim() ? await this.promotions.discount(db, code, user.id, plan, baseAmountKobo) : { promotionId: null, discountKobo: 0, existing: null }
+      if (discount.existing) return discount.existing
+      const amountKobo = baseAmountKobo - discount.discountKobo
+      if (amountKobo > 0 && !this.paystack.isConfigured()) throw new ServiceUnavailableException('Payments are not configured')
+      return db.payment.create({ data: { userId: user.id, reference: `nk_${randomBytes(12).toString('hex')}`, plan,
+        baseAmountKobo, amountKobo, promotionId: discount.promotionId, discountKobo: discount.discountKobo, durationDays, benefits: policy.limits, policyVersion: policy.version,
+        provider: amountKobo === 0 ? 'promotion' : 'paystack', quoteExpiresAt: new Date(Date.now() + 15 * 60_000) } })
     })
-    await this.prisma.payment.update({ where: { reference }, data: { authorizationUrl } })
-    return { reference, authorizationUrl }
+    return { reference: payment.reference, plan, baseAmountKobo: payment.baseAmountKobo, amountKobo: payment.amountKobo, discountKobo: payment.discountKobo,
+      days: payment.durationDays, benefits: payment.benefits, expiresAt: payment.quoteExpiresAt }
+  }
+
+  async checkout(user: AuthUser, plan: Plan, reference?: string) {
+    if (user.organizationId !== null || user.role !== 'STUDENT') throw new ForbiddenException('Premium is available on Nightklass learner accounts')
+    const ref = reference ?? (await this.quote(user, plan)).reference
+    const payment = await this.prisma.payment.findFirst({ where: { reference: ref, userId: user.id, plan } })
+    if (!payment) throw new NotFoundException('Purchase not found')
+    const returnUrl = `${this.siteUrl()}/premium/return?reference=${encodeURIComponent(ref)}`
+    if (payment.status === 'SUCCESS') return { reference: ref, authorizationUrl: returnUrl }
+    if (payment.status === 'REVERSED') throw new ConflictException('This purchase was reversed. Review your payment history.')
+    if (payment.authorizationUrl) return { reference: ref, authorizationUrl: payment.authorizationUrl }
+    await this.assertSales(user)
+    if (!payment.initializedAt && payment.quoteExpiresAt && payment.quoteExpiresAt <= new Date()) throw new ConflictException('This offer expired. Review a fresh price before paying.')
+    if (payment.amountKobo === 0) {
+      await this.settle({ reference: ref, status: 'success', amount: 0, requestedAmount: 0, currency: 'NGN', channel: 'promotion', paidAt: new Date().toISOString() })
+      return { reference: ref, authorizationUrl: returnUrl }
+    }
+    const now = new Date()
+    const claimed = await this.prisma.payment.updateMany({ where: { id: payment.id, OR: [{ checkoutLeaseUntil: null }, { checkoutLeaseUntil: { lte: now } }] }, data: { initializedAt: payment.initializedAt ?? now, checkoutLeaseUntil: new Date(Date.now() + 30_000) } })
+    if (!claimed.count) throw new ConflictException('Checkout is already opening. Check this purchase before retrying.')
+    const account = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { email: true } })
+    const { authorizationUrl } = await this.paystack.initialize({ email: account.email, amountKobo: payment.amountKobo,
+      reference: ref, callbackUrl: `${this.siteUrl()}/premium/return`, metadata: { plan, product: 'nightklass-premium', cancel_action: `${this.siteUrl()}/premium` } })
+    await this.prisma.payment.update({ where: { id: payment.id }, data: { authorizationUrl, checkoutLeaseUntil: null } })
+    return { reference: ref, authorizationUrl }
   }
 
   /** Called from the return page: asks Paystack, then grants the pass if paid. */
   async confirm(user: AuthUser, reference: string) {
     const payment = await this.prisma.payment.findFirst({ where: { reference, userId: user.id } })
     if (!payment) throw new NotFoundException('Payment not found')
-    if (['PENDING', 'FAILED', 'REVIEW', 'SUCCESS'].includes(payment.status) && this.paystack.isConfigured()) {
+    if (payment.provider === 'paystack' && payment.initializedAt !== null && ['PENDING', 'FAILED', 'REVIEW', 'SUCCESS'].includes(payment.status) && this.paystack.isConfigured()) {
       await this.settle(await this.paystack.verify(reference))
     }
     const [latest, status] = await Promise.all([
@@ -213,7 +240,7 @@ export class BillingService {
           data: { status: 'SUCCESS', channel: tx.channel, paidAt: tx.paidAt ? new Date(tx.paidAt) : new Date() },
         })
         if (claimed.count === 0) return // the webhook and the return page raced; the other one won
-        await addPass(db, payment.userId, days, { source: 'PAYSTACK', plan: payment.plan, paymentId: payment.id, benefits: payment.benefits as Prisma.InputJsonValue ?? undefined, policyVersion: payment.policyVersion ?? undefined })
+        await addPass(db, payment.userId, days, { source: payment.provider === 'promotion' ? 'PROMOTION' : 'PAYSTACK', plan: payment.plan, paymentId: payment.id, benefits: payment.benefits as Prisma.InputJsonValue ?? undefined, policyVersion: payment.policyVersion ?? undefined })
       })
       this.logger.log(`event=premium_purchased reference=${tx.reference} plan=${payment.plan}`)
       return

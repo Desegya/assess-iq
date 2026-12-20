@@ -1369,6 +1369,7 @@ enum PaymentStatus {
 
 enum PremiumSource {
   PAYSTACK
+  PROMOTION
   ADMIN
 }
 
@@ -1386,6 +1387,12 @@ model Payment {
   channel       String?
   paidAt        DateTime?
   failureReason String?
+  promotionId String?
+  promotion Promotion? @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+  baseAmountKobo Int?
+  discountKobo Int @default(0)
+  quoteExpiresAt DateTime?
+  checkoutLeaseUntil DateTime?
   benefits Json?
   policyVersion Int?
   durationDays Int?
@@ -1399,6 +1406,7 @@ model Payment {
   pass          PremiumPass?
   @@index([userId, createdAt])
   @@index([status, createdAt])
+  @@index([promotionId])
   @@map("payments")
 }
 
@@ -1502,4 +1510,22 @@ model FeatureUsage {
   @@unique([userId, feature, requestKey])
   @@index([userId, feature, windowStart])
   @@map("feature_usage")
+}
+
+model Promotion {
+  id String @id @default(cuid())
+  code String @unique
+  kind String
+  value Int
+  startsAt DateTime
+  expiresAt DateTime
+  maxUses Int
+  maxPerUser Int @default(1)
+  plans String[]
+  userIds String[]
+  enabled Boolean @default(true)
+  createdById String
+  createdAt DateTime @default(now())
+  payments Payment[]
+  @@map("promotions")
 }

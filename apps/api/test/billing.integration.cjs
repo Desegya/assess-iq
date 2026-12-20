@@ -274,3 +274,93 @@ test('publishing future Premium benefits preserves a purchased pass snapshot', a
     await service.publish('PREMIUM', before.limits, current.version, 'Restore test plan policy', A.id)
   }
 })
+
+async function owner(tag) {
+  const A = await learner(tag)
+  await prisma.nightklassAdmin.create({ data: { userId: A.id, role: 'OWNER' } })
+  return A
+}
+async function offer(A, fields = {}) {
+  const r = await call('/admin/nightklass/monetization/promotions', A.token, {
+    code: `OFFER_${randomUUID().slice(0, 8)}`, kind: 'PERCENT', value: 25,
+    startsAt: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + DAY).toISOString(),
+    maxUses: 10, maxPerUser: 1, plans: [], targetEmails: [], reason: 'Integration promotional offer', ...fields,
+  })
+  expectStatus(r, 201)
+  return r.body
+}
+
+test('discount quote fixes price and duration; checkout retries reuse the provider session', async () => {
+  const A = await owner('discount-owner'), L = await learner('discount-buyer')
+  const promo = await offer(A)
+  const quote = await call('/billing/quote', L.token, { plan: 'MONTH', code: promo.code.toLowerCase() })
+  expectStatus(quote, 201)
+  assert.equal(quote.body.amountKobo, 112500)
+  assert.equal(quote.body.discountKobo, 37500)
+  const resumed = await call('/billing/quote', L.token, { plan: 'MONTH', code: promo.code })
+  assert.equal(resumed.body.reference, quote.body.reference)
+  const settings = app.get(require('../dist/modules/operations/runtime-settings.service').RuntimeSettingsService)
+  await prisma.runtimeSetting.upsert({ where: { key: 'billing.monthPriceNgn' }, create: { key: 'billing.monthPriceNgn', value: 2500 }, update: { value: 2500 } })
+  settings.cache = null
+  try {
+    const before = initialized.length
+    const first = await call('/billing/checkout', L.token, { plan: 'MONTH', reference: quote.body.reference })
+    const second = await call('/billing/checkout', L.token, { plan: 'MONTH', reference: quote.body.reference })
+    expectStatus(first, 201); expectStatus(second, 201)
+    assert.equal(first.body.authorizationUrl, second.body.authorizationUrl)
+    assert.equal(initialized.length, before + 1)
+    assert.equal(initialized.at(-1).amountKobo, 112500)
+  } finally {
+    await prisma.runtimeSetting.delete({ where: { key: 'billing.monthPriceNgn' } })
+    settings.cache = null
+  }
+})
+
+test('a 100 percent offer grants Premium exactly once without contacting Paystack', async () => {
+  const A = await owner('free-offer-owner'), L = await learner('free-offer-buyer')
+  const promo = await offer(A, { value: 100, targetEmails: [L.email] })
+  const quote = await call('/billing/quote', L.token, { plan: 'MONTH', code: promo.code })
+  expectStatus(quote, 201)
+  assert.equal(quote.body.amountKobo, 0)
+  const before = initialized.length
+  const body = { plan: 'MONTH', reference: quote.body.reference }
+  const responses = await Promise.all([call('/billing/checkout', L.token, body), call('/billing/checkout', L.token, body)])
+  responses.forEach(r => expectStatus(r, 201))
+  assert.equal(initialized.length, before)
+  const passes = await prisma.premiumPass.findMany({ where: { userId: L.id } })
+  assert.equal(passes.length, 1)
+  assert.equal(passes[0].source, 'PROMOTION')
+  const confirmed = await call(`/billing/payments/${quote.body.reference}`, L.token)
+  expectStatus(confirmed, 200)
+  assert.equal(confirmed.body.premium, true)
+})
+
+test('the final available promotion use cannot be reserved by two buyers concurrently', async () => {
+  const A = await owner('limited-owner'), L = await learner('limited-first'), M = await learner('limited-second')
+  const promo = await offer(A, { maxUses: 1 })
+  const rows = await Promise.all([call('/billing/quote', L.token, { plan: 'MONTH', code: promo.code }), call('/billing/quote', M.token, { plan: 'MONTH', code: promo.code })])
+  assert.deepEqual(rows.map(r => r.status).sort(), [201, 400])
+})
+
+test('offer audience, schedule, eligible plan and owner authorization are enforced', async () => {
+  const A = await owner('eligibility-owner'), L = await learner('eligible'), M = await learner('ineligible')
+  const promo = await offer(A, { targetEmails: [L.email], plans: ['SEMESTER'] })
+  expectStatus(await call('/billing/quote', M.token, { plan: 'SEMESTER', code: promo.code }), 400)
+  expectStatus(await call('/billing/quote', L.token, { plan: 'MONTH', code: promo.code }), 400)
+  const future = await offer(A, { startsAt: new Date(Date.now() + DAY).toISOString(), expiresAt: new Date(Date.now() + 2 * DAY).toISOString() })
+  expectStatus(await call('/billing/quote', L.token, { plan: 'MONTH', code: future.code }), 400)
+  expectStatus(await call(`/admin/nightklass/monetization/promotions/${promo.id}`, M.token, { enabled: false, reason: 'Unauthorized offer change' }, 'PATCH'), 403)
+  expectStatus(await call(`/admin/nightklass/monetization/promotions/${promo.id}`, A.token, { enabled: false, reason: 'End promotional campaign' }, 'PATCH'), 200)
+  expectStatus(await call('/billing/quote', L.token, { plan: 'SEMESTER', code: promo.code }), 400)
+})
+
+test('fixed naira discounts clamp to the price and an expired quote cannot start checkout', async () => {
+  const A = await owner('fixed-owner'), L = await learner('fixed-buyer')
+  const promo = await offer(A, { kind: 'FIXED', value: 200000 })
+  const quote = await call('/billing/quote', L.token, { plan: 'MONTH', code: promo.code })
+  assert.equal(quote.body.amountKobo, 0)
+  assert.equal(quote.body.discountKobo, 150000)
+  await prisma.payment.update({ where: { reference: quote.body.reference }, data: { quoteExpiresAt: new Date(Date.now() - 1000) } })
+  expectStatus(await call('/billing/checkout', L.token, { plan: 'MONTH', reference: quote.body.reference }), 409)
+  assert.equal(await prisma.premiumPass.count({ where: { userId: L.id } }), 0)
+})

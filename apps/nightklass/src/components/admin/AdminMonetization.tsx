@@ -1,4 +1,5 @@
 'use client'
+import { AdminPromotions } from './AdminPromotions'
 import { FormEvent, useEffect, useState } from 'react'
 import { adminRequest, date, useAdminData } from './admin-api'
 import { useAdminIdentity } from './AdminShell'
@@ -61,7 +62,7 @@ export function AdminMonetization() {
       {learner && <><h3 className="font-semibold">{learner.name} · {access.data?.tier}</h3>
         {access.data && <ul className="space-y-1 text-sm">{Object.entries(access.data.limits).map(([key, value]) => <li key={key}>{data.data?.catalogue[key]?.label ?? key}: {access.data!.used[key] ?? 0} used · {value ?? 'unlimited'} allowed</li>)}</ul>}
         <form className="space-y-3" onSubmit={e => { e.preventDefault(); void act(() => feature === 'FULL_PREMIUM' ? adminRequest(`users/${learner.id}/premium`, { method: 'PATCH', body: JSON.stringify({ days, reason: reason.trim() }) }) : adminRequest(`monetization/users/${learner.id}/grants`, { method: 'POST', body: JSON.stringify({ feature, limit: limit === '' ? null : Number(limit), expiresAt: new Date(Date.now() + days * 86400000).toISOString(), reason: reason.trim() }) }), 'Complimentary access granted. No payment or automatic charge is created.') }}>
-          <label className="block text-sm">Access to grant<select className="input-base" value={feature} onChange={e => setFeature(e.target.value)}><option value="FULL_PREMIUM">Full Premium at no charge</option>{owner && Object.entries(data.data?.catalogue ?? {}).map(([key, meta]) => <option key={key} value={key}>{meta.label}</option>)}</select></label>
+          <label className="block text-sm">Access to grant<select className="input-base" aria-label="Access to grant" value={feature} onChange={e => setFeature(e.target.value)}><option value="FULL_PREMIUM">Full Premium at no charge</option>{owner && Object.entries(data.data?.catalogue ?? {}).map(([key, meta]) => <option key={key} value={key}>{meta.label}</option>)}</select></label>
           {feature !== 'FULL_PREMIUM' && <label className="block text-sm">Allowed amount (blank = unlimited, 0 = disabled; storage uses bytes)<input type="number" min={0} step={1} className="input-base" value={limit} onChange={e => setLimit(e.target.value)} /></label>}
           <label className="block text-sm">Duration in days<input className="input-base" type="number" min={1} max={366} required value={days} onChange={e => setDays(Number(e.target.value))} /></label>
           <p className="text-xs text-slate-500">Full Premium days start after an existing pass. Individual feature exceptions apply immediately and replace that feature’s current limit until expiry.</p>
@@ -70,5 +71,6 @@ export function AdminMonetization() {
         {access.data?.overrides.map(grant => <div className="rounded-xl border p-3 text-sm" key={grant.id}>{data.data?.catalogue[grant.feature]?.label}: {grant.limit ?? 'unlimited'} until {date(grant.expiresAt)} · {grant.reason}{owner && <button className="btn-secondary ml-3" disabled={busy || reason.trim().length < 5} onClick={() => void act(() => adminRequest(`monetization/grants/${grant.id}`, { method: 'DELETE', body: JSON.stringify({ reason: reason.trim() }) }), 'Feature exception ended.')}>End exception</button>}</div>)}
       </>}
     </section>
+    <AdminPromotions />
   </div>
 }

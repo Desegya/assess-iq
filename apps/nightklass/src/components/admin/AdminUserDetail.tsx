@@ -190,7 +190,7 @@ export function AdminUserDetail({ id }: { id: string }) {
                     {d.premium.passes.map((p) => (
                       <li key={p.id} className="py-2">
                         {date(p.startsAt)} – {date(p.endsAt)} ·{' '}
-                        {p.source === 'PAYSTACK' ? 'paid' : `granted${p.grantedBy ? ` by ${p.grantedBy.name}` : ''}`}
+                        {p.source === 'PAYSTACK' ? 'paid' : p.source === 'PROMOTION' ? 'promotion' : `granted${p.grantedBy ? ` by ${p.grantedBy.name}` : ''}`}
                         {p.revokedAt ? ` · ended ${date(p.revokedAt)}` : ''}
                         {p.note && <span className="block text-xs text-[#716778]">{p.note}</span>}
                       </li>

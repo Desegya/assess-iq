@@ -1,8 +1,9 @@
 import { Transform } from 'class-transformer'
-import { IsIn, IsInt, IsString, Max, MaxLength, Min, MinLength } from 'class-validator'
+import { IsIn, IsOptional, IsInt, IsString, Max, MaxLength, Min, MinLength } from 'class-validator'
 
 export class CheckoutDto {
   @IsIn(['MONTH', 'SEMESTER']) plan!: 'MONTH' | 'SEMESTER'
+  @IsOptional() @IsString() @MaxLength(80) reference?: string
 }
 
 /** Admin grant: days > 0 adds a pass; days = 0 revokes every active pass. */
@@ -13,4 +14,9 @@ export class AdminPremiumDto {
   @MinLength(5)
   @MaxLength(500)
   reason!: string
+}
+
+export class QuoteDto {
+  @IsIn(['MONTH', 'SEMESTER']) plan!: 'MONTH' | 'SEMESTER'
+  @IsOptional() @IsString() @MaxLength(40) code?: string
 }

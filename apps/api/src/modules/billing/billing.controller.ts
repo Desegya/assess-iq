@@ -6,7 +6,7 @@ import { AuthUser } from '@assessiq/types'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { Public } from '../auth/decorators/public.decorator'
 import { BillingService } from './billing.service'
-import { CheckoutDto } from './billing.dto'
+import { CheckoutDto, QuoteDto } from './billing.dto'
 
 @ApiTags('Billing')
 @Controller('billing')
@@ -26,9 +26,13 @@ export class BillingController {
   }
 
   @ApiBearerAuth()
+  @Post('quote')
+  quote(@Body() dto: QuoteDto, @CurrentUser() user: AuthUser) { return this.billing.quote(user, dto.plan, dto.code) }
+
+  @ApiBearerAuth()
   @Post('checkout')
   checkout(@Body() dto: CheckoutDto, @CurrentUser() user: AuthUser) {
-    return this.billing.checkout(user, dto.plan)
+    return this.billing.checkout(user, dto.plan, dto.reference)
   }
 
   @ApiBearerAuth()

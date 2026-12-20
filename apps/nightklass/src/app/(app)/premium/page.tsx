@@ -12,9 +12,13 @@ interface Plan {
   days: number
 }
 interface Plans {
+  benefits?: Record<string, number | null>
+  salesPaused?: boolean
   paymentsEnabled: boolean
   plans: Plan[]
 }
+interface Quote { reference: string; plan: Plan['id']; baseAmountKobo: number; amountKobo: number; discountKobo: number; days: number; benefits: Record<string, number | null>; expiresAt: string }
+interface Access { catalogue: Record<string, { label: string; unit: string; period: string }>; limits: Record<string, number | null>; used: Record<string, number> }
 interface Me {
   premium: boolean
   premiumUntil: string | null
@@ -33,14 +37,18 @@ const PERKS = [
 
 export default function PremiumPage() {
   const api = useApi()
+  const [code, setCode] = useState('')
+  const [quote, setQuote] = useState<Quote | null>(null)
+  const [access, setAccess] = useState<Access | null>(null)
   const [plans, setPlans] = useState<Plans | null>(null)
   const [me, setMe] = useState<Me | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<Plan['id'] | null>(null)
 
   useEffect(() => {
-    Promise.all([api.get<Plans>('/billing/plans'), api.get<Me>('/billing/me')])
-      .then(([p, m]) => {
+    Promise.all([api.get<Plans>('/billing/plans'), api.get<Me>('/billing/me'), api.get<Access>('/billing/access')])
+      .then(([p, m, a]) => {
+        setAccess(a)
         setPlans(p)
         setMe(m)
       })
@@ -48,15 +56,18 @@ export default function PremiumPage() {
   }, [api])
 
   async function buy(plan: Plan['id']) {
-    setBusy(plan)
-    setError('')
+    setBusy(plan); setError(''); setQuote(null)
+    try { setQuote(await api.post<Quote>('/billing/quote', { plan, ...(code.trim() ? { code: code.trim() } : {}) })) }
+    catch (err) { setError(err instanceof Error ? err.message : 'Could not review purchase') }
+    finally { setBusy(null) }
+  }
+  async function confirmPurchase() {
+    if (!quote) return
+    setBusy(quote.plan); setError('')
     try {
-      const { authorizationUrl } = await api.post<{ authorizationUrl: string }>('/billing/checkout', { plan })
+      const { authorizationUrl } = await api.post<{ authorizationUrl: string }>('/billing/checkout', { plan: quote.plan, reference: quote.reference })
       window.location.assign(authorizationUrl)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not start payment')
-      setBusy(null)
-    }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not start payment'); setBusy(null) }
   }
 
   const best = plans?.plans.find((p) => p.id === 'SEMESTER')
@@ -68,7 +79,7 @@ export default function PremiumPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
         <h1 className="text-2xl font-semibold">Nightklass Premium</h1>
-        <p className="mt-1 text-sm text-slate-600">Study with your ears as well as your eyes, and get more help from the AI.</p>
+        <p className="mt-1 text-sm text-slate-600">Review the included features and allowances before choosing your Premium pass.</p>
       </header>
 
       {error && (
@@ -84,7 +95,7 @@ export default function PremiumPage() {
       )}
 
       <ul className="card space-y-2 p-5 text-sm text-slate-700">
-        {PERKS.map((perk) => (
+        {PERKS.filter((_perk, i) => i === 0 ? plans?.benefits?.voiceChars !== 0 : i === 2 ? plans?.benefits?.visuals !== 0 : i === 1 ? ['lessons', 'quizzes', 'chat', 'flashcards'].some(key => plans?.benefits?.[key] !== 0) : true).map((perk) => (
           <li key={perk} className="flex gap-2">
             <span aria-hidden="true" className="text-violet-700">✓</span>
             {perk}
@@ -99,6 +110,16 @@ export default function PremiumPage() {
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Payments open soon. Check back in a little while.</p>
       )}
 
+      <label className="block text-sm">Discount code (optional)<input className="input-base mt-2" value={code} onChange={e => { setCode(e.target.value); setQuote(null) }} maxLength={40} placeholder="Enter a code before reviewing your purchase" /></label>
+      {quote && <section className="card space-y-3 border-violet-300 p-5" aria-label="Review purchase">
+        <h2 className="font-semibold">Review your purchase</h2>
+        <p>{quote.days} days of Premium · {naira(quote.amountKobo / 100)}</p>
+        {quote.discountKobo > 0 && <p className="text-sm text-emerald-700">Discount: {naira(quote.discountKobo / 100)} from {naira(quote.baseAmountKobo / 100)}</p>}
+        <p className="text-xs text-slate-500">This offer expires at {new Date(quote.expiresAt).toLocaleTimeString()}. No automatic renewal.</p>
+        {access?.catalogue && <ul className="space-y-1 text-sm">{Object.entries(quote.benefits).map(([key, limit]) => <li key={key}>{access.catalogue[key]?.label ?? key}: {limit === null ? 'Unlimited' : access.catalogue[key]?.unit === 'bytes' ? `${(limit / 1048576).toLocaleString()} MB` : limit}{access.catalogue[key]?.period === 'day' ? ' per UTC day' : access.catalogue[key]?.period === 'month' ? ' per calendar month' : ''}</li>)}</ul>}
+        <button className="btn-primary" disabled={busy !== null} onClick={() => void confirmPurchase()}>{busy ? 'Opening checkout…' : quote.amountKobo === 0 ? 'Activate free Premium' : `Confirm and pay ${naira(quote.amountKobo / 100)}`}</button>
+        <p className="text-xs text-slate-500">Payment reference: {quote.reference}</p>
+      </section>}
       {plans && (
         <div className="grid gap-4 sm:grid-cols-2">
           {plans.plans.map((plan) => (
@@ -112,10 +133,10 @@ export default function PremiumPage() {
               <button
                 type="button"
                 onClick={() => void buy(plan.id)}
-                disabled={!plans.paymentsEnabled || busy !== null}
+                disabled={!!plans.salesPaused || (!plans.paymentsEnabled && !code.trim()) || busy !== null}
                 className={`mt-4 ${plan.id === 'SEMESTER' ? 'btn-primary' : 'btn-secondary'}`}
               >
-                {busy === plan.id ? 'Opening Paystack…' : `Pay ${naira(plan.priceNgn)}`}
+                {busy === plan.id ? 'Reviewing…' : `Review ${naira(plan.priceNgn)} pass`}
               </button>
             </section>
           ))}
@@ -131,8 +152,9 @@ export default function PremiumPage() {
                 <span>
                   {p.plan === 'MONTH' ? 'Monthly pass' : 'Semester pass'} · {naira(p.amountKobo / 100)}
                 </span>
+                <Link href={`/premium/return?reference=${encodeURIComponent(p.reference)}`} className="w-full text-xs text-violet-700 underline">{p.reference} · Check payment</Link>
                 <span className="text-slate-500">
-                  {p.status === 'SUCCESS' ? `Paid ${date(p.paidAt ?? p.createdAt)}` : p.status === 'PENDING' ? 'Not completed' : 'Failed'}
+                  {p.status === 'SUCCESS' ? `Paid ${date(p.paidAt ?? p.createdAt)}` : p.status === 'PENDING' ? 'Awaiting confirmation' : p.status === 'REVIEW' ? 'Needs review' : p.status === 'REVERSED' ? 'Reversed' : 'Failed'}
                 </span>
               </li>
             ))}
@@ -140,6 +162,7 @@ export default function PremiumPage() {
         </section>
       )}
 
+      {access?.catalogue && <section className="card space-y-2 p-5"><h2 className="font-semibold">Your current limits</h2><ul className="space-y-1 text-sm">{Object.entries(access.limits).map(([key, limit]) => <li key={key}>{access.catalogue[key]?.label ?? key}: {['uploadBytes', 'documentsPerCourse'].includes(key) ? '' : `${access.catalogue[key]?.unit === 'bytes' ? `${((access.used[key] ?? 0) / 1048576).toLocaleString()} MB` : access.used[key] ?? 0} used · `}{limit === null ? 'Unlimited' : access.catalogue[key]?.unit === 'bytes' ? `${(limit / 1048576).toLocaleString()} MB` : limit} allowed{access.catalogue[key]?.period === 'day' ? ' per UTC day' : access.catalogue[key]?.period === 'month' ? ' per calendar month' : ''}</li>)}</ul></section>}
       <p className="text-xs text-slate-500">
         Payments are handled securely by Paystack. Nightklass never sees your card details. By paying you agree to our{' '}
         <Link href="/terms#premium" className="text-violet-700 underline">

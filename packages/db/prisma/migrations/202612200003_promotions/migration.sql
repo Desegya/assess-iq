@@ -1,0 +1,8 @@
+ALTER TYPE "PremiumSource" ADD VALUE IF NOT EXISTS 'PROMOTION';
+CREATE TABLE "promotions" ("id" TEXT PRIMARY KEY, "code" TEXT NOT NULL UNIQUE, "kind" TEXT NOT NULL, "value" INTEGER NOT NULL, "startsAt" TIMESTAMP(3) NOT NULL, "expiresAt" TIMESTAMP(3) NOT NULL, "maxUses" INTEGER NOT NULL, "maxPerUser" INTEGER NOT NULL DEFAULT 1, "plans" TEXT[] NOT NULL, "userIds" TEXT[] NOT NULL, "enabled" BOOLEAN NOT NULL DEFAULT true, "createdById" TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+ALTER TABLE "payments" ADD COLUMN "promotionId" TEXT REFERENCES "promotions"("id") ON DELETE RESTRICT,
+ ADD COLUMN "baseAmountKobo" INTEGER,
+ ADD COLUMN "discountKobo" INTEGER NOT NULL DEFAULT 0,
+ ADD COLUMN "quoteExpiresAt" TIMESTAMP(3),
+ ADD COLUMN "checkoutLeaseUntil" TIMESTAMP(3);
+CREATE INDEX "payments_promotionId_idx" ON "payments"("promotionId");
