@@ -40,41 +40,135 @@ export class AccountDataService {
     const account = await this.standalone(user)
     const take = EXPORT_CAP + 1
     const id = user.id
-    const [courses, documents, quizzes, flashcards, plans, sessions, availability, gpa, goals, mocks, masteries, reports, aiUsage] =
-      await Promise.all([
-        this.prisma.course.findMany({
-          where: { ownerId: id },
-          take,
-          include: { topics: true },
-        }),
-        this.prisma.document.findMany({
-          where: { uploadedById: id },
-          take,
-          select: { id: true, fileName: true, fileType: true, fileSizeBytes: true, status: true, courseId: true, createdAt: true },
-        }),
-        this.prisma.selfQuizAttempt.findMany({ where: { studentId: id }, take, orderBy: { createdAt: 'asc' } }),
-        this.prisma.flashcard.findMany({ where: { studentId: id }, take }),
-        this.prisma.studyPlan.findMany({ where: { studentId: id }, take }),
-        this.prisma.studySession.findMany({ where: { studentId: id }, take }),
-        this.prisma.studyAvailability.findMany({ where: { studentId: id }, take }),
-        this.prisma.gpaEntry.findMany({ where: { studentId: id }, take }),
-        this.prisma.examGoal.findMany({ where: { studentId: id }, include: { subjects: true }, take }),
-        this.prisma.examMockAttempt.findMany({
-          where: { studentId: id },
-          take,
-          select: { id: true, goalId: true, status: true, startedAt: true, submittedAt: true, specification: true, answers: true, result: true },
-        }),
-        this.prisma.topicMastery.findMany({ where: { studentId: id }, take }),
-        this.prisma.examQuestionReport.findMany({ where: { reporterId: id }, take }),
-        this.prisma.aIUsageLog.findMany({
-          where: { userId: id },
-          take,
-          select: { action: true, model: true, inputTokens: true, outputTokens: true, createdAt: true },
-        }),
-      ])
-    const sections = { courses, documents, quizzes, flashcards, plans, sessions, availability, gpa, goals, mocks, masteries, reports, aiUsage }
-    const truncated = Object.entries(sections).filter(([, rows]) => rows.length > EXPORT_CAP).map(([name]) => name)
-    for (const name of truncated) (sections as Record<string, unknown[]>)[name] = (sections as Record<string, unknown[]>)[name]!.slice(0, EXPORT_CAP)
+    const [
+      courses,
+      documents,
+      quizzes,
+      flashcards,
+      plans,
+      sessions,
+      availability,
+      gpa,
+      goals,
+      mocks,
+      masteries,
+      reports,
+      aiUsage,
+      payments,
+      passes,
+    ] = await Promise.all([
+      this.prisma.course.findMany({
+        where: { ownerId: id },
+        take,
+        include: { topics: true },
+      }),
+      this.prisma.document.findMany({
+        where: { uploadedById: id },
+        take,
+        select: {
+          id: true,
+          fileName: true,
+          fileType: true,
+          fileSizeBytes: true,
+          status: true,
+          courseId: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.selfQuizAttempt.findMany({
+        where: { studentId: id },
+        take,
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.flashcard.findMany({ where: { studentId: id }, take }),
+      this.prisma.studyPlan.findMany({ where: { studentId: id }, take }),
+      this.prisma.studySession.findMany({ where: { studentId: id }, take }),
+      this.prisma.studyAvailability.findMany({ where: { studentId: id }, take }),
+      this.prisma.gpaEntry.findMany({ where: { studentId: id }, take }),
+      this.prisma.examGoal.findMany({
+        where: { studentId: id },
+        include: { subjects: true },
+        take,
+      }),
+      this.prisma.examMockAttempt.findMany({
+        where: { studentId: id },
+        take,
+        select: {
+          id: true,
+          goalId: true,
+          status: true,
+          startedAt: true,
+          submittedAt: true,
+          specification: true,
+          answers: true,
+          result: true,
+        },
+      }),
+      this.prisma.topicMastery.findMany({ where: { studentId: id }, take }),
+      this.prisma.examQuestionReport.findMany({ where: { reporterId: id }, take }),
+      this.prisma.aIUsageLog.findMany({
+        where: { userId: id },
+        take,
+        select: {
+          action: true,
+          model: true,
+          inputTokens: true,
+          outputTokens: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.payment.findMany({
+        where: { userId: id },
+        take,
+        select: {
+          reference: true,
+          plan: true,
+          amountKobo: true,
+          discountKobo: true,
+          currency: true,
+          status: true,
+          durationDays: true,
+          paidAt: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.premiumPass.findMany({
+        where: { userId: id },
+        take,
+        select: {
+          plan: true,
+          source: true,
+          startsAt: true,
+          endsAt: true,
+          revokedAt: true,
+          createdAt: true,
+        },
+      }),
+    ])
+    const sections = {
+      courses,
+      documents,
+      quizzes,
+      flashcards,
+      plans,
+      sessions,
+      availability,
+      gpa,
+      goals,
+      mocks,
+      masteries,
+      reports,
+      aiUsage,
+      payments,
+      passes,
+    }
+    const truncated = Object.entries(sections)
+      .filter(([, rows]) => rows.length > EXPORT_CAP)
+      .map(([name]) => name)
+    for (const name of truncated)
+      (sections as Record<string, unknown[]>)[name] = (sections as Record<string, unknown[]>)[
+        name
+      ]!.slice(0, EXPORT_CAP)
     const { passwordHash: _p, sessionVersion: _s, ...profile } = account
     return {
       exportedAt: new Date(),
@@ -83,7 +177,11 @@ export class AccountDataService {
       ...sections,
       notes: [
         'Uploaded files are listed by name; download originals from your workspace before deleting your account.',
-        ...(truncated.length ? [`Sections capped at ${EXPORT_CAP} records: ${truncated.join(', ')}. Contact support for a complete export.`] : []),
+        ...(truncated.length
+          ? [
+              `Sections capped at ${EXPORT_CAP} records: ${truncated.join(', ')}. Contact support for a complete export.`,
+            ]
+          : []),
       ],
     }
   }
@@ -94,11 +192,23 @@ export class AccountDataService {
     if (!(await verifyPassword(password, account.passwordHash)))
       throw new UnauthorizedException('Password is incorrect')
     if (await this.prisma.nightklassAdmin.findUnique({ where: { userId: user.id } }))
-      throw new ForbiddenException('Remove your Nightklass administrator access before deleting this account.')
+      throw new ForbiddenException(
+        'Remove your Nightklass administrator access before deleting this account.',
+      )
     const id = user.id
-    const files = await this.prisma.document.findMany({ where: { uploadedById: id }, select: { fileUrl: true } })
-    const lessons = await this.prisma.topicLesson.findMany({ where: { topic: { course: { ownerId: id } } }, select: { content: true } })
-    files.push(...lessons.flatMap(lesson => lessonVisualKeys(lesson.content).map(fileUrl => ({ fileUrl }))))
+    const files = await this.prisma.document.findMany({
+      where: { uploadedById: id },
+      select: { fileUrl: true },
+    })
+    const lessons = await this.prisma.topicLesson.findMany({
+      where: { topic: { course: { ownerId: id } } },
+      select: { content: true },
+    })
+    files.push(
+      ...lessons.flatMap((lesson) =>
+        lessonVisualKeys(lesson.content).map((fileUrl) => ({ fileUrl })),
+      ),
+    )
     await this.prisma.$transaction(
       async (tx) => {
         // Exam records first: attempts restrict goal deletion; goal subjects restrict course deletion.
@@ -155,7 +265,9 @@ export class AccountDataService {
     // log (without the key's contents) anything that needs a manual retry.
     for (const { fileUrl } of files)
       if (fileUrl)
-        await this.storage.delete(fileUrl).catch(() => this.logger.error(`event=account_file_delete_failed userId=${id}`))
+        await this.storage
+          .delete(fileUrl)
+          .catch(() => this.logger.error(`event=account_file_delete_failed userId=${id}`))
     this.logger.log(`event=account_deleted userId=${id} files=${files.length}`)
     return { deleted: true }
   }
