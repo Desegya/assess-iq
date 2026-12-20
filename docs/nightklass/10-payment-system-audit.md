@@ -2,6 +2,8 @@
 
 Date: 20 December 2026. Application baseline: `7cb5f60`.
 
+**Historical baseline:** implementation has since changed. See the [billing and monetization release report](12-billing-and-monetization-release.md) for delivered fixes, current tests and remaining scope. The defect reproductions below describe the audited baseline, not current release behaviour.
+
 **Assessment: the successful-payment path has sound transaction controls, but payment recovery and operations are incomplete. I would resolve the five high-priority findings before expanding paid usage.** This is a repository and local execution audit, not certification of the deployed service or the merchant account.
 
 Scope: pricing and checkout, Paystack client and webhook interoperability, callbacks, payment/pass persistence, concurrency and expiry, Premium feature enforcement, administrative grants and revocation, refunds and disputes, customer messages, deployment configuration, accounting/support visibility, data export, and test coverage. No application fixes, live transactions, production mutations or provider-dashboard changes were made.

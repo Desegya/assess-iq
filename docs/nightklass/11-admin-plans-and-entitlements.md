@@ -2,6 +2,8 @@
 
 Status: proposed implementation specification, extending the payment audit. No new restrictions or prices have been enabled. Based on repository review on 20 December 2026.
 
+Implementation update: the shared entitlement framework, admin plan editing, free grants and promotions have been delivered. See the [release report](12-billing-and-monetization-release.md) for the supported catalogue, validation and remaining scope. The initial specification below remains the broader design reference.
+
 ## Product requirement
 
 Nightklass owners should be able to decide, from administration, which features are free or paid and what each plan includes. Administrators need to inspect one learner's actual access, usage, expiry and exceptions. Once a feature is integrated with this system, changing its plan allocation or allowance should not require editing code or redeploying.
