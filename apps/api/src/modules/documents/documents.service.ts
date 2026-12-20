@@ -1,3 +1,4 @@
+import { EntitlementsService } from '../entitlements/entitlements.service'
 import {
   Injectable,
   Logger,
@@ -39,6 +40,7 @@ export class DocumentsService {
     private readonly storage: StorageService,
     private readonly ai: AiService,
     private readonly retrieval: RetrievalService,
+    private readonly entitlements?: EntitlementsService,
   ) {}
 
   // ─── Upload ────────────────────────────────────────────────────────────────
@@ -69,7 +71,15 @@ export class DocumentsService {
     const fileType = this.detectFileType(mime)
 
     // Create record in UPLOADING state so the client can see progress
-    const doc = await this.prisma.document.create({
+    const create = async (db: PrismaService | any) => {
+      if (this.entitlements && !user.organizationId) {
+        const total = await db.document.aggregate({ where: { uploadedById: user.id }, _sum: { fileSizeBytes: true }, _count: true })
+        await this.entitlements.check(db, user.id, 'documents', total._count)
+        await this.entitlements.check(db, user.id, 'storageBytes', total._sum.fileSizeBytes ?? 0, file.size)
+        await this.entitlements.check(db, user.id, 'uploadBytes', 0, file.size)
+        if (dto.courseId) await this.entitlements.check(db, user.id, 'documentsPerCourse', await db.document.count({ where: { uploadedById: user.id, courseId: dto.courseId } }))
+      }
+      return db.document.create({
       data: {
         organizationId: user.organizationId,
         uploadedById: user.id,
@@ -82,6 +92,8 @@ export class DocumentsService {
         materialReviewStatus: course ? 'PENDING' : 'APPROVED',
       },
     })
+    }
+    const doc = this.entitlements && !user.organizationId ? await this.entitlements.capacity(user.id, create) : await create(this.prisma)
 
     try {
       // ── 1. Store in R2 ─────────────────────────────────────────────────────

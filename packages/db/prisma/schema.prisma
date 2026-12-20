@@ -1386,6 +1386,8 @@ model Payment {
   channel       String?
   paidAt        DateTime?
   failureReason String?
+  benefits Json?
+  policyVersion Int?
   durationDays Int?
   authorizationUrl String?
   initializedAt DateTime?
@@ -1407,6 +1409,8 @@ model PremiumPass {
   source      PremiumSource
   startsAt    DateTime
   endsAt      DateTime
+  benefits Json?
+  policyVersion Int?
   paymentId   String?       @unique
   grantedById String?
   note        String?
@@ -1462,4 +1466,40 @@ model PaymentEvent {
   createdAt DateTime @default(now())
   @@index([processedAt, createdAt])
   @@map("payment_events")
+}
+
+model FeaturePolicy {
+  tier String @id
+  version Int @default(1)
+  limits Json
+  updatedAt DateTime @updatedAt
+  @@map("feature_policies")
+}
+
+model FeatureOverride {
+  id String @id @default(cuid())
+  userId String
+  feature String
+  limit Int?
+  expiresAt DateTime
+  revokedAt DateTime?
+  reason String
+  actorId String
+  createdAt DateTime @default(now())
+  @@index([userId, expiresAt])
+  @@map("feature_overrides")
+}
+
+model FeatureUsage {
+  id String @id @default(cuid())
+  userId String
+  feature String
+  requestKey String
+  units Int @default(1)
+  status String @default("PENDING")
+  windowStart DateTime
+  createdAt DateTime @default(now())
+  @@unique([userId, feature, requestKey])
+  @@index([userId, feature, windowStart])
+  @@map("feature_usage")
 }

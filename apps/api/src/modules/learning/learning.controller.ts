@@ -1,3 +1,4 @@
+import { FeatureAccess } from '../entitlements/feature.interceptor'
 import { AiThrottle } from '../auth/throttle'
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common'
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger'
@@ -47,6 +48,7 @@ export class LearningController {
 
   @AiThrottle()
 
+  @FeatureAccess('lessons')
   @Post('topics/:topicId/lesson/generate')
   @ApiOperation({ summary: 'Generate a new lesson version (from your material, AI, or both)' })
   generateLesson(@Param('topicId') topicId: string, @Body() dto: GenerateLessonDto, @CurrentUser() user: AuthUser) {

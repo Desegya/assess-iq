@@ -1,3 +1,4 @@
+import { EntitlementsService } from '../entitlements/entitlements.service'
 import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common'
 import { Logger } from '@nestjs/common'
 import { StorageService } from '../storage/storage.service'
@@ -10,7 +11,7 @@ import { UpdateCourseDto } from './dto/update-course.dto'
 
 @Injectable()
 export class CoursesService {
-  constructor(private readonly prisma: PrismaService, private readonly storage?: StorageService) {}
+  constructor(private readonly prisma: PrismaService, private readonly storage?: StorageService, private readonly entitlements?: EntitlementsService) {}
 
   async create(dto: CreateCourseDto, user: AuthUser) {
     // A student with no organisation creates a personally-owned course
@@ -19,7 +20,9 @@ export class CoursesService {
       if (user.role !== UserRole.STUDENT) {
         throw new ForbiddenException('You must belong to an organisation to create courses')
       }
-      return this.prisma.course.create({
+      const create = async (db: PrismaService | any) => {
+        if (this.entitlements) await this.entitlements.check(db, user.id, 'courses', await db.course.count({ where: { ownerId: user.id, examSubjectKey: null } }))
+        return db.course.create({
         data: {
           title: dto.title,
           subject: dto.subject ?? dto.title,
@@ -33,6 +36,8 @@ export class CoursesService {
           ownerId: user.id,
         },
       })
+      }
+      return this.entitlements ? this.entitlements.capacity(user.id, create) : create(this.prisma)
     }
 
     if (user.role === UserRole.STUDENT) {

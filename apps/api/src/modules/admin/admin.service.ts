@@ -1,3 +1,4 @@
+import { EntitlementsService } from '../entitlements/entitlements.service'
 import {
   BadRequestException,
   ConflictException,
@@ -74,7 +75,7 @@ export function validateQuestion(dto: AdminQuestionDto) {
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService, private readonly visuals: LessonVisualsService) {}
+  constructor(private readonly prisma: PrismaService, private readonly visuals: LessonVisualsService, private readonly entitlements?: EntitlementsService) {}
 
   private page(q: AdminQueryDto) {
     return { skip: (q.page - 1) * q.limit, take: q.limit }
@@ -394,7 +395,8 @@ export class AdminService {
         await this.audit(tx, actorId, 'PREMIUM_REVOKED', 'user', id, { passesEnded: ended.count, reason: dto.reason })
         return { id, premium: false }
       }
-      const pass = await addPass(tx, id, dto.days, { source: 'ADMIN', grantedById: actorId, note: dto.reason })
+      const policy = await this.entitlements?.policy('PREMIUM', tx)
+      const pass = await addPass(tx, id, dto.days, { source: 'ADMIN', grantedById: actorId, note: dto.reason, benefits: policy?.limits, policyVersion: policy?.version })
       await this.audit(tx, actorId, 'PREMIUM_GRANTED', 'user', id, {
         days: dto.days,
         until: pass.endsAt.toISOString(),

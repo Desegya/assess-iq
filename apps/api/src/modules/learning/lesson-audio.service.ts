@@ -1,3 +1,4 @@
+import { EntitlementsService } from '../entitlements/entitlements.service'
 import { Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { Prisma } from '@assessiq/db'
 import { AuthUser } from '@assessiq/types'
@@ -54,6 +55,7 @@ export class LessonAudioService {
     private readonly settings: RuntimeSettingsService,
     private readonly storage: StorageService,
     private readonly yarn: YarnGptClient,
+    private readonly entitlements?: EntitlementsService,
   ) {}
 
   /** Lesson versions never change, so a script is built once per version. */
@@ -75,7 +77,7 @@ export class LessonAudioService {
       this.settings.get<number>('voice.freeMonthlyChars'),
     ])
     const used = await this.usedChars(this.prisma, { requestedById: userId })
-    const limit = premium ? premiumChars : freeChars
+    const limit = this.entitlements ? (await this.entitlements.resolve(userId)).limits.voiceChars ?? Number.MAX_SAFE_INTEGER : premium ? premiumChars : freeChars
     return { premium, limit, used, remaining: Math.max(0, limit - used) }
   }
 
@@ -150,9 +152,10 @@ export class LessonAudioService {
     // Check the allowance and claim the part in one step, so parallel taps cannot overspend
     const claimed = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${VOICE_LOCK}::int, hashtext(${user.id}))`
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(610101305::bigint)`
       const existing = await tx.lessonAudioClip.findUnique({ where: { lessonId_blockId_textHash_voice: key } })
       if (existing && existing.status !== 'FAILED') return { clip: existing, fresh: false as const }
-      const limit = (await isPremium(tx, user.id)) ? premiumChars : freeChars
+      const limit = this.entitlements ? (await this.entitlements.resolve(user.id, tx)).limits.voiceChars ?? Number.MAX_SAFE_INTEGER : (await isPremium(tx, user.id)) ? premiumChars : freeChars
       const [mine, everyone] = await Promise.all([
         this.usedChars(tx, { requestedById: user.id }),
         this.usedChars(tx, {}),

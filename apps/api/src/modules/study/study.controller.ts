@@ -1,3 +1,4 @@
+import { FeatureAccess } from '../entitlements/feature.interceptor'
 import { AiThrottle } from '../auth/throttle'
 import {
   Body,
@@ -64,6 +65,7 @@ export class StudyController {
 
   // ─── Plans ────────────────────────────────────────────────────────────────
 
+  @FeatureAccess('studyPlans')
   @Post('plans/generate')
   @ApiOperation({ summary: 'Generate a study plan for a course up to its exam date' })
   generatePlan(@Body() dto: GeneratePlanDto, @CurrentUser() user: AuthUser) {
@@ -112,6 +114,7 @@ export class StudyController {
     return this.studyService.setExamDate(id, dto.examDate, user)
   }
 
+  @FeatureAccess('studyPlans')
   @Post('plans/:id/adapt')
   @ApiOperation({ summary: 'Re-plan from today using missed sessions, quiz results, outline edits and exam proximity' })
   adaptPlan(@Param('id') id: string, @CurrentUser() user: AuthUser) {
@@ -128,6 +131,7 @@ export class StudyController {
 
   @AiThrottle()
 
+  @FeatureAccess('quizzes')
   @Post('topics/:topicId/quiz/generate')
   @ApiOperation({ summary: 'Generate a self-quiz for a topic' })
   generateQuiz(
@@ -158,6 +162,7 @@ export class StudyController {
 
   @AiThrottle()
 
+  @FeatureAccess('flashcards')
   @Post('quiz-attempts/:id/flashcards')
   @ApiOperation({ summary: 'Create flashcards from the questions missed in a self-quiz attempt' })
   flashcardsFromAttempt(@Param('id') id: string, @CurrentUser() user: AuthUser) {
@@ -176,6 +181,7 @@ export class StudyController {
 
   @AiThrottle()
 
+  @FeatureAccess('flashcards')
   @Post('topics/:topicId/flashcards/generate')
   @ApiOperation({ summary: 'Generate spaced-repetition flashcards for a topic' })
   generateFlashcards(
@@ -301,6 +307,7 @@ export class StudyController {
 
   @AiThrottle()
 
+  @FeatureAccess('chat')
   @Post('courses/:courseId/chat')
   @ApiOperation({ summary: 'Ask the AI study buddy a question grounded in course material' })
   chat(@Param('courseId') courseId: string, @Body() dto: ChatDto, @CurrentUser() user: AuthUser) {

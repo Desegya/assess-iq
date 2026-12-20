@@ -1,3 +1,4 @@
+import { EntitlementsService } from '../entitlements/entitlements.service'
 import {
   ForbiddenException,
   UnauthorizedException,
@@ -26,6 +27,7 @@ export class BillingService {
     private readonly settings: RuntimeSettingsService,
     private readonly paystack: PaystackClient,
     private readonly config: ConfigService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   // ─── Plans and status ──────────────────────────────────────────────────────
@@ -95,11 +97,12 @@ export class BillingService {
     const price = await this.settings.get<number>(plan === 'MONTH' ? 'billing.monthPriceNgn' : 'billing.semesterPriceNgn')
     const amountKobo = Math.round(price * 100)
     if (!this.paystack.isConfigured()) throw new ServiceUnavailableException('Payments are not configured')
+    const policy = await this.entitlements.policy('PREMIUM')
     const durationDays = await this.days(plan)
     const reference = `nk_${randomBytes(12).toString('hex')}`
 
     // Record first, so a payment Paystack confirms is always ours to match
-    await this.prisma.payment.create({ data: { userId: user.id, reference, plan, amountKobo, durationDays, initializedAt: new Date() } })
+    await this.prisma.payment.create({ data: { userId: user.id, reference, plan, amountKobo, durationDays, benefits: policy.limits, policyVersion: policy.version, initializedAt: new Date() } })
     const site = this.siteUrl()
     const { authorizationUrl } = await this.paystack.initialize({
       email: account.email,
@@ -210,7 +213,7 @@ export class BillingService {
           data: { status: 'SUCCESS', channel: tx.channel, paidAt: tx.paidAt ? new Date(tx.paidAt) : new Date() },
         })
         if (claimed.count === 0) return // the webhook and the return page raced; the other one won
-        await addPass(db, payment.userId, days, { source: 'PAYSTACK', plan: payment.plan, paymentId: payment.id })
+        await addPass(db, payment.userId, days, { source: 'PAYSTACK', plan: payment.plan, paymentId: payment.id, benefits: payment.benefits as Prisma.InputJsonValue ?? undefined, policyVersion: payment.policyVersion ?? undefined })
       })
       this.logger.log(`event=premium_purchased reference=${tx.reference} plan=${payment.plan}`)
       return

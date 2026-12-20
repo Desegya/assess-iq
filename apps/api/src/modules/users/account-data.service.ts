@@ -120,6 +120,8 @@ export class AccountDataService {
         await tx.question.deleteMany({ where: { createdById: id } })
         // Courses cascade topics, lessons, outlines and their study records.
         await tx.course.deleteMany({ where: { ownerId: id } })
+        await tx.featureUsage.deleteMany({ where: { userId: id } })
+        await tx.featureOverride.deleteMany({ where: { userId: id } })
         await tx.refreshToken.deleteMany({ where: { userId: id } })
         await tx.emailToken.deleteMany({ where: { userId: id } })
         await tx.user.update({

@@ -1,3 +1,4 @@
+import { EntitlementsService } from '../entitlements/entitlements.service'
 import { Injectable, Logger } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { randomUUID } from 'crypto'
@@ -20,10 +21,12 @@ export class LessonVisualsService {
     private readonly storage: StorageService,
     private readonly prisma?: PrismaService,
     private readonly settings?: RuntimeSettingsService,
+    private readonly entitlements?: EntitlementsService,
   ) {}
 
   /** Owner setting premium.lessonVisuals: premium (default), all, allowlist or off. */
   async canGenerate(userId: string) {
+    if (this.entitlements) return (await this.entitlements.resolve(userId)).limits.visuals !== 0
     const access = this.settings
       ? await this.settings.get<string>('premium.lessonVisuals')
       : this.config.get<string>('LESSON_VISUALS_ACCESS', 'premium')
@@ -42,12 +45,15 @@ export class LessonVisualsService {
     if (!(await this.canGenerate(context.userId))) return []
     const visuals: LessonVisual[] = []
     for (const plan of content.visualPlans ?? []) {
+      const reservation = this.entitlements ? await this.entitlements.reserve(context.userId, 'visuals').catch(() => null) : null
+      if (this.entitlements && !reservation) break
       const { imagePrompt: _, ...visual } = plan
       if (plan.kind === 'process') {
         visuals.push(visual)
+        if (reservation) await this.entitlements!.finish(reservation.id, true)
         continue
       }
-      if (!this.illustrations.isConfigured()) continue
+      if (!this.illustrations.isConfigured()) { if (reservation) await this.entitlements!.finish(reservation.id, false); continue }
       try {
         const image = await this.illustrations.generate(plan.imagePrompt, context)
         const section = content.sections[plan.sectionIndex]
@@ -61,12 +67,15 @@ export class LessonVisualsService {
           ))
         ) {
           this.logger.warn('event=lesson_illustration_rejected')
+          if (reservation) await this.entitlements!.finish(reservation.id, false)
           continue
         }
         const storageKey = `lesson-visuals/${context.relatedEntityId}/${randomUUID()}.png`
         await this.storage.uploadBuffer(storageKey, image, 'image/png')
         visuals.push({ ...visual, storageKey })
+        if (reservation) await this.entitlements!.finish(reservation.id, true)
       } catch (err) {
+        if (reservation) await this.entitlements!.finish(reservation.id, false)
         // Optional media must never lose an otherwise complete lesson.
         this.logger.warn(
           `event=lesson_illustration_unavailable reason=${err instanceof Error ? err.message.slice(0, 200) : 'unknown'}`,

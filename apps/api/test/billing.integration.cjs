@@ -217,3 +217,60 @@ test('background reconciliation grants a missed payment and corrections recover 
   await worker.run()
   assert.equal((await call('/billing/me', L.token)).body.premium, true)
 })
+
+
+test('owner publishes policies, grants selected free features, and concurrent course creation respects capacity', async () => {
+  const A = await learner('access-owner')
+  await prisma.nightklassAdmin.create({ data: { userId: A.id, role: 'OWNER' } })
+  const L = await learner('access-learner')
+  const api = '/admin/nightklass/monetization'
+  const plans = await call(api + '/plans', A.token)
+  expectStatus(plans, 200)
+  const free = plans.body.plans.find(p => p.tier === 'FREE')
+  expectStatus(await call(api + '/plans/FREE', L.token, { limits: free.limits, version: free.version, reason: 'Permission check' }, 'PUT'), 403)
+  expectStatus(await call(api + `/users/${L.id}/grants`, A.token, { feature: 'courses', limit: 1, expiresAt: new Date(Date.now() + DAY).toISOString(), reason: 'Scholarship course capacity' }), 201)
+  const responses = await Promise.all([call('/courses', L.token, { title: 'First course' }), call('/courses', L.token, { title: 'Second course' })])
+  assert.deepEqual(responses.map(r => r.status).sort(), [201, 403])
+  const overview = await call('/billing/access', L.token)
+  assert.equal(overview.body.limits.courses, 1)
+  assert.equal(overview.body.used.courses, 1)
+  const exception = overview.body.overrides[0]
+  expectStatus(await call(api + `/grants/${exception.id}`, A.token, { reason: 'Scholarship exception ended' }, 'DELETE'), 200)
+  assert.equal((await call('/billing/access', L.token)).body.limits.courses, free.limits.courses)
+})
+
+test('feature allowances reserve atomically, deduplicate requests, and release definite failures', async () => {
+  const A = await learner('quota-owner')
+  await prisma.nightklassAdmin.create({ data: { userId: A.id, role: 'OWNER' } })
+  const L = await learner('quota-learner')
+  const service = app.get(require('../dist/modules/entitlements/entitlements.service').EntitlementsService)
+  await service.grant(L.id, 'lessons', 1, new Date(Date.now() + DAY), 'Test lesson allowance', A.id)
+  const results = await Promise.allSettled([service.reserve(L.id, 'lessons', 'request-one'), service.reserve(L.id, 'lessons', 'request-two')])
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
+  const row = results.find(r => r.status === 'fulfilled').value
+  await assert.rejects(() => service.reserve(L.id, 'lessons', row.requestKey), { status: 409 })
+  await service.finish(row.id, false)
+  const retry = await service.reserve(L.id, 'lessons', row.requestKey)
+  await service.finish(retry.id, true)
+  await assert.rejects(() => service.reserve(L.id, 'lessons', 'request-three'), { status: 403 })
+})
+
+test('publishing future Premium benefits preserves a purchased pass snapshot', async () => {
+  const A = await learner('snapshot-owner')
+  await prisma.nightklassAdmin.create({ data: { userId: A.id, role: 'OWNER' } })
+  const L = await learner('snapshot-learner')
+  const service = app.get(require('../dist/modules/entitlements/entitlements.service').EntitlementsService)
+  const before = await service.policy('PREMIUM')
+  const reference = await checkout(L)
+  const billing = app.get(require('../dist/modules/billing/billing.service').BillingService)
+  await service.publish('PREMIUM', { ...before.limits, courses: 2 }, before.version, 'Publish revised course benefits', A.id)
+  try {
+    await billing.settle({ reference, status: 'success', amount: 150000, currency: 'NGN', channel: null, paidAt: null })
+    assert.equal((await service.resolve(L.id)).limits.courses, before.limits.courses)
+    const current = await service.policy('PREMIUM')
+    await assert.rejects(() => service.publish('PREMIUM', current.limits, before.version, 'Reject a stale editor', A.id), { status: 409 })
+  } finally {
+    const current = await service.policy('PREMIUM')
+    await service.publish('PREMIUM', before.limits, current.version, 'Restore test plan policy', A.id)
+  }
+})

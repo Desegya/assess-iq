@@ -1,3 +1,4 @@
+import { EntitlementsService } from '../entitlements/entitlements.service'
 import { retryingTransaction } from '../../common/serializable'
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common'
 import { AuthUser, UserRole } from '@assessiq/types'
@@ -7,7 +8,7 @@ import { normalizeSubjects } from './exam-goal.rules'
 
 @Injectable()
 export class ExamPreparationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly entitlements?: EntitlementsService) {}
 
   private assertLearner(user: AuthUser) {
     if (user.organizationId || user.role !== UserRole.STUDENT) {
@@ -36,6 +37,12 @@ export class ExamPreparationService {
       // Per-learner rows only: Read Committed plus retry, because under Serializable a class
       // onboarding at once conflicted through shared index pages (measured: 44 of 100 failed).
       return await retryingTransaction(this.prisma, async tx => {
+        if (this.entitlements) {
+          await this.entitlements.lock(tx, user.id)
+          const existing = await tx.course.findMany({ where: { ownerId: user.id, examSubjectKey: { not: null } }, select: { examSubjectKey: true } })
+          const added = subjects.filter(subject => !existing.some(course => course.examSubjectKey === subject.key)).length
+          if (added) await this.entitlements.check(tx, user.id, 'subjects', existing.length, added)
+        }
         const goal = await tx.examGoal.upsert({
           where: { studentId_exam_year: { studentId: user.id, exam: dto.exam, year: dto.year } },
           create: {

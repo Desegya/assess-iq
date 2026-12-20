@@ -1,3 +1,4 @@
+import { FeatureAccess } from '../entitlements/feature.interceptor'
 import { ExamAccessGuard } from '../operations/exam-access'
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common'
 import { AuthUser } from '@assessiq/types'
@@ -11,6 +12,7 @@ export class ExamMockController {
   constructor(private readonly mocks: ExamMockService) {}
   @Get('goals/:id/mock-availability') availability(@Param('id') id: string, @CurrentUser() u: AuthUser) { return this.mocks.availability(id, u) }
   @Get('mocks') list(@CurrentUser() u: AuthUser) { return this.mocks.list(u) }
+  @FeatureAccess('mocks')
   @Post('mocks') start(@Body() dto: StartMockDto, @CurrentUser() u: AuthUser) { return this.mocks.start(dto, u) }
   @Get('mocks/:id') read(@Param('id') id: string, @CurrentUser() u: AuthUser) { return this.mocks.read(id, u) }
   @Patch('mocks/:id/answers') save(@Param('id') id: string, @Body() dto: SaveMockDto, @CurrentUser() u: AuthUser) { return this.mocks.save(id, dto, u) }
