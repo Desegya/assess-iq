@@ -1,6 +1,6 @@
 # NightKlass mobile app: version 1 spec
 
-Status: draft for review, 23 December 2026. Nothing here is built yet.
+Status: agreed scope, 23 December 2026. Stage 1 (API groundwork) is built; the app itself is not started.
 
 ## Goal
 
@@ -11,7 +11,8 @@ A university student downloads a course while they have data, then studies it pr
 - A proper store app rather than an installable website, built without rushing.
 - Android and iPhone both launch with version 1, from the developer's own store accounts.
 - Students can do everything in the app that they can do on the website, including uploading notes.
-- Premium is sold on the website, and also through Apple inside the iPhone app. The Android app sells nothing.
+- Premium is sold on the website through Paystack, in the iPhone app through Apple, and in the Android app through Google Play.
+- Students can sign in with Google or Apple, in the app and on the website, as well as with email and password.
 - The free and Premium download limits are set by an admin.
 - Downloaded courses stay readable when Premium ends.
 
@@ -21,7 +22,7 @@ A university student downloads a course while they have data, then studies it pr
 
 | Area | Offline | Notes |
 |---|---|---|
-| Log in, sign up, reset password, academic profile | No | Same accounts as the website |
+| Log in, sign up, reset password, academic profile | No | Same accounts as the website: Google, Apple or email |
 | Today and study plan | Yes | Viewing and marking done work offline; building or changing a plan needs internet |
 | My courses | Yes | Download, update, remove, storage used |
 | Add and edit courses and outlines | No | AI outline, pasted text, a file, or a photo taken with the camera |
@@ -36,7 +37,7 @@ A university student downloads a course while they have data, then studies it pr
 | WAEC/JAMB practice and mocks | No | Shown only to learners on the exam pathway, as on the website |
 | Settings and account | Yes | Theme, reminders, downloads, log out. Exporting data and deleting the account need internet |
 
-**Stays on the website:** the admin area, and paying for Premium on Android. iPhone users can pay on the website or in the app.
+**Stays on the website:** the admin area.
 
 **Not planned:** timed WAEC/JAMB mocks offline. The server owns their clock and answers.
 
@@ -62,27 +63,36 @@ Everything done offline goes into a queue on the phone and is sent in order when
 
 Each action carries a unique ID and the time it happened. The server records each ID once, so a retry after a dropped connection cannot count twice.
 
-| Action | If the server already has something newer |
+| Action | What the server does |
 |---|---|
-| Flashcard review | Reviews are applied in the order they happened |
-| Session done | Done stays done |
-| Quiz attempt | Every attempt is kept |
+| Flashcard review | Reschedules the card from the day it was reviewed. If the card was reviewed more recently elsewhere, the newer schedule stays |
+| Session done | Marks it done on the day it was done. If the plan was rebuilt meanwhile, it marks the same topic's next unfinished session |
+| Quiz | Marks the answers itself and keeps every attempt. The score on the phone is a preview |
 
-If a card or session was deleted elsewhere, the app drops that action and carries on. Phone clocks can be wrong, so the server rejects times in the future or before the download.
+- If a card, session or quiz no longer exists, that action is dropped and the rest carry on.
+- Phone clocks can be wrong. Each sync includes the phone's current time, so the server corrects a clock that is ahead or behind. A date that is still impossible is treated as now, so a wrong clock never loses work.
+- GPA changes made offline join this queue when the GPA screens are built.
 
-## API work needed first
+## API groundwork
 
-1. **Study time:** flashcard reviews, completed sessions and quiz attempts are stamped with the time they reach the server. They must accept the time the work happened.
-2. **No double counting:** repeating a quiz submission or flashcard review today counts it again. Add the unique action ID.
-3. **Course download:** one endpoint listing a course's content with versions and sizes, so the app fetches only what changed.
-4. **Quiz with answers:** the quiz endpoint hides answers until submission. Add a separate one for downloaded quizzes, limited to the student's own multiple-choice and true/false questions.
-5. **Longer sessions on the phone:** a login lasts 7 days without use, so a student offline for longer would have to log in again. Give the app a longer limit. An expired login must never delete or lock downloaded work.
-6. **Logins on weak networks:** if the reply to a login renewal is lost, retrying after 20 seconds logs the student out as a suspected stolen session. The app needs a retry that is recognised as the same request.
-7. **Admin download limit:** add it beside the existing plan limits. Existing Premium passes store a fixed set of limits, so they need a default for the new one.
-8. **Apple purchases:** check purchases with Apple, add the pass once, and handle refund notices. Payments today are built around Paystack.
-9. **Minimum app version:** the server can ask very old apps to update, because students will not all update.
+Built in stage 1:
 
-The current endpoints stay as they are, so the website is unaffected.
+| Endpoint | Purpose |
+|---|---|
+| `POST /offline/sync` | Up to 100 queued actions. Safe to repeat. Each returns `applied`, `superseded`, `dropped` or `failed`; the phone keeps only `failed` ones, and any after it |
+| `PUT /offline/courses/:id` | Saves a course for offline use and returns its contents |
+| `GET /offline/courses/:id` | Current contents, to see what changed. Lesson versions never change, so the phone fetches only lesson IDs it lacks |
+| `DELETE /offline/courses/:id` | Frees the download place |
+| `GET /offline/courses` | Saved courses and the plan's limit |
+| `GET /app/config` | Oldest app builds still supported |
+
+- Downloaded quizzes are ones the student already generated from that lesson version. The app offers to prepare missing ones while online, which uses the normal daily quiz allowance.
+- App logins last 90 days without use (`JWT_APP_REFRESH_EXPIRES_IN`); website logins stay at 7. The app sends `client: "app"` when logging in or signing up.
+- A login renewal carries a random `requestId`, saved before sending and reused on retry, so a lost reply does not log the student out.
+- The download limit sits with the other plan limits in admin. It starts at 1 for free and unlimited for Premium.
+- Oldest supported app builds are set in admin Operations.
+
+Still to come in later stages: Google and Apple sign-in, and store purchases.
 
 ## Privacy and shared phones
 
@@ -107,18 +117,31 @@ When a pass ends, downloaded courses stay readable. The student simply cannot ad
 
 ### Selling Premium
 
-- **Android:** Google allows an app to unlock what was bought elsewhere without selling anything inside it. The app may say Premium is available on the website, but may not link to a payment page. See [Google's payments policy](https://support.google.com/googleplay/android-developer/answer/10281818?hl=en).
-- **iPhone:** as we read Apple's rules, content bought on a website can be used in the app only if it is also sold there as an in-app purchase. The iPhone app therefore sells the same passes through Apple. Confirm the details against the [current guidelines](https://developer.apple.com/app-store/review/guidelines/) before submitting.
+- **Android:** the app sells passes through Google Play. An app that sells digital content must generally use [Google's own billing](https://support.google.com/googleplay/android-developer/answer/10281818?hl=en) and may not link to the Paystack page.
+- **iPhone:** the app sells passes through Apple. As we read Apple's rules, content bought on a website can be used in the app only if it is also sold there. Confirm the details against the [current guidelines](https://developer.apple.com/app-store/review/guidelines/) before submitting.
+- **Website:** Paystack, as now. A pass bought anywhere works everywhere.
 
-How the Apple purchase works:
+How store purchases work, for both Apple and Google:
 
 - The same monthly and semester passes, bought once with no automatic renewal, as on the website.
-- The server checks every purchase with Apple before adding the pass. The phone's word is never enough.
-- The pass belongs to the NightKlass account, so it also works on Android and the website. Passes stack with ones bought through Paystack.
+- The server checks every purchase with the store before adding the pass. The phone's word is never enough.
+- The pass belongs to the NightKlass account, so it works on every device. Passes stack, wherever they were bought.
 - A purchase interrupted by a bad connection is finished the next time the app opens, and is never added twice.
-- Apple handles refunds. When Apple reports one, the server ends that pass.
-- iPhone prices are set separately, so they can cover Apple's commission.
-- The admin payments page shows Apple purchases beside Paystack ones, and the existing sales pause covers both.
+- The store handles refunds. When it reports one, the server ends that pass.
+- Store prices are set separately from the website, so they can cover each store's commission.
+- The admin payments page shows store purchases beside Paystack ones, and the existing sales pause covers all three.
+
+## Sign in with Google and Apple
+
+For the app and the website.
+
+- The server checks the sign-in directly with Google or Apple, then issues the usual NightKlass login.
+- A first sign-in creates the account. The student still accepts the privacy notice and completes their academic profile.
+- If the email already belongs to a NightKlass account, the two are joined only when that is safe: both the provider and NightKlass must have verified the email. Otherwise the student confirms with their password first. Joining on a matching email alone would let someone who registered with another person's address keep access to their account.
+- Apple lets people hide their real email. Those accounts work normally, with email sent through Apple's relay address.
+- Students without a password can add one, and must confirm sensitive actions such as deleting the account by signing in again.
+- Apple generally requires an app that offers Google sign-in to offer an equally private option too, which Sign in with Apple satisfies.
+- Apple also expects its sign-in to be disconnected when an account is deleted.
 
 ## Reminders
 
@@ -129,15 +152,16 @@ One daily reminder at a time the student picks, for example "12 cards due and 1 
 Each stage ends with something that can be tried on real Android and iPhone devices.
 
 1. **API groundwork:** study time, unique action IDs, course download, session changes and the admin download limit, with tests.
-2. **App shell:** accounts, profile, courses, online lessons, dark mode.
-3. **Course setup:** adding courses, outlines, camera and note uploads, study plans.
-4. **Online study:** lessons, quizzes, flashcards, Ask AI, weak areas, GPA.
-5. **Offline reading:** downloads, updates, storage and log out.
-6. **Offline study:** sync, reminders, downloaded quizzes and audio.
-7. **WAEC/JAMB** practice and mocks, online.
-8. **Apple purchases**, tested with Apple's sandbox so no real money moves.
-9. **Student test group:** cheap Android phones, iPhones, poor networks, full storage.
-10. **Release** on the Play Store and App Store.
+2. **Google and Apple sign-in**, on the API and the website first.
+3. **App shell:** accounts, profile, courses, online lessons, dark mode.
+4. **Course setup:** adding courses, outlines, camera and note uploads, study plans.
+5. **Online study:** lessons, quizzes, flashcards, Ask AI, weak areas, GPA.
+6. **Offline reading:** downloads, updates, storage and log out.
+7. **Offline study:** sync, reminders, downloaded quizzes and audio.
+8. **WAEC/JAMB** practice and mocks, online.
+9. **Store purchases** through Apple and Google, tested with their sandboxes so no real money moves.
+10. **Student test group:** cheap Android phones, iPhones, poor networks, full storage.
+11. **Release** on the Play Store and App Store.
 
 ## How we will know it works
 
@@ -154,7 +178,7 @@ Each stage ends with something that can be tried on real Android and iPhone devi
   - The listing will show the developer's own name as publisher. The store description and privacy page should say NightKlass is a Gemnol Technologies Ltd product, so the names do not look inconsistent.
   - The app can move to a company account later, subject to each store's transfer rules.
   - A personal Google developer account created after 13 November 2023 must run a closed test with [at least 12 testers for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) before launch. The student test group can cover this.
-- **Apple payments setup:** Apple's paid apps agreement, tax forms and a bank account. While the app is on the developer's personal account, Apple pays the developer, not the company, so agree with an accountant how that money reaches Gemnol.
+- **Store payments setup:** Apple's paid apps agreement and a Google payments profile, each with tax details and a bank account. While the app is on the developer's personal accounts, the stores pay the developer, not the company, so agree with an accountant how that money reaches Gemnol.
 - **App ID**, the permanent name behind the app (for example `com.nightklass.app`). It cannot change after release, so it should not contain a person's name.
 - Company registration number and address, which are still outstanding.
 - A support address on the company's own domain.
@@ -162,7 +186,7 @@ Each stage ends with something that can be tried on real Android and iPhone devi
 
 ## Still open
 
-1. iPhone prices for the two passes.
+1. iPhone and Android prices for the two passes.
 2. The permanent app ID (suggested: `com.nightklass.app`).
 3. Who will be in the student test group.
 4. The public support email.
