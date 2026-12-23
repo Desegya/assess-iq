@@ -101,8 +101,9 @@ export interface Lesson {
   }
 }
 export interface Speech {
-  blocks: { id: string; title: string; sentences: string[] }[]
-  voice: { available: boolean; premium: boolean; remainingChars: number; readyBlocks: string[] }
+  /** `onPage` is the part to highlight, when a long one is read in pieces */
+  blocks: { id: string; title: string; sentences: string[]; onPage?: string }[]
+  voice: { available: boolean; premium: boolean; readyBlocks: string[] }
 }
 export interface LessonResponse {
   topic: { id: string; name: string; courseId: string; courseTitle: string; subtopics: string[] }

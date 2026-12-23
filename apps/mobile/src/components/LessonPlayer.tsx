@@ -10,6 +10,7 @@ import { Bar, Icon, T, type IconName } from './ui'
 const SPEEDS = [0.75, 1, 1.25, 1.5]
 interface Saved extends Place {
   index: number
+  total?: number
 }
 
 /** Reads the whole lesson aloud, part by part, and remembers where the student stopped. */
@@ -36,10 +37,16 @@ export function LessonPlayer({
   const [problem, setProblem] = useState('')
   const run = useRef(0)
   const at = useRef(0)
+  const total = useRef(0)
+  const [waiting, setWaiting] = useState(false)
   const from = useRef<Place>({ sentence: 0, time: 0 })
 
   const save = () =>
-    box?.note(`listen-${lessonId}`, { index: at.current, ...from.current } satisfies Saved)
+    box?.note(`listen-${lessonId}`, {
+      index: at.current,
+      total: total.current,
+      ...from.current,
+    } satisfies Saved)
 
   async function play(
     list: Speech['blocks'],
@@ -53,7 +60,7 @@ export function LessonPlayer({
       at.current = i
       from.current = i === start ? place : { sentence: 0, time: 0 }
       setIndex(i)
-      onPart(list[i]!.id)
+      onPart(list[i]!.onPage ?? list[i]!.id)
       save()
       const heard = await narrator.say(WHOLE_LESSON, i, '', from.current)
       if (mine !== run.current) return
@@ -85,12 +92,13 @@ export function LessonPlayer({
     at.current = to
     from.current = { sentence: 0, time: 0 }
     setIndex(to)
-    onPart(blocks[to]!.id)
+    onPart(blocks[to]!.onPage ?? blocks[to]!.id)
     save()
   }
 
   useEffect(() => {
     let active = true
+    narrator.onWaiting = setWaiting
     const usual = box?.noted<number>('listen-speed')
     if (usual) {
       setSpeed(usual)
@@ -101,12 +109,15 @@ export function LessonPlayer({
       if (!script?.blocks.length)
         return setProblem('Read-aloud needs the internet the first time you use it.')
       setBlocks(script.blocks)
+      total.current = script.blocks.length
       const last = box?.noted<Saved>(`listen-${lessonId}`)
-      const start = last && last.index < script.blocks.length ? last : null
+      // A different number of parts means the saved one is no longer the same place
+      const start = last && last.total === script.blocks.length ? last : null
       void play(script.blocks, start?.index ?? 0, start ?? undefined)
     })
     return () => {
       active = false
+      narrator.onWaiting = null
       run.current++
       from.current = { ...narrator.place }
       save()
@@ -139,7 +150,12 @@ export function LessonPlayer({
             {block?.title ?? (problem ? 'Read aloud' : 'Getting ready…')}
           </T>
           <T kind="small" tone={problem ? 'bad' : 'muted'}>
-            {problem || (blocks ? `Part ${index + 1} of ${blocks.length}` : ' ')}
+            {problem ||
+              (waiting
+                ? 'Getting the Nigerian voice ready…'
+                : blocks
+                  ? `Part ${index + 1} of ${blocks.length}`
+                  : ' ')}
           </T>
         </View>
         <Control icon="close" label="Stop listening" onPress={onClose} />

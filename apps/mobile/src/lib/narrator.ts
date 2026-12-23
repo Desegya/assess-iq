@@ -13,7 +13,9 @@ export interface Place {
 
 const POLL_MS = 1500
 // Past this the student should not keep waiting; the phone reads instead
-const VOICE_WAIT_MS = 25_000
+const FIRST_WAIT_MS = 20_000
+// Later parts are recorded while the earlier ones play
+const NEXT_WAIT_MS = 5000
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export const WHOLE_LESSON = 'lesson'
 
@@ -27,6 +29,9 @@ export class Narrator {
   private turn = 0
   private finish: (() => void) | null = null
   private readonly lessonId: string
+  private heard = false
+  /** Told while a recording is being waited for, so the student is not left guessing. */
+  onWaiting: ((waiting: boolean) => void) | null = null
 
   constructor(lessonId: string) {
     this.lessonId = lessonId
@@ -34,6 +39,7 @@ export class Narrator {
 
   async hush() {
     this.turn++
+    this.onWaiting?.(false)
     this.player?.remove()
     this.player = null
     this.finish?.()
@@ -62,19 +68,18 @@ export class Narrator {
     return found
   }
 
-  private clip(data: Script, index: number) {
+  private clip(data: Script, index: number, patience = NEXT_WAIT_MS) {
     const block = data.blocks[index]
     if (!block) return Promise.resolve(null)
     const saved = audioFile(this.lessonId, block.id)
     if (saved?.exists) return Promise.resolve(saved.uri)
-    const { available, premium, remainingChars, readyBlocks } = data.voice
-    if (offlineState().offline || !available || (!premium && remainingChars <= 0))
-      return Promise.resolve(null)
+    const { available, readyBlocks } = data.voice
+    if (offlineState().offline || !available) return Promise.resolve(null)
     let found = this.clips.get(block.id)
     if (!found) {
       const path = `/learning/lessons/${this.lessonId}/speech/${block.id}/audio`
       found = (async () => {
-        const until = Date.now() + VOICE_WAIT_MS
+        const until = Date.now() + patience
         let result = readyBlocks.includes(block.id)
           ? await api.get<Clip>(path)
           : await api.post<Clip>(path)
@@ -103,8 +108,12 @@ export class Narrator {
     const data = id ? await this.script(id) : null
     if (!current()) return true
     if (data) {
-      const url = await this.clip(data, index)
+      const waiting = setTimeout(() => current() && this.onWaiting?.(true), 400)
+      const url = await this.clip(data, index, this.heard ? NEXT_WAIT_MS : FIRST_WAIT_MS)
+      clearTimeout(waiting)
       if (!current()) return true
+      this.onWaiting?.(false)
+      this.heard = true
       if (url) void this.clip(data, index + 1)
       if (url && (await this.playClip(url, from.time))) return true
       const block = data.blocks[index]
