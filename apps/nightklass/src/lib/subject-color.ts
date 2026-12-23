@@ -82,3 +82,17 @@ export function getSubjectColor(seed: string): SubjectColor {
   const index = Math.abs(hash) % PALETTE.length
   return PALETTE[index]!
 }
+
+/** Like getSubjectColor, but keeps courses shown side by side distinct until the palette runs out. */
+export function getDistinctSubjectColors(seeds: string[]): Map<string, SubjectColor> {
+  const colors = new Map<string, SubjectColor>()
+  for (const seed of seeds) {
+    const start = PALETTE.indexOf(getSubjectColor(seed))
+    const used = new Set(colors.values())
+    const free = PALETTE.map((_, i) => PALETTE[(start + i) % PALETTE.length]!).find(
+      (color) => !used.has(color),
+    )
+    colors.set(seed, free ?? PALETTE[start]!)
+  }
+  return colors
+}

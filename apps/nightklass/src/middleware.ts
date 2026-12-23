@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-const PROTECTED_PREFIXES = ['/premium', '/dashboard', '/courses', '/today', '/topics', '/weak-topics', '/flashcards', '/exam-preparation', '/onboarding', '/gpa', '/account', '/guide']
+const PROTECTED_PREFIXES = ['/premium', '/dashboard', '/courses', '/study-plan', '/today', '/topics', '/weak-topics', '/flashcards', '/exam-preparation', '/onboarding', '/gpa', '/account', '/guide']
 const AUTH_ONLY_ROUTES = ['/login', '/register']
 
 export function middleware(request: NextRequest) {

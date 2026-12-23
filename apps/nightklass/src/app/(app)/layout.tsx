@@ -32,6 +32,7 @@ const ICONS = {
   courses:
     'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
   today: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
+  plan: 'M4 5h16M4 12h10M4 19h7m5-2 2 2 4-4',
   weak: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
   flashcards: 'M4 6a2 2 0 012-2h9l5 5v9a2 2 0 01-2 2H6a2 2 0 01-2-2V6z M14 4v5h5',
   gpa: 'M9 7h6m-6 4h6m-6 4h3M5 3h14a1 1 0 011 1v16a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z',
@@ -49,6 +50,7 @@ const NAV_SECTIONS = [
       // Shown only to learners on the exam pathway; university students never see it
       { href: '/exam-preparation', label: 'My Subjects', icon: ICONS.courses },
       { href: '/today', label: 'Today', icon: ICONS.today },
+      { href: '/study-plan', label: 'Study Plan', icon: ICONS.plan },
     ],
   },
   {

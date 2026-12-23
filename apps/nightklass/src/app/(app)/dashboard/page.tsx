@@ -232,8 +232,8 @@ export default function DashboardPage() {
         <div>
           <div className="flex items-center justify-between mb-2">
             <h2 className="product-section-title">Today’s study</h2>
-            <Link href="/today" className="text-xs font-semibold text-violet-600">
-              See all →
+            <Link href="/study-plan" className="text-xs font-semibold text-violet-600">
+              Full study plan →
             </Link>
           </div>
           <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">

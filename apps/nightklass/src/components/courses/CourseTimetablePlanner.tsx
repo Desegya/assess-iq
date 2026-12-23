@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { Icon } from '@/components/product/Icon'
 import { useApi } from '@/hooks/use-api'
 import type { Course } from './CourseGrid'
 
@@ -46,9 +47,12 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export function CourseTimetablePlanner({
   courses,
   onClose,
+  onApplied,
 }: {
   courses: Course[]
   onClose: () => void
+  /** Called after saving, for hosts that show the plan themselves. */
+  onApplied?: () => void
 }) {
   const api = useApi()
   const [settings, setSettings] = useState<Settings>({
@@ -70,6 +74,7 @@ export function CourseTimetablePlanner({
   const [busy, setBusy] = useState<'preview' | 'apply' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const dirty = useRef(false)
   const errorRef = useRef<HTMLParagraphElement>(null)
   const previewRef = useRef<HTMLDivElement>(null)
@@ -114,6 +119,7 @@ export function CourseTimetablePlanner({
     setError(null)
     setSaved(false)
     if (!settings.courses.length || !settings.studyDays.length) {
+      if (!settings.courses.length) setMoreOpen(true)
       setError('Choose at least one course and one study day.')
       return
     }
@@ -134,6 +140,10 @@ export function CourseTimetablePlanner({
     setError(null)
     try {
       setCurrent(await api.post<Current>('/study/timetables/apply', settings))
+      if (onApplied) {
+        onApplied()
+        return
+      }
       setSaved(true)
       setPreview(null)
       requestAnimationFrame(() => savedRef.current?.focus())
@@ -156,25 +166,22 @@ export function CourseTimetablePlanner({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-heading text-lg font-bold text-slate-900">
-            A study plan across your courses
-          </h2>
+          <h2 className="font-heading text-lg font-bold text-slate-900">Plan your study week</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Choose a workload that fits your life. We share it across your courses using units,
-            difficulty, quiz results and confidence.
+            Pick your hours and days. We share the time across your courses.
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
           disabled={busy !== null}
-          className="text-sm font-semibold text-slate-600"
+          className="min-h-11 shrink-0 text-sm font-semibold text-slate-600"
         >
           Close planner
         </button>
       </div>
 
-      {current && (
+      {current && !onApplied && (
         <details className="rounded-xl bg-slate-50 p-3 text-sm">
           <summary className="cursor-pointer font-semibold text-slate-800">
             Current timetable ·{' '}
@@ -195,98 +202,9 @@ export function CourseTimetablePlanner({
 
       <form onSubmit={suggest} className="space-y-5">
         <fieldset disabled={busy !== null} className="space-y-4 disabled:opacity-70">
-          <legend className="mb-2 text-sm font-semibold text-slate-800">Courses to include</legend>
-          <div className="max-h-80 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3">
-            {courses.map((course) => {
-              const selected = settings.courses.find((choice) => choice.courseId === course.id)
-              return (
-                <div
-                  key={course.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 last:border-0"
-                >
-                  <label className="flex min-h-11 items-center gap-2 text-sm text-slate-800">
-                    <input
-                      type="checkbox"
-                      checked={!!selected}
-                      onChange={(event) =>
-                        change({
-                          courses: event.target.checked
-                            ? [...settings.courses, { courseId: course.id }]
-                            : settings.courses.filter((choice) => choice.courseId !== course.id),
-                        })
-                      }
-                    />
-                    <span>
-                      {course.title}
-                      <span className="block text-xs text-slate-500">
-                        {course.creditUnits ?? 3} units
-                        {course.creditUnits == null ? ' assumed — edit course to correct' : ''}
-                      </span>
-                    </span>
-                  </label>
-                  <select
-                    aria-label={`Difficulty for ${course.title}`}
-                    disabled={!selected}
-                    value={selected?.difficulty ?? 'AUTO'}
-                    onChange={(event) =>
-                      change({
-                        courses: settings.courses.map((choice) =>
-                          choice.courseId === course.id
-                            ? {
-                                courseId: choice.courseId,
-                                ...(event.target.value === 'AUTO'
-                                  ? {}
-                                  : { difficulty: Number(event.target.value) }),
-                              }
-                            : choice,
-                        ),
-                      })
-                    }
-                    className="input-base !w-auto text-sm"
-                  >
-                    <option value="AUTO">Estimate difficulty</option>
-                    <option value="1">1 · Light</option>
-                    <option value="2">2 · Fairly light</option>
-                    <option value="3">3 · Moderate</option>
-                    <option value="4">4 · Challenging</option>
-                    <option value="5">5 · Very challenging</option>
-                  </select>
-                </div>
-              )
-            })}
-          </div>
+          <legend className="sr-only">Study plan settings</legend>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm text-slate-700">
-              Start plan
-              <select
-                value={settings.startDay}
-                onChange={(event) =>
-                  change({ startDay: event.target.value as Settings['startDay'] })
-                }
-                className="input-base mt-1"
-              >
-                <option value="TODAY">Today</option>
-                <option value="TOMORROW">Tomorrow</option>
-              </select>
-              <span className="mt-1 block text-xs text-slate-500">
-                Uses your selected study days. Timed sessions use only time still available today.
-                Existing tasks for today are kept.
-              </span>
-            </label>
-            <label className="text-sm text-slate-700">
-              Plan style
-              <select
-                value={settings.schedulingStyle}
-                onChange={(event) =>
-                  change({ schedulingStyle: event.target.value as Settings['schedulingStyle'] })
-                }
-                className="input-base mt-1"
-              >
-                <option value="DAILY">Days only — study whenever I can</option>
-                <option value="TIMED">Timed sessions within a study window</option>
-              </select>
-            </label>
             <label className="text-sm text-slate-700">
               Total hours per week across these courses
               <input
@@ -301,52 +219,34 @@ export function CourseTimetablePlanner({
               />
             </label>
             <label className="text-sm text-slate-700">
-              Maximum courses per day
-              <input
-                type="number"
-                min="1"
-                max="6"
-                required
-                value={settings.maxCoursesPerDay}
-                onChange={(event) => change({ maxCoursesPerDay: Number(event.target.value) })}
-                className="input-base mt-1"
-              />
-            </label>
-            <label className="text-sm text-slate-700">
-              Daily study limit
+              Plan style
               <select
-                value={settings.dailyMinutes}
-                onChange={(event) => change({ dailyMinutes: Number(event.target.value) })}
+                value={settings.schedulingStyle}
+                onChange={(event) =>
+                  change({ schedulingStyle: event.target.value as Settings['schedulingStyle'] })
+                }
                 className="input-base mt-1"
               >
-                <option value="30">30 minutes</option>
-                <option value="60">1 hour</option>
-                <option value="90">1½ hours</option>
-                <option value="120">2 hours</option>
-                <option value="150">2½ hours</option>
-                <option value="180">3 hours</option>
+                <option value="DAILY">Days only — study whenever I can</option>
+                <option value="TIMED">Timed sessions within a study window</option>
               </select>
-            </label>
-            <label className="text-sm text-slate-700">
-              Plan length in weeks
-              <input
-                type="number"
-                min="1"
-                max="52"
-                required
-                value={settings.weeks}
-                onChange={(event) => change({ weeks: Number(event.target.value) })}
-                className="input-base mt-1"
-              />
             </label>
           </div>
           <fieldset>
-            <legend className="mb-1 text-sm font-medium text-slate-700">Study days</legend>
-            <div className="flex flex-wrap gap-4">
+            <legend className="mb-2 text-sm text-slate-700">Study days</legend>
+            <div className="grid grid-cols-7 gap-1.5 sm:max-w-md">
               {DAYS.map((label, day) => (
-                <label key={day} className="flex min-h-11 items-center gap-2 text-sm">
+                <label
+                  key={day}
+                  className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-xl border text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-violet-500 focus-within:ring-offset-2 ${
+                    settings.studyDays.includes(day)
+                      ? 'border-[#7545cf] bg-[#7545cf] text-white'
+                      : 'border-[#ded7e8] bg-white text-[#716778] hover:border-[#b69adf]'
+                  }`}
+                >
                   <input
                     type="checkbox"
+                    className="sr-only"
                     checked={settings.studyDays.includes(day)}
                     onChange={(event) =>
                       change({
@@ -389,23 +289,163 @@ export function CourseTimetablePlanner({
               </label>
             </div>
           )}
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              className="mt-1"
-              checked={settings.autoAdjust}
-              onChange={(event) => change({ autoAdjust: event.target.checked })}
-            />
-            <span>
-              Adjust automatically as I study
-              <span className="mt-1 block text-xs text-slate-500">
-                Uses graded quizzes and completed tasks, including your confidence ratings. Reviews
-                unfinished work when you return on a new day. Keeps your workload, chosen days and
-                daily limits; today’s tasks and completed work stay in place. You can turn this off
-                here and apply a new suggestion.
+          <details
+            className="rounded-xl border border-[#eae6ef] px-4"
+            open={moreOpen}
+            onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+            onInvalidCapture={() => setMoreOpen(true)}
+          >
+            <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-sm font-medium text-slate-800">
+              <span className="flex items-center gap-2">
+                <Icon
+                  name="arrow"
+                  className={`h-4 w-4 transition-transform ${moreOpen ? '-rotate-90' : 'rotate-90'}`}
+                />
+                Courses and more options
               </span>
-            </span>
-          </label>
+              <span className="text-xs font-normal text-slate-500">
+                {settings.courses.length} of {courses.length} courses · {settings.weeks} weeks
+              </span>
+            </summary>
+            <div className="space-y-4 pb-4">
+              <div className="max-h-80 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3">
+                {courses.map((course) => {
+                  const selected = settings.courses.find((choice) => choice.courseId === course.id)
+                  return (
+                    <div
+                      key={course.id}
+                      className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 last:border-0"
+                    >
+                      <label className="flex min-h-11 items-center gap-2 text-sm text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={!!selected}
+                          onChange={(event) =>
+                            change({
+                              courses: event.target.checked
+                                ? [...settings.courses, { courseId: course.id }]
+                                : settings.courses.filter(
+                                    (choice) => choice.courseId !== course.id,
+                                  ),
+                            })
+                          }
+                        />
+                        <span>
+                          {course.title}
+                          <span className="block text-xs text-slate-500">
+                            {course.creditUnits ?? 3} units
+                            {course.creditUnits == null ? ' assumed — edit course to correct' : ''}
+                          </span>
+                        </span>
+                      </label>
+                      <select
+                        aria-label={`Difficulty for ${course.title}`}
+                        disabled={!selected}
+                        value={selected?.difficulty ?? 'AUTO'}
+                        onChange={(event) =>
+                          change({
+                            courses: settings.courses.map((choice) =>
+                              choice.courseId === course.id
+                                ? {
+                                    courseId: choice.courseId,
+                                    ...(event.target.value === 'AUTO'
+                                      ? {}
+                                      : { difficulty: Number(event.target.value) }),
+                                  }
+                                : choice,
+                            ),
+                          })
+                        }
+                        className="input-base !w-auto text-sm"
+                      >
+                        <option value="AUTO">Estimate difficulty</option>
+                        <option value="1">1 · Light</option>
+                        <option value="2">2 · Fairly light</option>
+                        <option value="3">3 · Moderate</option>
+                        <option value="4">4 · Challenging</option>
+                        <option value="5">5 · Very challenging</option>
+                      </select>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="text-sm text-slate-700">
+                  Start plan
+                  <select
+                    value={settings.startDay}
+                    onChange={(event) =>
+                      change({ startDay: event.target.value as Settings['startDay'] })
+                    }
+                    className="input-base mt-1"
+                  >
+                    <option value="TODAY">Today</option>
+                    <option value="TOMORROW">Tomorrow</option>
+                  </select>
+                  <span className="mt-1 block text-xs text-slate-500">
+                    Uses your selected study days. Timed sessions use only time still available
+                    today. Existing tasks for today are kept.
+                  </span>
+                </label>
+                <label className="text-sm text-slate-700">
+                  Plan length in weeks
+                  <input
+                    type="number"
+                    min="1"
+                    max="52"
+                    required
+                    value={settings.weeks}
+                    onChange={(event) => change({ weeks: Number(event.target.value) })}
+                    className="input-base mt-1"
+                  />
+                </label>
+                <label className="text-sm text-slate-700">
+                  Daily study limit
+                  <select
+                    value={settings.dailyMinutes}
+                    onChange={(event) => change({ dailyMinutes: Number(event.target.value) })}
+                    className="input-base mt-1"
+                  >
+                    <option value="30">30 minutes</option>
+                    <option value="60">1 hour</option>
+                    <option value="90">1½ hours</option>
+                    <option value="120">2 hours</option>
+                    <option value="150">2½ hours</option>
+                    <option value="180">3 hours</option>
+                  </select>
+                </label>
+                <label className="text-sm text-slate-700">
+                  Maximum courses per day
+                  <input
+                    type="number"
+                    min="1"
+                    max="6"
+                    required
+                    value={settings.maxCoursesPerDay}
+                    onChange={(event) => change({ maxCoursesPerDay: Number(event.target.value) })}
+                    className="input-base mt-1"
+                  />
+                </label>
+              </div>
+              <label className="flex items-start gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={settings.autoAdjust}
+                  onChange={(event) => change({ autoAdjust: event.target.checked })}
+                />
+                <span>
+                  Adjust automatically as I study
+                  <span className="mt-1 block text-xs text-slate-500">
+                    Uses graded quizzes and completed tasks, including your confidence ratings.
+                    Reviews unfinished work when you return on a new day. Keeps your workload,
+                    chosen days and daily limits; today’s tasks and completed work stay in place.
+                    You can turn this off here and apply a new suggestion.
+                  </span>
+                </span>
+              </label>
+            </div>
+          </details>
           <button type="submit" disabled={busy !== null} className="btn-primary">
             {busy === 'preview' ? 'Planning…' : 'Preview suggested plan'}
           </button>

@@ -37,6 +37,7 @@ test('My Courses sorts by course code and searches codes and titles without narr
   await expect(page.getByRole('status')).toHaveText('Showing 1 of 4 courses')
   await page.getByRole('button', { name: 'Suggest a study plan', exact: true }).click()
   const planner = page.getByRole('region', { name: 'Combined study planner' })
+  await planner.getByText('Courses and more options').click()
   await expect(planner.getByLabel('Difficulty for Algebra')).toBeVisible()
   await planner.getByRole('button', { name: 'Close planner' }).click()
   await search.fill('  cHeMiStRy  ')
@@ -116,6 +117,7 @@ test('My Courses previews a combined timetable and applies it only after review'
   const planner = page.getByRole('region', { name: 'Combined study planner' })
   await expect(planner.getByLabel('Plan style')).toHaveValue('DAILY')
   await expect(planner.getByLabel('Study window starts')).toBeHidden()
+  await planner.getByText('Courses and more options').click()
   await planner.getByLabel('Difficulty for Biology').selectOption('5')
   await planner.getByLabel('Total hours per week across these courses').fill('6')
   await planner.getByLabel('Maximum courses per day').fill('1')
@@ -172,6 +174,7 @@ test('combined planner supports timed sessions and explains insufficient capacit
   await planner.getByLabel('Plan style').selectOption('TIMED')
   await planner.getByLabel('Study window starts').fill('19:00')
   await planner.getByLabel('Study window ends').fill('21:00')
+  await planner.getByText('Courses and more options').click()
   await planner.getByRole('checkbox', { name: /Adjust automatically as I study/ }).uncheck()
   await planner.getByRole('button', { name: 'Preview suggested plan' }).click()
   expect(payload).toMatchObject({
@@ -581,6 +584,90 @@ test('course uploads remain visible after revisiting and can be opened', async (
   await expect
     .poll(() => popup.then((tab) => tab.url()))
     .toBe('https://files.example.test/cell-biology.pdf')
+})
+
+test('the study plan leads with the next session, completes it in one tap and hides exam prep', async ({
+  page,
+}) => {
+  await setup(page, [course('biology', 'Biology'), course('chemistry', 'Chemistry')])
+  await page.clock.setFixedTime(new Date('2026-12-23T10:00:00Z'))
+  const session = (id: string, day: string, name: string, status = 'NOT_STARTED') => ({
+    id,
+    scheduledDate: `${day}T00:00:00.000Z`,
+    startTime: null,
+    endTime: null,
+    estimatedMinutes: 45,
+    status,
+    kind: 'LEARN',
+    topic: { id: `topic-${id}`, name },
+  })
+  const plans: Record<string, ReturnType<typeof session>[]> = {
+    biology: [
+      session('old', '2026-12-21', 'Microscopy', 'MISSED'),
+      session('cells', '2026-12-23', 'Cell structure'),
+      session('genes', '2026-12-25', 'Genetics'),
+      session('later', '2026-12-30', 'Evolution'),
+    ],
+    chemistry: [
+      session('atoms', '2026-12-22', 'Atomic theory', 'COMPLETED'),
+      session('bonds', '2026-12-23', 'Chemical bonding'),
+    ],
+  }
+  await page.route('**/api/v1/study/timetables/current', (route) =>
+    route.fulfill({
+      json: {
+        id: 'combined',
+        courses: [
+          { id: 'biology', title: 'Biology', weeklyMinutes: 90 },
+          { id: 'chemistry', title: 'Chemistry', weeklyMinutes: 90 },
+        ],
+        settings: { timeZone: 'Africa/Lagos', autoAdjust: true, courses: [], studyDays: [1, 3, 5] },
+        lastChange: 'Combined timetable created.',
+        updatedAt: '2026-12-21T12:00:00Z',
+      },
+    }),
+  )
+  await page.route('**/api/v1/study/plans/current?*', (route) =>
+    route.fulfill({
+      json: { sessions: plans[new URL(route.request().url()).searchParams.get('courseId')!] },
+    }),
+  )
+  await page.route('**/api/v1/study/sessions/*/complete', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)
+    const found = Object.values(plans)
+      .flat()
+      .find((item) => item.id === id)!
+    found.status = 'COMPLETED'
+    return route.fulfill({ json: found })
+  })
+  await page.goto('/study-plan')
+  const upNext = page.getByRole('region', { name: 'Up next' })
+  await expect(upNext.getByRole('heading')).toHaveText('Cell structure')
+  await expect(upNext.getByRole('link', { name: 'Start studying' })).toHaveAttribute(
+    'href',
+    '/topics/topic-cells/learn',
+  )
+  await expect(upNext.getByRole('link', { name: 'Start studying' })).toBeInViewport()
+  await expect(page.getByText('WAEC')).toHaveCount(0)
+  const week = page.getByRole('region', { name: 'Your week' })
+  await expect(week).toContainText('1 of 4 sessions done')
+  await page.screenshot({ path: test.info().outputPath('study-plan.png'), fullPage: true })
+  await upNext.getByRole('button', { name: 'Mark done' }).click()
+  await expect(upNext.getByRole('heading')).toHaveText('Chemical bonding')
+  await expect(week).toContainText('2 of 4 sessions done')
+  await week.getByRole('button', { name: /Friday/ }).click()
+  await expect(page.getByRole('heading', { name: 'Genetics' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mark Genetics done' })).toHaveCount(0)
+  await week.getByRole('button', { name: 'Next week' }).click()
+  await expect(week.getByRole('button', { name: /December 30/ })).toHaveAccessibleName(/1 session/)
+  await week.getByRole('button', { name: 'Today', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /^Today/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Adjust plan' }).click()
+  await expect(page.getByRole('region', { name: 'Combined study planner' })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('planner.png'), fullPage: true })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
 })
 
 async function setup(page: Page, initial: Course[] = []) {
