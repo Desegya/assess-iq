@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Icon, type IconName } from '@/components/product/Icon'
-import { limitText, visibleLimits, voiceMinutes, type Access, type Catalogue, type Limits, type Plans } from './premium'
+import { limitText, visibleLimits, voiceLessons, type Access, type Catalogue, type Limits, type Plans } from './premium'
 
 interface Benefit {
   icon: IconName
@@ -19,7 +19,7 @@ function benefits(plans: Plans): Benefit[] {
       title: premium?.courses === null ? 'Add every course you take' : `Add up to ${premium?.courses} courses`,
       body: `Free covers ${free}. Premium has room for the rest of your semester, electives and carryovers too.`,
     })
-  if (premium?.voiceChars !== 0)
+  if (premium?.voiceLessons !== 0)
     list.push({
       icon: 'speaker',
       title: 'Listen in a Nigerian voice',
@@ -86,8 +86,8 @@ function comparisonRows(plans: Plans, catalogue: Catalogue) {
       free: limitText('courses', free.courses, catalogue),
       premium: limitText('courses', premium.courses ?? null, catalogue),
     })
-  if (free.voiceChars !== premium.voiceChars)
-    rows.push({ label: 'Nigerian voice', free: voiceMinutes(free.voiceChars), premium: voiceMinutes(premium.voiceChars) })
+  if (free.voiceLessons !== premium.voiceLessons)
+    rows.push({ label: 'Nigerian voice', free: voiceLessons(free.voiceLessons), premium: voiceLessons(premium.voiceLessons) })
   if (free.explainers !== undefined && free.explainers !== premium.explainers)
     rows.push({
       label: '“Explain this visually”',
@@ -103,7 +103,7 @@ function comparisonRows(plans: Plans, catalogue: Catalogue) {
   if (plans.aiMultiplier)
     rows.push({ label: 'Daily AI help', free: 'Standard', premium: `Up to ${plans.aiMultiplier}× more` })
   for (const [key, limit] of visibleLimits(premium)) {
-    if (['courses', 'voiceChars', 'visuals', 'explainers'].includes(key) || free[key] === undefined || free[key] === limit) continue
+    if (['courses', 'voiceLessons', 'visuals', 'explainers'].includes(key) || free[key] === undefined || free[key] === limit) continue
     rows.push({
       label: catalogue[key]?.label ?? key,
       free: limitText(key, free[key]!, catalogue),
@@ -158,10 +158,9 @@ export function Comparison({ plans, catalogue }: { plans: Plans; catalogue: Cata
 
 /** What a member has left, so Premium feels used rather than forgotten. */
 export function MemberUsage({ access, plans }: { access: Access; plans: Plans }) {
-  const voice = access.limits.voiceChars
-  const used = access.used.voiceChars ?? 0
+  const voice = access.limits.voiceLessons
+  const used = access.used.voiceLessons ?? 0
   const left = voice ? Math.max(0, voice - used) : 0
-  const minutesLeft = Math.floor(left / 1000)
   return (
     <section aria-labelledby="your-premium">
       <h2 id="your-premium" className="text-xl font-semibold">
@@ -193,9 +192,7 @@ export function MemberUsage({ access, plans }: { access: Access; plans: Plans })
                 <p className="mt-1 text-sm text-slate-600">
                   {left === 0
                     ? 'All used for this month. Your phone’s voice still works, and this resets next month.'
-                    : minutesLeft < 1
-                      ? 'Less than a minute left this month'
-                      : `About ${minutesLeft} minute${minutesLeft === 1 ? '' : 's'} left this month`}
+                    : `${left} of ${voice} new lesson${voice === 1 ? '' : 's'} left this month. Ones you’ve had recorded replay free.`}
                 </p>
                 <div
                   role="progressbar"

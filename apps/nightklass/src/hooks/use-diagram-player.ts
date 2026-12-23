@@ -2,17 +2,17 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useApi } from '@/hooks/use-api'
-import { claimSpeaker, onSpeakerClaimed, readingMs, saySentence } from '@/lib/phone-voice'
+import { claimSpeaker, onSpeakerClaimed, readingMs, saySentence, unlockSound } from '@/lib/phone-voice'
 
 interface Narration {
   blocks: { id: string; sentences: string[] }[]
-  voice: { available: boolean; premium: boolean; remainingChars: number; readyBlocks: string[] }
+  voice: { available: boolean; premium: boolean; readyBlocks: string[] }
 }
 type StepAudio = { status: 'ready'; url: string } | { status: 'pending' | 'missing' } | { status: 'unavailable'; reason: string }
 
 const POLL_MS = 1500
 // Past this the picture should not keep waiting; the phone reads the step instead
-const VOICE_WAIT_MS = 25_000
+const VOICE_WAIT_MS = 12_000
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /**
@@ -107,7 +107,7 @@ export function useDiagramPlayer({
 
   async function speak(data: Narration | null, index: number, current: () => boolean) {
     const sentences = data?.blocks[index]?.sentences ?? [texts[index]!]
-    if (data && data.voice.available && (data.voice.premium || data.voice.remainingChars > 0)) {
+    if (data && data.voice.available) {
       const waiting = setTimeout(() => current() && setPreparing(true), 400)
       const url = await clip(data, index)
       clearTimeout(waiting)
@@ -137,6 +137,7 @@ export function useDiagramPlayer({
   async function play(from = 0) {
     silence()
     claimSpeaker(me)
+    if (!mutedRef.current) unlockSound((audio.current ??= new Audio()))
     const token = run.current
     const current = () => run.current === token
     setNote('')

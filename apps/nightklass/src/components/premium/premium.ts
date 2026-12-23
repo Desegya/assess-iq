@@ -49,13 +49,11 @@ export const date = (iso: string) =>
   new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })
 export const perDay = (plan: Plan) => naira(Math.ceil(plan.priceNgn / plan.days))
 
-/** About 1,000 characters is one minute of speech. */
-export function voiceMinutes(chars: number | null | undefined) {
-  if (chars === undefined) return ''
-  if (chars === null) return 'Unlimited'
-  if (chars === 0) return 'Not included'
-  const minutes = chars / 1000
-  return minutes < 2 ? 'About 1 minute a month' : `About ${Math.floor(minutes)} minutes a month`
+export function voiceLessons(lessons: number | null | undefined) {
+  if (lessons === undefined) return ''
+  if (lessons === null) return 'Every lesson'
+  if (lessons === 0) return 'Not included'
+  return `${lessons} new lesson${lessons === 1 ? '' : 's'} a month`
 }
 
 /** Phone downloads stay out of sight until there is an app to download to. */

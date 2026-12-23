@@ -21,6 +21,15 @@ interface Summary {
     byAction: { action: string; requests: number; costUsd: number }[]
     note: string
   }
+  voice?: {
+    state: string | null
+    message: string | null
+    month: { chars: number; limit: number; lessons: number }
+    waiting: number
+    failedLast24h: number
+    problems: { reason: string; parts: number }[]
+    typicalSeconds: number | null
+  }
   settings: Setting[]
 }
 interface Report {
@@ -53,13 +62,13 @@ const LABELS: Record<string, string> = {
   'ai.premiumDailyBudgetUsd': 'Premium learner AI budget per 24 h (USD)',
   'ai.premiumDailyRequests': 'Premium learner AI requests per 24 h',
   'premium.lessonVisuals': 'Who gets AI pictures in new lessons (premium / all / allowlist / off)',
-  'voice.name': 'Nigerian voice (changing it voices lessons afresh and uses credit again)',
+  'voice.name': 'Nigerian voice (changing it records lessons afresh and uses credit again)',
   'voice.paused': 'Pause the Nigerian voice (read-aloud falls back to the phone voice)',
-  'voice.premiumMonthlyChars': 'Nigerian voice per premium learner per month (characters; ~1,000 = 1 min)',
-  'voice.freeMonthlyChars': 'Nigerian voice taster per free learner per month (characters)',
+  'voice.premiumMonthlyLessons': 'Nigerian voice: new lessons each Premium learner can have recorded a month',
+  'voice.freeMonthlyLessons': 'Nigerian voice: new lessons each free learner can have recorded a month',
   'app.minimumBuildAndroid': 'Oldest Android app build allowed (0 = all; older ones must update)',
   'app.minimumBuildIos': 'Oldest iPhone app build allowed (0 = all; older ones must update)',
-  'voice.globalMonthlyChars': 'Nigerian voice for everyone per month (characters; protects YarnGPT credits)',
+  'voice.globalMonthlyChars': 'Nigerian voice: most recorded for everyone together a month (characters; a full lesson is about 10,000–15,000)',
 }
 const ATTENTION: Record<string, string> = {
   attemptsPastExpiryNotFinalized: 'Mocks past their deadline but not finalized',
@@ -125,6 +134,29 @@ export function AdminOperations() {
             ))}
             <p className="text-xs text-slate-500">{summary.data.ai.note}</p>
           </section>
+
+          {summary.data.voice && (
+            <section className="card space-y-2 p-5">
+              <h2 className="font-semibold">Nigerian voice</h2>
+              <p className={`text-sm ${summary.data.voice.state ? 'font-semibold text-amber-700' : ''}`}>
+                {summary.data.voice.message ?? 'Working'}
+              </p>
+              <p className="text-sm">
+                This month: {summary.data.voice.month.lessons} lessons recorded ·{' '}
+                {summary.data.voice.month.chars.toLocaleString()} of {summary.data.voice.month.limit.toLocaleString()}{' '}
+                characters
+              </p>
+              <p className="text-sm text-slate-600">
+                Parts waiting: {summary.data.voice.waiting} · failed (24 h): {summary.data.voice.failedLast24h}
+                {summary.data.voice.typicalSeconds !== null && ` · usually ready in ${summary.data.voice.typicalSeconds} seconds`}
+              </p>
+              {summary.data.voice.problems.map((p) => (
+                <p key={p.reason} className="text-sm text-slate-600">
+                  Problem in the last 24 h: {p.reason} ({p.parts} {p.parts === 1 ? 'part' : 'parts'})
+                </p>
+              ))}
+            </section>
+          )}
 
           <section className="card space-y-3 p-5">
             <h2 className="font-semibold">Switches and limits</h2>

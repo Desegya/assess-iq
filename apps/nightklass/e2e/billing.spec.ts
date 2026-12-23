@@ -303,8 +303,8 @@ test('owner re-verifies a payment with an audit reason', async ({ page }) => {
 const fullPlans = {
   paymentsEnabled: true,
   salesPaused: false,
-  benefits: { courses: null, voiceChars: 15000, visuals: null, diagramsPerLesson: 4, explainers: 20, uploadBytes: 20971520, offlineCourses: null },
-  freeBenefits: { courses: 3, voiceChars: 1500, visuals: 0, diagramsPerLesson: 1, explainers: 1, uploadBytes: 20971520, offlineCourses: 1 },
+  benefits: { courses: null, voiceLessons: 4, visuals: null, diagramsPerLesson: 4, explainers: 20, uploadBytes: 20971520, offlineCourses: null },
+  freeBenefits: { courses: 3, voiceLessons: 0, visuals: 0, diagramsPerLesson: 1, explainers: 1, uploadBytes: 20971520, offlineCourses: 1 },
   aiMultiplier: 4,
   plans: [
     { id: 'MONTH', name: 'Monthly pass', priceNgn: 1500, days: 30 },
@@ -326,7 +326,7 @@ async function premiumPage(page: Page, days: number | null, access: Record<strin
         tier: days === null ? 'FREE' : 'PREMIUM',
         catalogue,
         limits: days === null ? fullPlans.freeBenefits : fullPlans.benefits,
-        used: { courses: 2, voiceChars: 5000 },
+        used: { courses: 2, voiceLessons: 1 },
         ...access,
       },
     }),
@@ -346,7 +346,7 @@ for (const view of ['light', 'dark', 'phone'] as const)
     const row = page.getByRole('row', { name: /Courses you can add/ })
     await expect(row).toContainText('3')
     await expect(row).toContainText('Unlimited')
-    await expect(page.getByRole('row', { name: /Nigerian voice/ })).toContainText('About 15 minutes a month')
+    await expect(page.getByRole('row', { name: /Nigerian voice/ })).toContainText('4 new lessons a month')
     await expect(page.getByRole('row', { name: /Explain this visually/ })).toContainText('20 a day')
     await expect(page.getByRole('row', { name: /Animated diagrams/ })).toContainText('4')
     // The phone app does not exist yet, so nothing may be sold on it
@@ -362,7 +362,7 @@ for (const [days, view] of [[80, 'light'], [5, 'dark'], [5, 'phone']] as const)
     await premiumPage(page, days)
     await page.goto('/premium')
     await expect(page.getByText(`${days}`, { exact: true })).toBeVisible()
-    await expect(page.getByText('About 10 minutes left this month')).toBeVisible()
+    await expect(page.getByText(/3 of 4 new lessons left this month/)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Add more days' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Add more days' })).toHaveCount(days <= 14 ? 1 : 0)
     expect(await fits(page)).toBe(true)

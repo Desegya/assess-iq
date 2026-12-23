@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useApi } from '@/hooks/use-api'
-import { claimSpeaker, onSpeakerClaimed, pickVoice } from '@/lib/phone-voice'
+import { claimSpeaker, onSpeakerClaimed, pickVoice, unlockSound } from '@/lib/phone-voice'
 
 interface Block {
   id: string
   title: string
   sentences: string[]
-  chars: number
+  /** The part of the page being read, when a long one is read in pieces */
+  onPage?: string
 }
 interface Speech {
   blocks: Block[]
@@ -18,8 +19,8 @@ interface Speech {
     reason: string | null
     message: string | null
     premium: boolean
-    monthlyChars: number
-    remainingChars: number
+    lessonsLimit: number | null
+    lessonsLeft: number | null
     readyBlocks: string[]
   }
 }
@@ -41,12 +42,20 @@ interface Saved {
 }
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2]
-const POLL_MS = 3000
-const MAX_WAIT_MS = 2 * 60_000
+const POLL_MS = 2000
+// How long to wait for a recording before the phone reads that part instead: the first may be
+// starting from nothing, while the rest are being recorded as the learner listens
+const FIRST_WAIT_MS = 20_000
+const NEXT_WAIT_MS = 5000
+// Links to recordings last an hour
+const LINK_MS = 50 * 60_000
 const SKIP_SECONDS = 10
 const SAVED_DAYS = 60
 const savedKey = (lessonId: string) => `nk:listen:${lessonId}`
 const SPEED_KEY = 'nk:listen:speed'
+
+const indexOf = (place: Saved | null, data: Speech) =>
+  place && place.total === data.blocks.length && place.index < data.blocks.length ? place.index : 0
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const clock = (s: number) => {
@@ -66,8 +75,8 @@ function readSaved(lessonId: string): Saved | null {
 
 /**
  * Reads the lesson aloud like a podcast player: one part at a time, highlighting
- * the part being read, remembering where the learner stopped. Uses the Nigerian
- * voice when it can; otherwise, or the moment it fails, the phone's own voice.
+ * the part being read, remembering where the learner stopped. Opening it has the whole
+ * lesson recorded in the Nigerian voice; the phone reads any part that is not ready.
  */
 export function LessonListener({
   lessonId,
@@ -93,7 +102,11 @@ export function LessonListener({
 
   // Each start bumps the run; callbacks from an older run are ignored
   const run = useRef(0)
+  /** The recording being played, or null when the phone's voice is reading. */
   const audio = useRef<HTMLAudioElement | null>(null)
+  /** One player for every part: phones let it keep going once a tap has started it. */
+  const player = useRef<HTMLAudioElement | null>(null)
+  const links = useRef(new Map<string, { url: string; at: number; warm: HTMLAudioElement }>())
   const sentence = useRef(0)
   const seekTo = useRef(0)
   const lastSave = useRef(0)
@@ -201,6 +214,7 @@ export function LessonListener({
   // New lesson version: forget the old script, offer the saved place
   useEffect(() => {
     setSpeech(null)
+    links.current.clear()
     setIndex(0)
     sentence.current = 0
     setSaved(readSaved(lessonId))
@@ -229,17 +243,21 @@ export function LessonListener({
       const data = await api.get<Speech>(`/learning/lessons/${lessonId}/speech`)
       setSpeech(data)
       speechRef.current = data
-      const canUseNigerian = data.voice.available && (data.voice.premium || data.voice.remainingChars > 0)
+      const canUseNigerian = data.voice.available
       // Start in the Nigerian voice whenever it can be used; it falls back by itself when it can't
       setMode(canUseNigerian ? 'nigerian' : 'phone')
-      if (!canUseNigerian && data.voice.message && data.voice.reason !== 'not_configured') setNote(data.voice.message)
+      if (data.voice.message && data.voice.reason !== 'not_configured') setNote(data.voice.message)
       const place = readSaved(lessonId)
-      if (place && place.index < data.blocks.length) {
-        setIndex(place.index)
-        sentence.current = Math.min(place.sentence, data.blocks[place.index]!.sentences.length - 1)
+      // A different number of parts means the saved one is no longer the same place
+      const at = indexOf(place, data)
+      if (place && place.total === data.blocks.length) {
+        setIndex(at)
+        sentence.current = Math.min(place.sentence, data.blocks[at]!.sentences.length - 1)
         setSentenceShown(sentence.current)
         seekTo.current = place.time
-      }
+      } else if (place) forgetPlace()
+      // Recording starts now, so it is under way before play is pressed
+      if (canUseNigerian) void ask(data.blocks[at]!.id, data).catch(() => undefined)
       return data
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Could not load read-aloud')
@@ -316,20 +334,39 @@ export function LessonListener({
     } else say()
   }
 
-  async function nigerianAudio(blockId: string, ready: boolean, token: number): Promise<BlockAudio> {
+  /** One question about a part's recording, asking for it to be made if there is none. */
+  async function ask(blockId: string, data: Speech): Promise<BlockAudio> {
+    const known = links.current.get(blockId)
+    if (known && Date.now() - known.at < LINK_MS) return { status: 'ready', url: known.url }
     const path = `/learning/lessons/${lessonId}/speech/${blockId}/audio`
-    let result = ready ? await api.get<BlockAudio>(path) : await api.post<BlockAudio>(path, {})
-    if (result.status === 'missing') result = await api.post<BlockAudio>(path, {})
-    const started = Date.now()
-    while (result.status === 'pending' && run.current === token) {
-      setPreparing(true)
-      if (Date.now() - started > MAX_WAIT_MS)
-        return { status: 'unavailable', reason: 'down', message: 'The Nigerian voice is taking too long.' }
-      await sleep(POLL_MS)
-      if (run.current !== token) break
-      result = await api.get<BlockAudio>(path)
+    const result = data.voice.readyBlocks.includes(blockId)
+      ? await api.get<BlockAudio>(path)
+      : await api.post<BlockAudio>(path, {})
+    if (result.status === 'ready') {
+      // Fetch the sound itself too, so parts follow each other without a gap
+      const warm = new Audio()
+      warm.preload = 'auto'
+      warm.src = result.url
+      links.current.set(blockId, { url: result.url, at: Date.now(), warm })
     }
     return result
+  }
+
+  async function nigerianAudio(blockId: string, token: number, patience: number): Promise<BlockAudio> {
+    const until = Date.now() + patience
+    const showWaiting = window.setTimeout(() => run.current === token && setPreparing(true), 400)
+    try {
+      let result = await ask(blockId, speechRef.current!)
+      while (result.status === 'pending' && run.current === token && Date.now() < until) {
+        await sleep(POLL_MS)
+        if (run.current !== token) break
+        result = await ask(blockId, speechRef.current!)
+      }
+      return result
+    } finally {
+      window.clearTimeout(showWaiting)
+      if (run.current === token) setPreparing(false)
+    }
   }
 
   function playAudio(el: HTMLAudioElement, blocks: Block[], i: number, token: number) {
@@ -349,28 +386,32 @@ export function LessonListener({
       if (run.current !== token) return
       setNote('The Nigerian voice could not play this part, so your phone is reading it.')
       audio.current = null
+      links.current.delete(blocks[i]!.id)
       sentence.current = 0
       if (phoneSupported) speakPhone(blocks, i, token)
     }
     return el.play()
   }
 
-  async function playBlock(blocks: Block[], i: number, token: number, voiceMode: VoiceMode) {
+  async function playBlock(blocks: Block[], i: number, token: number, voiceMode: VoiceMode, first = false) {
     const block = blocks[i]!
     setIndex(i)
     indexRef.current = i
     setPosition({ time: 0, duration: 0 })
-    highlight(block.id)
+    highlight(block.onPage ?? block.id)
     updateMediaSession(block, blocks.length, i)
 
     if (voiceMode === 'nigerian') {
       try {
-        const result = await nigerianAudio(block.id, !!speechRef.current?.voice.readyBlocks.includes(block.id), token)
+        const result = await nigerianAudio(block.id, token, first ? FIRST_WAIT_MS : NEXT_WAIT_MS)
         if (run.current !== token) return
-        setPreparing(false)
         if (result.status === 'ready') {
-          const el = new Audio(result.url)
+          const el = (player.current ??= new Audio())
+          el.src = result.url
           audio.current = el
+          setNote('')
+          const next = blocks[i + 1]
+          if (next) void ask(next.id, speechRef.current!).catch(() => undefined)
           setSpeech((s) =>
             s && !s.voice.readyBlocks.includes(block.id)
               ? { ...s, voice: { ...s.voice, readyBlocks: [...s.voice.readyBlocks, block.id] } }
@@ -387,6 +428,7 @@ export function LessonListener({
               return
             }
             audio.current = null
+            links.current.delete(block.id)
             setNote('The Nigerian voice could not play this part, so your phone is reading it.')
             if (phoneSupported) speakPhone(blocks, i, token)
           }
@@ -394,12 +436,11 @@ export function LessonListener({
         }
         if (result.status === 'unavailable') {
           setNote(`${result.message} Your phone is reading instead.`)
-          // A single part that failed does not switch the voice off for the rest
-          if (result.reason !== 'failed') setMode('phone')
-        }
+          // Other parts may be recorded already, so only give up when none are
+          if (result.reason !== 'failed' && !speechRef.current?.voice.readyBlocks.length) setMode('phone')
+        } else setNote('The Nigerian voice is still being recorded. Your phone is reading until it is ready.')
       } catch {
         if (run.current !== token) return
-        setPreparing(false)
         setNote('The Nigerian voice is not responding, so your phone is reading instead.')
       }
     }
@@ -443,7 +484,8 @@ export function LessonListener({
     setSentenceShown(sentence.current)
     setPlaying(true)
     setNote('')
-    void playBlock(blocks, Math.max(0, Math.min(i, blocks.length - 1)), token, voiceMode)
+    unlockSound((player.current ??= new Audio()))
+    void playBlock(blocks, Math.max(0, Math.min(i, blocks.length - 1)), token, voiceMode, true)
   }
 
   // Pausing the phone voice cancels and remembers the sentence: Android cannot resume a paused voice
@@ -566,7 +608,7 @@ export function LessonListener({
   // ─── View ───────────────────────────────────────────────────────────────
 
   const voice = speech?.voice
-  const nigerianUsable = !!voice?.available && (voice.premium || voice.remainingChars > 0 || voice.readyBlocks.length > 0)
+  const nigerianUsable = !!voice?.available
   const blocks = speech?.blocks ?? []
   const current = blocks[index]
   const onAudio = !!audio.current?.src && position.duration > 0
@@ -738,7 +780,7 @@ export function LessonListener({
                     disabled={!nigerianUsable}
                     onChange={() => chooseMode('nigerian')}
                   />
-                  Nigerian voice{voice && !voice.premium ? ' (free taste)' : ''}
+                  Nigerian voice
                 </label>
                 <label
                   className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3 ${mode === 'phone' ? 'border-violet-400 bg-violet-50 text-violet-800' : 'border-slate-200 text-slate-600'}`}
@@ -748,16 +790,16 @@ export function LessonListener({
                 </label>
               </fieldset>
 
-              {voice?.available && (
+              {voice?.available && voice.lessonsLeft !== null && !!voice.lessonsLimit && (
                 <p className="text-xs text-slate-500">
-                  Nigerian voice this month: about {Math.floor(voice.remainingChars / 900)} of{' '}
-                  {Math.floor(voice.monthlyChars / 900)} minutes left. Parts already voiced replay free.
+                  {voice.lessonsLeft} of {voice.lessonsLimit} new Nigerian voice{' '}
+                  {voice.lessonsLimit === 1 ? 'lesson' : 'lessons'} left this month. Lessons already recorded replay free.
                 </p>
               )}
               {note && (
                 <p role="status" className="text-xs text-amber-700">
                   {note}
-                  {!voice?.premium && /allowance/.test(note) && (
+                  {!voice?.premium && /Premium|this month’s/.test(note) && (
                     <>
                       {' '}
                       <Link href="/premium" className="font-medium underline">

@@ -124,7 +124,7 @@ export default function PremiumPage() {
           <SellHero
             cheapest={cheapest}
             ended={me.payments.some((p) => p.status === 'SUCCESS')}
-            voice={plans.benefits?.voiceChars !== 0}
+            voice={plans.benefits?.voiceLessons !== 0}
             pictures={plans.benefits?.visuals !== 0}
           />
           {passes}
