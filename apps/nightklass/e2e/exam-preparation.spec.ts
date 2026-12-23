@@ -128,7 +128,7 @@ test('secondary onboarding works without university fields and layout fits viewp
 }) => {
   await login(page)
   await page.goto('/onboarding')
-  await page.getByRole('button', { name: 'Prepare for WAEC or JAMB', exact: true }).click()
+  // An exam learner lands straight on the exam form; only new learners are asked which path they want
   await page.getByLabel('Your current stage', { exact: true }).selectOption('SCHOOL_LEAVER')
   await expect(page.getByLabel('Programme / department', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Choose my exams and subjects →', exact: true }).click()
