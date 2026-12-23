@@ -10,6 +10,7 @@ import { LogBox, Pressable } from 'react-native'
 import { router, Stack } from 'expo-router'
 import { Icon } from '@/components/ui'
 import * as SplashScreen from 'expo-splash-screen'
+import { useLastNotificationResponse } from 'expo-notifications'
 import { StatusBar } from 'expo-status-bar'
 import * as SystemUI from 'expo-system-ui'
 import { AuthProvider, useAuth } from '@/lib/auth'
@@ -45,6 +46,11 @@ function Screens() {
   useEffect(() => {
     if (user !== undefined) void SplashScreen.hideAsync()
   }, [user])
+  const tapped = useLastNotificationResponse()?.notification.request.identifier
+  const signedIn = !!user
+  useEffect(() => {
+    if (tapped && signedIn) router.push('/today')
+  }, [tapped, signedIn])
   if (user === undefined) return null
 
   return (
@@ -83,6 +89,11 @@ function Screens() {
           />
           <Stack.Screen name="courses/[id]" options={{ title: '' }} />
           <Stack.Screen name="topics/[id]/index" options={{ title: '' }} />
+          <Stack.Screen
+            name="topics/[id]/options"
+            options={{ title: 'This lesson', presentation: 'modal', headerLeft: Close }}
+          />
+          <Stack.Screen name="gpa" options={{ title: 'My grades' }} />
           <Stack.Screen name="topics/[id]/quiz" options={{ title: 'Quiz' }} />
           <Stack.Screen
             name="ask"

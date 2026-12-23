@@ -1,7 +1,8 @@
 import { File, Paths } from 'expo-file-system'
 import { api } from './api'
-import { box, offlineState, setOffline } from './offline'
-import type { CourseContents, LessonResponse, LessonVisual } from './types'
+import { audioFile, box, offlineState, setOffline, tidyAudio } from './offline'
+import type { SavedLesson } from './offline-core'
+import type { CourseContents, LessonResponse, LessonVisual, Speech } from './types'
 
 const DAY_MS = 86_400_000
 
@@ -30,12 +31,14 @@ async function embed(visual: LessonVisual): Promise<LessonVisual> {
   }
 }
 
-async function fetchLesson(topicId: string): Promise<LessonResponse> {
+async function fetchLesson(topicId: string): Promise<SavedLesson> {
   const reply = await api.get<LessonResponse>(`/learning/topics/${topicId}/lesson`)
   if (!reply.lesson) return reply
   const { content, explainers } = reply.lesson
+  const speech = await api.get<Speech>(`/learning/lessons/${reply.lesson.id}/speech`)
   return {
     ...reply,
+    speech,
     lesson: {
       ...reply.lesson,
       content: { ...content, visuals: await each(content.visuals ?? []) },
@@ -47,6 +50,30 @@ async function each(visuals: LessonVisual[]) {
   const done: LessonVisual[] = []
   for (const visual of visuals) done.push(await embed(visual))
   return done
+}
+
+/** Premium keeps the Nigerian voice too, for parts already voiced. Listening works without it. */
+async function fetchAudio(lessonId: string, speech: Speech | undefined) {
+  if (!speech?.voice.premium) return 0
+  let bytes = 0
+  for (const blockId of speech.voice.readyBlocks) {
+    const file = audioFile(lessonId, blockId)
+    if (!file || file.exists) continue
+    try {
+      const clip = await api.get<{ status: string; url?: string }>(
+        `/learning/lessons/${lessonId}/speech/${blockId}/audio`,
+      )
+      if (!clip.url) continue
+      const reply = await fetch(clip.url)
+      if (!reply.ok) continue
+      const sound = new Uint8Array(await reply.arrayBuffer())
+      file.writeSync(sound)
+      bytes += sound.length
+    } catch {
+      return bytes // the phone's own voice reads what is missing
+    }
+  }
+  return bytes
 }
 
 const running = new Map<string, Promise<void>>()
@@ -76,9 +103,11 @@ export function download(contents: CourseContents): Promise<void> {
       if (reply.lesson?.id !== lesson.id && offlineState().offline)
         throw new Error('The connection dropped. Continue when you’re back online.')
       mine.putLesson(id, reply)
+      if (reply.lesson) mine.packs[id]!.bytes += await fetchAudio(reply.lesson.id, reply.speech)
       progress({ done: i + 1, total: missing.length })
     }
     mine.finish(id)
+    tidyAudio()
   })().finally(() => {
     running.delete(id)
     if (mine === box) progress(null)

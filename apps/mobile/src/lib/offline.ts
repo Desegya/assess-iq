@@ -66,6 +66,18 @@ export function openBox(userId: string) {
   box = new Offline(diskIn(folder), () => randomUUID())
   setOffline({ offline: false, saving: {}, version: state.version + 1 })
 }
+/** Nigerian-voice audio for one part of a saved lesson, or where it would go. */
+export const audioFile = (lessonId: string, blockId: string) =>
+  folder && new File(folder, `audio-${lessonId}-${blockId}.mp3`)
+/** Removes audio whose lesson is no longer on this phone. */
+export function tidyAudio() {
+  if (!folder?.exists) return
+  for (const item of folder.list()) {
+    const lessonId = /^audio-([^-]+)-/.exec(item.name)?.[1]
+    if (lessonId && !box?.topicOf(lessonId)) item.delete()
+  }
+}
+
 /** Closing keeps the files, for a session that ended by itself. Wiping is for signing out. */
 export function closeBox(wipe: boolean) {
   if (wipe && folder?.exists) folder.delete()

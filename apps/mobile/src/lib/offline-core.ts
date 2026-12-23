@@ -4,6 +4,7 @@ import type {
   Difficulty,
   Flashcard,
   LessonResponse,
+  Speech,
   QuizResult,
   StudySession,
 } from './types'
@@ -28,6 +29,8 @@ export interface SyncResult {
   id: string
   status: 'applied' | 'superseded' | 'dropped' | 'failed'
 }
+/** A lesson as kept on the phone, with the words read-aloud says. */
+export type SavedLesson = LessonResponse & { speech?: Speech }
 export interface Pack {
   data: CourseContents
   /** Topic to the lesson version on this phone, which can be older than the server's. */
@@ -114,6 +117,7 @@ const day = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const LESSON = /^\/learning\/topics\/([^/]+)\/lesson$/
 const COURSE = /^\/courses\/([^/]+)$/
+const SPEECH = /^\/learning\/lessons\/([^/]+)\/speech$/
 const TODAY = '/study/sessions/today'
 interface KeptDay {
   day: string
@@ -128,6 +132,8 @@ const KEPT = [
   /^\/study\/progress$/,
   /^\/study\/topics\/weak$/,
   /^\/study\/courses\/[^/]+\/readiness$/,
+  /^\/study\/courses\/[^/]+\/questions$/,
+  /^\/gpa$/,
   /^\/study\/timetables\/current$/,
   PLAN,
 ]
@@ -192,7 +198,7 @@ export class Offline {
     return pack ? pack.data.lessons.filter((l) => pack.lessons[l.topicId] !== l.id) : []
   }
 
-  putLesson(courseId: string, reply: LessonResponse) {
+  putLesson(courseId: string, reply: SavedLesson) {
     const pack = this.packs[courseId]
     if (!pack || !reply.lesson) return
     const name = `lesson-${reply.topic.id}.json`
@@ -233,6 +239,47 @@ export class Offline {
       if (found?.questions.length) return found.questions
     }
     return null
+  }
+
+  /** The topic whose saved lesson this is, if it is on this phone. */
+  topicOf(lessonId: string) {
+    for (const pack of Object.values(this.packs))
+      for (const [topicId, id] of Object.entries(pack.lessons)) if (id === lessonId) return topicId
+    return undefined
+  }
+
+  /** Small things this phone remembers for the student, such as where they stopped listening. */
+  note(name: string, value: unknown) {
+    this.disk.write(`note-${name}.json`, JSON.stringify(value))
+  }
+  noted<T>(name: string) {
+    return this.load<T>(`note-${name}.json`)
+  }
+
+  /** What a reminder should say at a moment in the coming days. Null when there is nothing to do. */
+  reminder(at: Date): string | null {
+    const packs = Object.values(this.packs)
+    if (!packs.length) return 'A few minutes tonight keeps your streak going.'
+    const cards = packs.reduce(
+      (n, { data }) => n + data.flashcards.filter((c) => new Date(c.dueDate) <= at).length,
+      0,
+    )
+    const key = day(at)
+    const sessions = packs.reduce(
+      (n, { data }) =>
+        n +
+        data.sessions.filter(
+          (s) =>
+            s.scheduledDate.slice(0, 10) === key &&
+            (s.status === 'NOT_STARTED' || s.status === 'IN_PROGRESS'),
+        ).length,
+      0,
+    )
+    const parts = [
+      sessions && `${sessions} study session${sessions === 1 ? '' : 's'}`,
+      cards && `${cards} card${cards === 1 ? '' : 's'} to revise`,
+    ].filter(Boolean)
+    return parts.length ? `You have ${parts.join(' and ')} today.` : null
   }
 
   // ─── Work waiting to be sent ────────────────────────────────────────────
@@ -302,6 +349,11 @@ export class Offline {
     const lesson = LESSON.exec(route)
     if (lesson) return this.lesson(lesson[1]!)
     if (route === '/study/flashcards/due' && packs.length) return this.dueCards()
+    const speech = SPEECH.exec(route)
+    if (speech) {
+      const topicId = this.topicOf(speech[1]!)
+      return topicId && (this.load<SavedLesson>(`lesson-${topicId}.json`)?.speech ?? undefined)
+    }
     if (route === TODAY) return this.today()
     if (route === '/study/sessions/overdue') return []
 

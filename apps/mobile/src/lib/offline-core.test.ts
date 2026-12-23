@@ -215,3 +215,22 @@ test('today still lists courses that are not saved, but only on the same day', (
   ;(box as any).now = () => new Date(2026, 11, 24, 12)
   assert.deepEqual(ids(), [])
 })
+
+test('reminders say what is due that day, and stay quiet when nothing is', () => {
+  const { box } = saved()
+  const at = (d: number) => new Date(2026, 11, d, 19)
+  assert.equal(box.reminder(at(23)), 'You have 1 study session and 1 card to revise today.')
+  assert.equal(box.reminder(at(24)), 'You have 1 card to revise today.')
+  box.add({ type: 'session.complete', sessionId: 's1' })
+  box.add({ type: 'flashcard.review', flashcardId: 'f1', rating: 'good' })
+  assert.equal(box.reminder(at(24)), null)
+  assert.match(setup().open().reminder(at(23))!, /streak/)
+})
+
+test('read-aloud words are saved with the lesson', () => {
+  const { box } = saved()
+  const speech = { blocks: [{ id: 'intro', title: 'Intro', sentences: ['Hello.'] }] }
+  box.putLesson('c1', { ...lesson(), speech } as never)
+  assert.deepEqual(box.answer('/learning/lessons/l1/speech'), speech)
+  assert.equal(box.answer('/learning/lessons/l9/speech'), undefined)
+})

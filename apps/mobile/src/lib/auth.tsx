@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AppState } from 'react-native'
 import { addNetworkStateListener } from 'expo-network'
-import { onSignedOut, publicPost, sendWork, session } from './api'
+import { onRecorded, onSignedOut, publicPost, sendWork, session } from './api'
 import { PRIVACY_NOTICE_VERSION } from './config'
 import { refreshOld } from './download'
 import { box, closeBox, openBox } from './offline'
+import { planReminders } from './reminders'
 import type { Tokens, User } from './session'
 import { clearCache } from './use-load'
 
@@ -26,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearCache()
       // The session ended by itself, so unsent work stays for when they sign in again
       closeBox(false)
+      void planReminders()
       setUser(null)
     })
     session.restore().then(
@@ -40,8 +42,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const id = user?.id
   useEffect(() => {
     if (!id) return
-    const catchUp = () => void sendWork().then(refreshOld)
+    const catchUp = () => void sendWork().then(refreshOld).then(planReminders)
     catchUp()
+    onRecorded(() => void planReminders())
     const opened = AppState.addEventListener('change', (now) => now === 'active' && catchUp())
     const network = addNetworkStateListener((now) => now.isInternetReachable && catchUp())
     // Some phones never announce that a dead connection has come back
@@ -84,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await session.end()
         clearCache()
         closeBox(true)
+        void planReminders()
         setUser(null)
       },
     }

@@ -1,25 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useWindowDimensions, View } from 'react-native'
+import { Pressable, useWindowDimensions, View } from 'react-native'
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import LessonDom from '@/components/dom/LessonDom'
+import { LessonPlayer } from '@/components/LessonPlayer'
 import { openLink } from '@/components/Rich'
-import { Button, Card, Choice, Loading, Notice, Screen, T } from '@/components/ui'
+import { Button, Card, Choice, Icon, Loading, Notice, Screen, T } from '@/components/ui'
 import { api, messageOf } from '@/lib/api'
+import { MODES } from '@/lib/lesson-modes'
 import { Narrator } from '@/lib/narrator'
 import { useColors } from '@/lib/theme'
 import type { Lesson, LessonMode, LessonResponse, LessonVisual } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
 
-const MODES: { value: LessonMode; label: string }[] = [
-  { value: 'COMBINED', label: 'My notes + AI' },
-  { value: 'MATERIAL', label: 'Only my notes' },
-  { value: 'AI', label: 'AI only' },
-]
-
 export default function LessonScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>()
+  const { id, version } = useLocalSearchParams<{ id: string; version?: string }>()
   const { data, error, reload } = useLoad<LessonResponse>(`/learning/topics/${id}/lesson`)
+  const older = useLoad<Lesson>(version ? `/learning/lessons/${version}` : null)
   const [mode, setMode] = useState<LessonMode>('COMBINED')
   const [writing, setWriting] = useState(false)
   const [failed, setFailed] = useState('')
@@ -39,13 +36,15 @@ export default function LessonScreen() {
     }
   }
 
-  if (data?.lesson) return <Reader key={data.lesson.id} topic={data.topic} lesson={data.lesson} />
+  const lesson = version ? older.data : data?.lesson
+  if (data && lesson) return <Reader key={lesson.id} topic={data.topic} lesson={lesson} />
   return (
     <Screen>
       <Stack.Screen options={{ title: data?.topic.courseTitle ?? '' }} />
       {error && <Notice retry={() => void reload()}>{error}</Notice>}
-      {!data && !error && <Loading />}
-      {data && (
+      {version && older.error && <Notice retry={() => void older.reload()}>{older.error}</Notice>}
+      {!error && !older.error && (!data || version) && <Loading />}
+      {data && !version && (
         <>
           <T kind="display">{data.topic.name}</T>
           {data.topic.subtopics.length > 0 && (
@@ -81,11 +80,23 @@ function Reader({ topic, lesson }: { topic: LessonResponse['topic']; lesson: Les
   const { fontScale } = useWindowDimensions()
   const [narrator] = useState(() => new Narrator(lesson.id))
   const highlight = useRef('')
+  const reading = useRef(false)
+  const yieldLesson = useRef<(() => void) | null>(null)
   const [hasHighlight, setHasHighlight] = useState(false)
+  const [listening, setListening] = useState(false)
+  const [speaking, setSpeaking] = useState<string | null>(null)
 
   useEffect(() => () => void narrator.hush(), [narrator])
   // Opening a quiz or question should not leave a voice talking underneath
-  useFocusEffect(useCallback(() => () => void narrator.hush(), [narrator]))
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        setListening(false)
+        void narrator.hush()
+      },
+      [narrator],
+    ),
+  )
 
   const actions = useMemo(
     () => ({
@@ -100,9 +111,15 @@ function Reader({ topic, lesson }: { topic: LessonResponse['topic']; lesson: Les
           return { error: messageOf(err) }
         }
       },
-      say: (speechId: string | null, index: number, text: string) =>
-        narrator.say(speechId, index, text),
-      hush: () => narrator.hush(),
+      say: (speechId: string | null, index: number, text: string) => {
+        yieldLesson.current?.()
+        reading.current = false
+        return narrator.say(speechId, index, text)
+      },
+      // A diagram stopping must not silence the lesson
+      hush: async () => {
+        if (!reading.current) await narrator.hush()
+      },
       highlighted: async (text: string) => {
         // Tapping Ask clears the highlight in some web views, so the last one is kept briefly
         if (text) highlight.current = text
@@ -115,7 +132,38 @@ function Reader({ topic, lesson }: { topic: LessonResponse['topic']; lesson: Les
 
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
-      <Stack.Screen options={{ title: topic.courseTitle }} />
+      <Stack.Screen
+        options={{
+          title: topic.courseTitle,
+          headerRight: () => (
+            <View style={{ flexDirection: 'row' }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={listening ? 'Stop listening' : 'Listen to this lesson'}
+                onPress={() => setListening(!listening)}
+                hitSlop={6}
+                style={{ padding: 8 }}
+              >
+                <Icon name={listening ? 'headset' : 'headset-outline'} size={22} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Versions and reporting a mistake"
+                onPress={() =>
+                  router.push({
+                    pathname: '/topics/[id]/options',
+                    params: { id: topic.id, lessonId: lesson.id },
+                  })
+                }
+                hitSlop={6}
+                style={{ padding: 8 }}
+              >
+                <Icon name="ellipsis-horizontal" size={22} />
+              </Pressable>
+            </View>
+          ),
+        }}
+      />
       <View style={{ flex: 1 }}>
         <LessonDom
           title={topic.name}
@@ -127,9 +175,22 @@ function Reader({ topic, lesson }: { topic: LessonResponse['topic']; lesson: Les
           hush={actions.hush}
           highlighted={actions.highlighted}
           open={openLink}
+          speaking={speaking}
           dom={{ style: { flex: 1, backgroundColor: c.page }, containerStyle: { flex: 1 } }}
         />
       </View>
+      {listening && (
+        <LessonPlayer
+          lessonId={lesson.id}
+          narrator={narrator}
+          yieldRef={yieldLesson}
+          onPart={(part) => {
+            reading.current = !!part
+            setSpeaking(part)
+          }}
+          onClose={() => setListening(false)}
+        />
+      )}
       <View
         style={{
           flexDirection: 'row',

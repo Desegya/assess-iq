@@ -12,7 +12,7 @@ import {
   reserve,
   type SavedList,
 } from '@/lib/download'
-import { box, setOffline, useOffline } from '@/lib/offline'
+import { box, setOffline, tidyAudio, useOffline } from '@/lib/offline'
 import type { CourseContents } from '@/lib/types'
 import { Bar, Button, Card, Icon, Notice, T } from './ui'
 
@@ -78,6 +78,7 @@ export function CourseDownload({ courseId, title }: { courseId: string; title: s
           void run(async () => {
             await release(courseId)
             box?.drop(courseId)
+            tidyAudio()
             setOffline()
           }),
       },

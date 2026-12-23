@@ -75,12 +75,15 @@ export function sendWork(): Promise<void> {
   return sending
 }
 
+let recorded = () => {}
+export const onRecorded = (listener: () => void) => void (recorded = listener)
 /** Records finished study on the phone first, then sends it. Works the same with no internet. */
 export function record(work: Work) {
   if (!box) throw new ApiError('Please sign in again.', 401)
   box.add(work)
   setOffline()
   void sendWork()
+  recorded()
 }
 
 async function get<T>(path: string): Promise<T> {

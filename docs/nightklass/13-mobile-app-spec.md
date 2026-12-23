@@ -175,9 +175,11 @@ only, not yet on Android or a real phone.
 - **Built, stages 6 and 7:** saving a course with its lessons, pictures, cards, plan and quizzes; studying
   with no internet; finished work kept on the phone and sent once when online. Checked by stopping the
   API, studying, restarting the app and reconnecting.
-- **Left in stage 7:** daily reminders and saving the Nigerian voice for offline use. The phone's own
-  voice already works offline.
-- **Left in stage 5:** reading a whole lesson aloud, lesson versions and reports, question history, GPA.
+- **Built, rest of stages 5 and 7:** listening to a whole lesson, with speed and place remembered;
+  lesson versions, reporting a mistake and writing a lesson again; questions asked before; GPA; a daily
+  reminder that says what is due; keeping Nigerian voice audio offline for Premium.
+- **Left out for now:** changing GPA offline. Grades can be read offline, and changed when online.
+- **To check on real phones:** listening with the screen locked is not supported yet.
 - **Waiting on sign-in keys:** stage 2.
 
 ## How we will know it works

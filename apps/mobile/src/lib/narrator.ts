@@ -1,21 +1,27 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio'
 import * as Speech from 'expo-speech'
 import { api } from './api'
+import { audioFile, offlineState } from './offline'
+import type { Speech as Script } from './types'
 
-interface Narration {
-  blocks: { id: string; sentences: string[] }[]
-  voice: { available: boolean; premium: boolean; remainingChars: number; readyBlocks: string[] }
-}
 type Clip = { status: 'ready'; url: string } | { status: 'pending' | 'missing' | 'unavailable' }
+/** Where to pick up inside one part: a sentence for the phone's voice, seconds for recorded audio. */
+export interface Place {
+  sentence: number
+  time: number
+}
 
 const POLL_MS = 1500
-// Past this the picture should not keep waiting; the phone reads the step instead
+// Past this the student should not keep waiting; the phone reads instead
 const VOICE_WAIT_MS = 25_000
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+export const WHOLE_LESSON = 'lesson'
 
-/** Speaks diagram steps: the Nigerian voice when there is one, the phone's voice otherwise. */
+/** Speaks a lesson or a diagram: the Nigerian voice when there is one, the phone's otherwise. */
 export class Narrator {
-  private readonly narrations = new Map<string, Promise<Narration | null>>()
+  rate = 1
+  place: Place = { sentence: 0, time: 0 }
+  private readonly scripts = new Map<string, Promise<Script | null>>()
   private readonly clips = new Map<string, Promise<string | null>>()
   private player: AudioPlayer | null = null
   private turn = 0
@@ -35,26 +41,41 @@ export class Narrator {
     await Speech.stop()
   }
 
-  private narration(speechId: string) {
-    let found = this.narrations.get(speechId)
+  setRate(rate: number) {
+    this.rate = rate
+    this.player?.setPlaybackRate(rate)
+  }
+
+  /** What is said, for the whole lesson or one diagram. Null when it cannot be fetched. */
+  script(id: string) {
+    let found = this.scripts.get(id)
     if (!found) {
       found = api
-        .get<Narration>(`/learning/lessons/${this.lessonId}/visuals/${speechId}/narration`)
-        .catch(() => (this.narrations.delete(speechId), null))
-      this.narrations.set(speechId, found)
+        .get<Script>(
+          id === WHOLE_LESSON
+            ? `/learning/lessons/${this.lessonId}/speech`
+            : `/learning/lessons/${this.lessonId}/visuals/${id}/narration`,
+        )
+        .catch(() => (this.scripts.delete(id), null))
+      this.scripts.set(id, found)
     }
     return found
   }
 
-  private clip(data: Narration, index: number) {
+  private clip(data: Script, index: number) {
     const block = data.blocks[index]
     if (!block) return Promise.resolve(null)
+    const saved = audioFile(this.lessonId, block.id)
+    if (saved?.exists) return Promise.resolve(saved.uri)
+    const { available, premium, remainingChars, readyBlocks } = data.voice
+    if (offlineState().offline || !available || (!premium && remainingChars <= 0))
+      return Promise.resolve(null)
     let found = this.clips.get(block.id)
     if (!found) {
       const path = `/learning/lessons/${this.lessonId}/speech/${block.id}/audio`
       found = (async () => {
         const until = Date.now() + VOICE_WAIT_MS
-        let result = data.voice.readyBlocks.includes(block.id)
+        let result = readyBlocks.includes(block.id)
           ? await api.get<Clip>(path)
           : await api.post<Clip>(path)
         while (result.status === 'pending' && Date.now() < until) {
@@ -69,29 +90,37 @@ export class Narrator {
     return found
   }
 
-  async say(speechId: string | null, index: number, text: string): Promise<boolean> {
+  /** Resolves when the part has been read, or stopped. False means no voice could read it. */
+  async say(
+    id: string | null,
+    index: number,
+    text: string,
+    from: Place = { sentence: 0, time: 0 },
+  ): Promise<boolean> {
     const turn = ++this.turn
     const current = () => turn === this.turn
-    const data = speechId ? await this.narration(speechId) : null
+    this.place = { ...from }
+    const data = id ? await this.script(id) : null
     if (!current()) return true
-    if (data?.voice.available && (data.voice.premium || data.voice.remainingChars > 0)) {
+    if (data) {
       const url = await this.clip(data, index)
       if (!current()) return true
-      void this.clip(data, index + 1)
-      if (url && (await this.playClip(url))) return true
+      if (url) void this.clip(data, index + 1)
+      if (url && (await this.playClip(url, from.time))) return true
       const block = data.blocks[index]
       if (block) this.clips.delete(block.id) // the link may have expired
       if (!current()) return true
     }
-    return this.phoneSays((data?.blocks[index]?.sentences ?? [text]).join(' '))
+    return this.phoneSays(data?.blocks[index]?.sentences ?? [text], from.sentence, current)
   }
 
-  private async playClip(url: string) {
+  private async playClip(uri: string, from: number) {
     // Heard even when the phone's silent switch is on, like any video
     await setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined)
     return new Promise<boolean>((resolve) => {
-      const player = createAudioPlayer({ uri: url })
+      const player = createAudioPlayer({ uri })
       this.player = player
+      let started = false
       const done = (played: boolean) => {
         clearTimeout(slow)
         if (this.finish === stop) this.finish = null
@@ -101,7 +130,15 @@ export class Narrator {
       const slow = setTimeout(() => (player.remove(), done(false)), 12_000)
       this.finish = stop
       player.addListener('playbackStatusUpdate', (status) => {
-        if (status.playing) clearTimeout(slow)
+        if (status.playing) {
+          clearTimeout(slow)
+          if (!started) {
+            started = true
+            player.setPlaybackRate(this.rate)
+            if (from > 0) void player.seekTo(from)
+          }
+          this.place.time = status.currentTime
+        }
         if (status.didJustFinish) {
           player.remove()
           if (this.player === player) this.player = null
@@ -112,15 +149,23 @@ export class Narrator {
     })
   }
 
-  private phoneSays(text: string) {
-    return new Promise<boolean>((resolve) => {
-      this.finish = () => resolve(true)
-      Speech.speak(text.slice(0, Speech.maxSpeechInputLength), {
-        language: 'en-NG',
-        onDone: () => resolve(true),
-        onStopped: () => resolve(true),
-        onError: () => resolve(false),
+  /** One sentence at a time: phones cut long text short, and stopping can then remember the place. */
+  private async phoneSays(sentences: string[], from: number, current: () => boolean) {
+    for (let i = from; i < sentences.length; i++) {
+      if (!current()) return true
+      this.place.sentence = i
+      const said = await new Promise<boolean>((resolve) => {
+        this.finish = () => resolve(true)
+        Speech.speak(sentences[i]!.slice(0, Speech.maxSpeechInputLength), {
+          language: 'en-NG',
+          rate: this.rate,
+          onDone: () => resolve(true),
+          onStopped: () => resolve(true),
+          onError: () => resolve(false),
+        })
       })
-    })
+      if (!said) return false
+    }
+    return true
   }
 }

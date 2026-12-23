@@ -23,6 +23,7 @@ dl{margin:0}dt{font-weight:600}dt p{margin:0!important}dd{margin:2px 0 16px;colo
 .see{display:inline-flex;align-items:center;min-height:46px;margin-top:8px;padding:0 16px;border-radius:13px;border:1px solid var(--lineTint);background:var(--tint);color:var(--accent)!important;font-weight:600;font-size:.92em!important}
 .see:disabled{opacity:.7}.err{font-size:.88em;color:var(--bad);margin-top:8px}
 .kind{color:var(--muted);font-size:.8em}
+.speaking{box-shadow:-12px 0 0 var(--page),-15px 0 0 var(--accent)}
 .veil{position:fixed;inset:0;background:rgba(10,6,18,.5);display:flex;align-items:flex-end;z-index:9}
 .sheet{background:var(--surface);width:100%;max-height:78vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:22px 20px 34px}
 .sheet button{float:right;min-height:44px;border:0;background:none;color:var(--accent);font-weight:600}
@@ -41,6 +42,8 @@ export interface LessonDomProps {
   /** The words the student has highlighted, used when they ask a question. */
   highlighted: (text: string) => Promise<void>
   open: (url: string) => Promise<void>
+  /** The part being read aloud. */
+  speaking: string | null
   dom?: DOMProps
 }
 
@@ -57,6 +60,14 @@ const FROM = {
   AI: 'Written by AI from general university knowledge, not from your notes.',
 }
 
+/** Read-aloud part names that differ from the places on this page. */
+const PART: Record<string, string> = {
+  intro: 's-start',
+  terms: 's-terms',
+  practice: 's-practice',
+  summary: 's-summary',
+}
+
 export default function LessonDom({
   title,
   lesson,
@@ -67,6 +78,7 @@ export default function LessonDom({
   hush,
   highlighted,
   open,
+  speaking,
 }: LessonDomProps) {
   const c = lesson.content
   const [source, setSource] = useState<string | null>(null)
@@ -75,6 +87,15 @@ export default function LessonDom({
   useEffect(() => {
     document.body.style.background = colors.page
   }, [colors])
+  useEffect(() => {
+    if (!speaking) return
+    const part = document.getElementById(PART[speaking] ?? speaking.replace('section-', 's-'))
+    if (!part) return
+    part.classList.add('speaking')
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    part.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+    return () => part.classList.remove('speaking')
+  }, [speaking])
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
     const changed = () => {
@@ -155,7 +176,7 @@ export default function LessonDom({
           <section className="s" id="s-examples">
             <h2>Worked examples</h2>
             {c.workedExamples.map((w, i) => (
-              <div className="ex" key={i}>
+              <div className="ex" id={`example-${i}`} key={i}>
                 <h3 style={{ marginTop: 0 }}>{w.title}</h3>
                 <Md>{w.problem}</Md>
                 <ol>
@@ -190,7 +211,7 @@ export default function LessonDom({
           </section>
         )}
         {c.applications.length > 0 && (
-          <section className="s">
+          <section className="s" id="s-practice">
             <h2>In practice</h2>
             <ul>
               {c.applications.map((a, i) => (

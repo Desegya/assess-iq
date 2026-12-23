@@ -129,7 +129,7 @@ async function start() {
       slow({ ...meta, questions: Array.from({ length: o.count }, (_, i) => ({ ...QUESTIONS[i % 3], questionText: `${QUESTIONS[i % 3].questionText}${i > 2 ? ` (${i + 1})` : ''}`, options: QUESTIONS[i % 3].options.map(([key, text]) => ({ key, text })) })) }),
     suggestCourseTopics: () => slow([{ name: 'What causes conflict', subtopics: ['Land', 'Politics'] }, { name: 'Peace building' }, { name: 'The role of the UN and ECOWAS' }]),
     suggestProgrammeCourses: () => slow([{ courseCode: 'BCH 203', title: 'Metabolism', creditUnits: 3 }, { courseCode: 'CHM 201', title: 'Physical Chemistry', creditUnits: 3 }]),
-    generateLesson: () => slow({ ...meta, content: LESSON, lesson: LESSON }),
+    generateLesson: () => slow(LESSON),
     explainVisually: () => slow({ ...LESSON.visuals[0], kind: 'process', title: 'Drawn for you', imagePrompt: '' }),
     reviewDrawnVisuals: async (_sections, visuals) => visuals.map((_, i) => i),
     assessCourseMaterial: (_course, _topics, text) =>

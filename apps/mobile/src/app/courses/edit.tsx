@@ -14,7 +14,7 @@ import {
   type IconName,
 } from '@/components/ui'
 import { api, messageOf } from '@/lib/api'
-import { box, setOffline } from '@/lib/offline'
+import { box, setOffline, tidyAudio } from '@/lib/offline'
 import { useColors } from '@/lib/theme'
 import type { Course, Topic } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
@@ -110,6 +110,7 @@ function Editor({
             api.del(`/courses/${course.id}`).then(
               () => {
                 box?.drop(course.id)
+                tidyAudio()
                 setOffline()
                 router.dismissTo('/courses')
               },

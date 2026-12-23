@@ -4,7 +4,7 @@ import { router } from 'expo-router'
 import { Button, Card, Empty, Notice, Screen, T } from '@/components/ui'
 import { messageOf, sendWork } from '@/lib/api'
 import { lessonCount, megabytes, release, type SavedList } from '@/lib/download'
-import { box, setOffline, useOffline } from '@/lib/offline'
+import { box, setOffline, tidyAudio, useOffline } from '@/lib/offline'
 import { useLoad } from '@/lib/use-load'
 
 export default function Downloads() {
@@ -38,6 +38,7 @@ export default function Downloads() {
           void run(id, async () => {
             await release(id)
             box?.drop(id)
+            tidyAudio()
             setOffline()
             await list.reload()
           }),
