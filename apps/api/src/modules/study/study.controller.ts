@@ -160,6 +160,12 @@ export class StudyController {
     return this.studyService.getQuizHistory(topicId, user)
   }
 
+  @Get('topics/:topicId/next')
+  @ApiOperation({ summary: 'What to study after this topic, from today’s plan and the course outline' })
+  getNextStep(@Param('topicId') topicId: string, @CurrentUser() user: AuthUser, @Query() query: StudyDayQueryDto) {
+    return this.studyService.getNextStep(topicId, user, query.timeZone)
+  }
+
   @AiThrottle()
 
   @FeatureAccess('flashcards')

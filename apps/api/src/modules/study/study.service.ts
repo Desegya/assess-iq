@@ -761,6 +761,78 @@ export class StudyService {
     }
   }
 
+  /**
+   * Where to go after finishing a topic: whatever is left on today's plan, else the next topic in the
+   * course the student has not studied, else one they are still weak on. Read-only, so it is safe to repeat.
+   */
+  async getNextStep(topicId: string, user: AuthUser, timeZone?: string) {
+    const topic = await this.prisma.topic.findUnique({
+      where: { id: topicId },
+      select: { id: true, courseId: true, parentTopicId: true },
+    })
+    if (!topic) throw new NotFoundException('Topic not found')
+    const course = await this.coursesService.findOne(topic.courseId, user) // access check
+
+    const today = (await this.getTodaySessions(user, timeZone)).filter(
+      s => s.status === 'NOT_STARTED' || s.status === 'IN_PROGRESS',
+    )
+    const session = today.find(s => s.topicId === topicId)
+    const step = {
+      course: { id: course.id, title: course.title },
+      // Today's unfinished session for the topic just studied, so it can be ticked off without leaving
+      session: session ? { id: session.id } : null,
+    }
+
+    const planned = today
+      .filter(s => s.topic && !s.topic.archivedAt && s.topicId !== topicId)
+      .sort((a, b) => (a.startTime ?? '99').localeCompare(b.startTime ?? '99'))[0]
+    if (planned?.topic) {
+      return {
+        ...step,
+        next: {
+          reason: 'PLAN' as const,
+          topic: { id: planned.topic.id, name: planned.topic.name },
+          course: planned.course,
+        },
+      }
+    }
+
+    const topics = await this.prisma.topic.findMany({
+      where: { courseId: topic.courseId, parentTopicId: null, archivedAt: null },
+      orderBy: { order: 'asc' },
+      select: { id: true, name: true },
+    })
+    const here = topics.findIndex(t => t.id === (topic.parentTopicId ?? topic.id))
+    // Carry on from here, then come back round to anything skipped earlier
+    const ahead = [...topics.slice(here + 1), ...topics.slice(0, Math.max(0, here))]
+    const ids = ahead.map(t => t.id)
+    const [sessions, attempts, masteries] = await Promise.all([
+      this.prisma.studySession.findMany({
+        where: { studentId: user.id, topicId: { in: ids }, status: 'COMPLETED' },
+        select: { topicId: true },
+      }),
+      this.prisma.selfQuizAttempt.findMany({
+        where: { studentId: user.id, topicId: { in: ids } },
+        select: { topicId: true },
+        distinct: ['topicId'],
+      }),
+      this.prisma.topicMastery.findMany({
+        where: { studentId: user.id, topicId: { in: ids }, quizAverage: { lt: WEAK_TOPIC_THRESHOLD } },
+        select: { topicId: true },
+      }),
+    ])
+    const studied = new Set([...sessions, ...attempts].map(s => s.topicId))
+    const weak = new Set(masteries.map(m => m.topicId))
+    const fresh = ahead.find(t => !studied.has(t.id))
+    const pick = fresh ?? ahead.find(t => weak.has(t.id))
+    return {
+      ...step,
+      next: pick
+        ? { reason: fresh ? ('NEXT_TOPIC' as const) : ('WEAK' as const), topic: pick, course: step.course }
+        : null,
+    }
+  }
+
   // Turns the questions a student got wrong into flashcards (spec §9: retention from weak areas)
   async flashcardsFromAttempt(attemptId: string, user: AuthUser) {
     const attempt = await this.prisma.selfQuizAttempt.findUnique({ where: { id: attemptId } })

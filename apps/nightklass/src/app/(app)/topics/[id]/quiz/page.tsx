@@ -3,6 +3,7 @@
 import { MathText } from '@/components/product/MathText'
 import { useState, use as usePromise, useEffect } from 'react'
 import Link from 'next/link'
+import { NextStep, NextStepFooter, useNextStep } from '@/components/product/NextStep'
 import { PageHeader } from '@/components/product/PageHeader'
 import { Icon } from '@/components/product/Icon'
 import { useApi } from '@/hooks/use-api'
@@ -76,6 +77,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cardsMade, setCardsMade] = useState<number | null>(null)
+  const step = useNextStep(id, !!result)
 
   useEffect(() => {
     api
@@ -396,37 +398,34 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
                 </span>
               </p>
             )}
-            <div className="flex flex-wrap justify-center gap-2 mt-5">
-              {result.isWeak && (
-                <Link href={`/topics/${id}/learn`} className="btn-primary !py-2 text-sm">
-                  Revise the lesson
-                </Link>
-              )}
-              {result.mistakes > 0 && result.attemptId && cardsMade === null && (
-                <button onClick={handleFlashcards} className="btn-secondary !py-2 text-sm">
-                  Make flashcards from my {result.mistakes} mistake
-                  {result.mistakes === 1 ? '' : 's'}
-                </button>
-              )}
-              {cardsMade !== null && (
-                <Link href="/flashcards" className="btn-secondary !py-2 text-sm">
-                  ✓ {cardsMade} flashcards added, review them
-                </Link>
-              )}
-              <button
-                onClick={() => void handleGenerate(result.recommendedDifficulty)}
-                disabled={loading}
-                className="btn-secondary !py-2 text-sm"
-              >
-                {loading
-                  ? 'Writing…'
-                  : result.recommendedDifficulty !== difficulty
-                    ? `Try a ${DIFFICULTIES.find((d) => d.value === result.recommendedDifficulty)!.label.toLowerCase()} quiz`
-                    : 'Another quiz'}
-              </button>
-            </div>
           </div>
 
+          <NextStep step={step} topicId={id} weak={result.isWeak}>
+            {result.mistakes > 0 && result.attemptId && cardsMade === null && (
+              <button onClick={handleFlashcards} className="btn-secondary text-sm">
+                Make flashcards from my {result.mistakes} mistake
+                {result.mistakes === 1 ? '' : 's'}
+              </button>
+            )}
+            {cardsMade !== null && (
+              <Link href="/flashcards" className="btn-secondary text-sm">
+                ✓ {cardsMade} flashcards added, review them
+              </Link>
+            )}
+            <button
+              onClick={() => void handleGenerate(result.recommendedDifficulty)}
+              disabled={loading}
+              className="btn-secondary text-sm"
+            >
+              {loading
+                ? 'Writing…'
+                : result.recommendedDifficulty !== difficulty
+                  ? `Try a ${DIFFICULTIES.find((d) => d.value === result.recommendedDifficulty)!.label.toLowerCase()} quiz`
+                  : 'Another quiz'}
+            </button>
+          </NextStep>
+
+          <h2 className="pt-2 text-lg font-semibold text-slate-900">Your answers</h2>
           {questions.map((q, i) => {
             const r = resultsByQuestion.get(q.id)
             const options = q.options ?? []
@@ -506,6 +505,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
               </div>
             )
           })}
+          <NextStepFooter step={step} topicId={id} weak={result.isWeak} />
         </div>
       )}
     </div>

@@ -450,6 +450,99 @@ test('opening the quiz on a slow connection shows progress straight away', async
   await expect(page.getByRole('heading', { name: 'See what you know.' })).toBeVisible()
 })
 
+async function finishQuiz(page: Page, scorePercent: number, next: object | null) {
+  const base = '**/study/topics/feedback-topic'
+  await page.route(`${base}/quiz/history`, (route) =>
+    route.fulfill({ json: { recommendedDifficulty: 'MEDIUM', attempts: [] } }),
+  )
+  await page.route(`${base}/quiz/generate`, (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'q1',
+          questionText: 'What do waves carry?',
+          questionType: 'MCQ',
+          options: [
+            { key: 'A', text: 'Energy' },
+            { key: 'B', text: 'Matter' },
+          ],
+          marks: 1,
+          isAiGenerated: true,
+        },
+      ],
+    }),
+  )
+  await page.route(`${base}/quiz/submit`, (route) =>
+    route.fulfill({
+      json: {
+        attemptId: 'attempt',
+        scorePercent,
+        results: [
+          { questionId: 'q1', isCorrect: scorePercent > 50, correctAnswer: 'A', explanation: 'Waves carry energy.' },
+        ],
+        gradingFailed: false,
+        mistakes: scorePercent > 50 ? 0 : 1,
+        isWeak: scorePercent < 60,
+        recommendedDifficulty: 'MEDIUM',
+        planMessage: null,
+      },
+    }),
+  )
+  await page.route(`${base}/next?*`, (route) =>
+    next ? route.fulfill({ json: next }) : route.fulfill({ status: 404, json: { message: 'Not found' } }),
+  )
+  await page.goto('/topics/feedback-topic/quiz')
+  await page.getByRole('button', { name: 'Start quiz' }).click()
+  await page.getByRole('radio').first().check()
+  await page.getByRole('button', { name: 'Submit answers' }).click()
+  return page.getByRole('region', { name: 'What’s next' })
+}
+const physics = { id: 'course', title: 'Physics' }
+const nextTopic = {
+  course: physics,
+  session: { id: 'today-session' },
+  next: { reason: 'PLAN', topic: { id: 'optics', name: 'Optics' }, course: physics },
+}
+
+test('a good quiz leads to the next planned topic and can tick off today’s session', async ({ page }) => {
+  let completed = 0
+  await page.route('**/study/sessions/today-session/complete', (route) => {
+    completed += 1
+    return completed === 1
+      ? route.fulfill({ status: 503, json: { message: 'Down' } })
+      : route.fulfill({ json: {} })
+  })
+  const card = await finishQuiz(page, 100, nextTopic)
+  await expect(card).toContainText('Optics')
+  await expect(card).toContainText('Next on your plan today')
+  await expect(card.getByRole('link', { name: 'Start this topic' })).toHaveAttribute('href', '/topics/optics/learn')
+  await expect(page.getByRole('link', { name: 'Next: Optics' })).toHaveAttribute('href', '/topics/optics/learn')
+  const done = card.getByRole('button', { name: 'Mark today’s session done' })
+  await done.click()
+  await expect(card.getByRole('alert')).toContainText('didn’t save')
+  await done.click()
+  await expect(card).toContainText('Today’s session is marked done')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: test.info().outputPath('next-good.png'), fullPage: true })
+})
+
+test('a weak quiz sends the student back to the lesson but lets them move on', async ({ page }) => {
+  const card = await finishQuiz(page, 0, nextTopic)
+  await expect(card.getByRole('link', { name: 'Reread the lesson' })).toHaveAttribute(
+    'href',
+    '/topics/feedback-topic/learn',
+  )
+  await expect(card.getByRole('button', { name: /Make flashcards from my 1 mistake/ })).toBeVisible()
+  await expect(card.getByRole('link', { name: 'Move on to Optics' })).toHaveAttribute('href', '/topics/optics/learn')
+  await expect(card.getByRole('button', { name: 'Mark today’s session done' })).toBeHidden()
+  await page.screenshot({ path: test.info().outputPath('next-weak.png'), fullPage: true })
+})
+
+test('a finished quiz still offers a way on when the next step cannot load', async ({ page }) => {
+  const card = await finishQuiz(page, 100, null)
+  await expect(card.getByRole('link', { name: 'Open today’s plan' })).toHaveAttribute('href', '/today')
+})
+
 test('focus mode follows browser fullscreen changes and preserves quiz choices', async ({
   page,
 }) => {
