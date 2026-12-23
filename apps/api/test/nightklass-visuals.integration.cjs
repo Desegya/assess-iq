@@ -73,7 +73,7 @@ test('a free learner gets one drawing a day; failures and repeats cost nothing',
   const said = await call(`/learning/lessons/${lesson.id}/visuals/${first.body.speechId}/narration`, user.token)
   assert.deepEqual(said.body.blocks.map(b => b.id), [0, 1, 2].map(i => `${first.body.speechId}-${i}`))
   assert.equal(said.body.blocks[0].sentences[0], 'Water cycle.')
-  assert.equal((await call(`/learning/lessons/${lesson.id}/speech/${first.body.speechId}-0/audio`, user.token)).body.status, 'missing')
+  assert.equal((await call(`/learning/lessons/${lesson.id}/speech/${first.body.speechId}-0/audio`, user.token)).body.status, 'unavailable')
 })
 
 test('nobody else can draw on, read or hear a private lesson', async () => {

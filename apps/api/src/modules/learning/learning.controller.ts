@@ -35,7 +35,7 @@ export class LearningController {
 
   @AiThrottle()
   @Post('lessons/:id/speech/:blockId/audio')
-  @ApiOperation({ summary: 'Voice one part of a lesson in the Nigerian voice, using the monthly allowance' })
+  @ApiOperation({ summary: 'Have a lesson or diagram recorded in the Nigerian voice, starting with this part' })
   makeSpeechAudio(@Param('id') id: string, @Param('blockId') blockId: string, @CurrentUser() user: AuthUser) {
     return this.audio.blockAudio(id, blockId, user, true)
   }

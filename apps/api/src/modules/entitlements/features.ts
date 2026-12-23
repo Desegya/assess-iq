@@ -17,7 +17,7 @@ export const FEATURES = {
   visuals: { label: 'New lesson pictures', unit: 'pictures', period: 'day' },
   diagramsPerLesson: { label: 'Animated diagrams in a new lesson', unit: 'diagrams', period: 'capacity' },
   explainers: { label: 'Explain visually', unit: 'explanations', period: 'day' },
-  voiceChars: { label: 'Nigerian voice', unit: 'characters', period: 'month' },
+  voiceLessons: { label: 'Lessons recorded in the Nigerian voice', unit: 'lessons', period: 'month' },
 } as const
 export type Feature = keyof typeof FEATURES
 export type Limits = Record<Feature, number | null>
@@ -49,7 +49,10 @@ export function validateLimits(value: unknown): Limits {
  * Fill the gap with the current default, so adding a feature never breaks someone's plan.
  */
 export function storedLimits(value: unknown, defaults: Limits): Limits {
-  return validateLimits({ ...defaults, ...(value as object) })
+  // The voice used to be sold by the character. Off stays off; anything else gets the lesson limit.
+  const { voiceChars, ...stored } = (value ?? {}) as Record<string, unknown>
+  const voice = voiceChars === 0 || voiceChars === null ? { voiceLessons: voiceChars } : {}
+  return validateLimits({ ...defaults, ...voice, ...stored })
 }
 export function windowStart(feature: Feature, now = new Date()) {
   return new Date(

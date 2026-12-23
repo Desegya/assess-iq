@@ -30,7 +30,7 @@ export const SETTINGS = {
     values: ['premium', 'all', 'allowlist', 'off'],
     default: 'premium',
   },
-  // Premium (Nigerian) voice for lesson read-aloud, counted in characters spoken per calendar month (UTC).
+  // Premium (Nigerian) voice for lesson read-aloud. The shared cap counts characters recorded per calendar month (UTC).
   // About 1,000 characters is one minute of audio. Phone-voice read-aloud is free and unlimited.
   'voice.paused': { env: 'VOICE_PAUSED', type: 'boolean', default: false },
   // YarnGPT voice (GET /api/v1/voices). Changing it voices parts afresh, spending credit again.
@@ -40,8 +40,9 @@ export const SETTINGS = {
     values: ['idera', 'zainab', 'osagie', 'femi', 'adaora', 'emma', 'regina', 'jude', 'chinenye', 'remi', 'umar', 'mary', 'adam', 'wura', 'tayo', 'nonso'],
     default: 'idera',
   },
-  'voice.premiumMonthlyChars': { env: 'VOICE_PREMIUM_MONTHLY_CHARS', type: 'number', default: 15_000, min: 0, max: 10_000_000 },
-  'voice.freeMonthlyChars': { env: 'VOICE_FREE_MONTHLY_CHARS', type: 'number', default: 1500, min: 0, max: 10_000_000 },
+  // New lessons each learner can have recorded a month. Recordings already made replay free for everyone.
+  'voice.premiumMonthlyLessons': { env: 'VOICE_PREMIUM_MONTHLY_LESSONS', type: 'number', default: 4, min: 0, max: 10_000 },
+  'voice.freeMonthlyLessons': { env: 'VOICE_FREE_MONTHLY_LESSONS', type: 'number', default: 0, min: 0, max: 10_000 },
   'voice.globalMonthlyChars': { env: 'VOICE_GLOBAL_MONTHLY_CHARS', type: 'number', default: 60_000, min: 0, max: 100_000_000 },
   // Oldest app builds still allowed to connect. 0 allows all; older ones are asked to update.
   'app.minimumBuildAndroid': { env: 'APP_MINIMUM_BUILD_ANDROID', type: 'number', default: 0, min: 0, max: 1_000_000 },
@@ -64,7 +65,7 @@ export function parseSetting(key: SettingKey, raw: unknown): SettingValue {
     if (raw === 'false' || raw === '0') return false
   } else if (spec.type === 'number') {
     const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : NaN
-    const integral = key.endsWith('Days') || key.endsWith('Requests') || key.endsWith('Chars') || key.startsWith('app.minimumBuild')
+    const integral = key.endsWith('Days') || key.endsWith('Requests') || key.endsWith('Chars') || key.endsWith('Lessons') || key.startsWith('app.minimumBuild')
     if (Number.isFinite(n) && (!integral || Number.isSafeInteger(n)) && n >= spec.min! && n <= spec.max!) return n
   } else if (typeof raw === 'string' && spec.values!.includes(raw)) return raw
   throw new BadRequestException(`Invalid value for ${key}`)

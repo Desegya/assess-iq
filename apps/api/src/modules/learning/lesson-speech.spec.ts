@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockHash, buildNarration, buildSpeechScript, mathToSpeech, speakableText, speechEngine, toSentences } from './lesson-speech'
+import { blockHash, buildNarration, buildSpeechScript, inPieces, mathToSpeech, speakableText, speechEngine, toSentences } from './lesson-speech'
 
 describe('lesson speech', () => {
   it('narrates a diagram one step at a time, opening with its title and closing with what to notice', async () => {
@@ -66,5 +66,18 @@ describe('lesson speech', () => {
     expect(script.blocks[0]!.sentences[0]).toBe('In this lesson you will learn to: Solve x squared equals 4.')
     expect(script.blocks[1]!.sentences).toEqual(['Factorising.', 'Write x squared minus 4 as a product.'])
     expect(blockHash(script.blocks[1]!, 'a')).not.toBe(blockHash(script.blocks[1]!, 'b'))
+  })
+
+  it('cuts long parts into pieces between sentences, with a short first one', () => {
+    const sentences = Array.from({ length: 40 }, (_, i) => `Sentence ${i} ${'x'.repeat(85)}.`)
+    const pieces = inPieces([
+      { id: 'intro', title: 'Start', sentences },
+      { id: 'summary', title: 'Summary', sentences: ['Short.'] },
+    ])
+    expect(pieces.map((p) => p.id)).toEqual(['intro', 'intro-p2', 'intro-p3', 'intro-p4', 'summary'])
+    expect(pieces[0]!.sentences.join(' ').length).toBeLessThanOrEqual(500)
+    expect(Math.max(...pieces.map((p) => p.sentences.join(' ').length))).toBeLessThanOrEqual(1500)
+    expect(pieces.slice(0, 4).flatMap((p) => p.sentences)).toEqual(sentences)
+    expect(pieces[1]).toMatchObject({ title: 'Start (2 of 4)', onPage: 'intro' })
   })
 })

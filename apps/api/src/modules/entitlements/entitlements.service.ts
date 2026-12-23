@@ -41,8 +41,8 @@ export class EntitlementsService {
   async defaults(tier: string): Promise<Limits> {
     const limits = Object.fromEntries(Object.keys(FEATURES).map((k) => [k, null])) as Limits
     limits.uploadBytes = 20 * 1024 * 1024
-    limits.voiceChars = await this.settings.get<number>(
-      tier === 'PREMIUM' ? 'voice.premiumMonthlyChars' : 'voice.freeMonthlyChars',
+    limits.voiceLessons = await this.settings.get<number>(
+      tier === 'PREMIUM' ? 'voice.premiumMonthlyLessons' : 'voice.freeMonthlyLessons',
     )
     // Enough to try real courses for free; a full semester load is a reason to go Premium.
     if (tier !== 'PREMIUM') limits.courses = FREE_COURSES
@@ -269,6 +269,16 @@ export class EntitlementsService {
       return { revoked: true }
     })
   }
+  /** Lessons first recorded for this learner this month. Adding a diagram to one later is included. */
+  async voiceLessonsUsed(userId: string, db: DB = this.prisma) {
+    const lessons = await db.lessonAudioClip.groupBy({
+      by: ['lessonId'],
+      where: { requestedById: userId, status: { not: 'FAILED' } },
+      _min: { createdAt: true },
+    })
+    const since = windowStart('voiceLessons')
+    return lessons.filter((l) => l._min.createdAt! >= since).length
+  }
   async overview(userId: string) {
     const policy = await this.resolve(userId)
     const [courses, subjects, documents, offlineCourses] = await Promise.all([
@@ -286,21 +296,13 @@ export class EntitlementsService {
       where: { userId, windowStart: windowStart('lessons'), status: { not: 'FAILED' } },
       _sum: { units: true },
     })
-    const voice = await this.prisma.lessonAudioClip.aggregate({
-      where: {
-        requestedById: userId,
-        status: { not: 'FAILED' },
-        createdAt: { gte: windowStart('voiceChars') },
-      },
-      _sum: { chars: true },
-    })
     const used: Record<string, number> = {
       courses,
       subjects,
       offlineCourses,
       documents: documents._count,
       storageBytes: documents._sum.fileSizeBytes ?? 0,
-      voiceChars: voice._sum.chars ?? 0,
+      voiceLessons: await this.voiceLessonsUsed(userId),
     }
     for (const row of usage) used[row.feature] = row._sum.units ?? 0
     return { ...policy, catalogue: FEATURES, used }
