@@ -9,6 +9,7 @@ import { JwtStrategy } from './strategies/jwt.strategy'
 import { JwtAuthGuard } from './guards/jwt-auth.guard'
 import { RolesGuard } from './guards/roles.guard'
 import { AppThrottlerGuard } from './throttle'
+import { SocialIdentityService } from './social-identity.service'
 import { LoginAttemptLimiter } from './login-attempt-limiter'
 
 @Module({
@@ -36,7 +37,8 @@ import { LoginAttemptLimiter } from './login-attempt-limiter'
     // Registered after the JWT guard so authenticated requests are tracked per account.
     { provide: APP_GUARD, useClass: AppThrottlerGuard },
     LoginAttemptLimiter,
+    SocialIdentityService,
   ],
-  exports: [AuthService, JwtModule],
+  exports: [AuthService, JwtModule, SocialIdentityService],
 })
 export class AuthModule {}

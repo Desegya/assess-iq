@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { type TextInputInstance } from 'react-native'
 import { router } from 'expo-router'
+import { SocialSignIn } from '@/components/SocialSignIn'
 import { Button, Field, Notice, Screen, T } from '@/components/ui'
 import { messageOf } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -30,6 +31,7 @@ export default function SignIn() {
     <Screen>
       <T kind="display">Welcome back.</T>
       <T tone="muted">Use the same account as on the NightKlass website.</T>
+      <SocialSignIn />
       {!!error && <Notice>{error}</Notice>}
       <Field
         label="Email"

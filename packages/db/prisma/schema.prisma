@@ -257,6 +257,9 @@ model User {
   name           String
   email          String       @unique
   passwordHash   String
+  // False when the account was made with Google or Apple; passwordHash is then random and unusable.
+  hasPassword    Boolean      @default(true)
+  identities     UserIdentity[]
   role           UserRole
   status         UserStatus   @default(PENDING)
   avatarUrl      String?
@@ -1338,6 +1341,29 @@ enum EmailTokenPurpose {
   PASSWORD_RESET
   EMAIL_VERIFICATION
 }
+enum IdentityProvider {
+  GOOGLE
+  APPLE
+}
+
+/// A Google or Apple account that signs in to this one.
+model UserIdentity {
+  id       String           @id @default(cuid())
+  userId   String
+  provider IdentityProvider
+  // The provider's permanent ID for the person. Emails can change; this cannot.
+  subject  String
+  // Apple only, encrypted: needed to disconnect Sign in with Apple when the account is deleted.
+  revokeToken  String?
+  revokeClient String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@unique([userId, provider])
+  @@map("user_identities")
+}
+
 model EmailToken {
   id        String @id @default(cuid())
   userId    String

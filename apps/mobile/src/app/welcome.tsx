@@ -1,6 +1,7 @@
 import { Image, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SocialSignIn } from '@/components/SocialSignIn'
 import { Button, Icon, T, type IconName } from '@/components/ui'
 import { useColors } from '@/lib/theme'
 
@@ -48,6 +49,7 @@ export default function Welcome() {
         </View>
       </View>
       <View style={{ gap: 10 }}>
+        <SocialSignIn divider={false} />
         <Button label="Create a free account" onPress={() => router.push('/sign-up')} />
         <Button
           label="I already have an account"

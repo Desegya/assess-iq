@@ -27,6 +27,31 @@ EXPO_PUBLIC_API_URL=http://127.0.0.1:3101/api/v1 npm start
 
 Sign in as `ada@example.test` (university) or `chidi@example.test` (WAEC and JAMB). Both use `Study-night-42`.
 
+## Google and Apple sign-in
+
+The email form always works. Google and Apple need these first:
+
+| What | Where it comes from | Where it goes |
+| --- | --- | --- |
+| Google web client ID | Google Cloud, allowed origin `https://nightklass.com` | `eas.json`, Vercel `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, Railway `GOOGLE_CLIENT_IDS` |
+| Google iOS client ID | Google Cloud, bundle ID `com.nightklass.app` | `eas.json`, Railway `GOOGLE_CLIENT_IDS` (after a comma) |
+| Google Android client | Google Cloud, package `com.nightklass.app` and the SHA-1 of each signing key: EAS, then Google Play | Nowhere. It only has to exist |
+| Apple app ID | Apple Developer, `com.nightklass.app` with Sign in with Apple on | Railway `APPLE_CLIENT_IDS`, first |
+| Apple services ID | Apple Developer, `com.nightklass.app.web`, return URL `https://nightklass.com/login` | Railway `APPLE_CLIENT_IDS` (after a comma), Vercel `NEXT_PUBLIC_APPLE_CLIENT_ID` |
+| Apple key | Apple Developer, a Sign in with Apple key | Railway only: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`. Also set `APPLE_WEB_REDIRECT_URI=https://nightklass.com/login` |
+
+Client IDs are public. The Apple key is secret and must never be committed. The Google button is
+hidden in Expo Go, which does not contain Google's code, so test it in an EAS build.
+
+## Building
+
+```bash
+npx eas-cli login
+npx eas-cli init                                      # once; put the project ID it prints in app.json
+npx eas-cli build --profile preview --platform android  # an APK to install directly
+npx eas-cli build --profile production --platform all
+```
+
 ## How it fits together
 
 - `src/lib/session.ts`: one signed-in session. Being offline never signs a student out.

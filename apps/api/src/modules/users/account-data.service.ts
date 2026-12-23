@@ -3,6 +3,8 @@ import { hashPassword, verifyPassword } from '../../common/passwords'
 import { randomBytes } from 'node:crypto'
 import { AuthUser } from '@assessiq/types'
 import { PrismaService } from '../prisma/prisma.service'
+import { SocialIdentityService } from '../auth/social-identity.service'
+import { DeleteAccountDto } from './dto/delete-account.dto'
 import { StorageService } from '../storage/storage.service'
 import { lessonVisualKeys } from '../../common/lesson-visual-keys'
 
@@ -26,6 +28,7 @@ export class AccountDataService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly social: SocialIdentityService,
   ) {}
 
   private async standalone(user: AuthUser) {
@@ -57,6 +60,7 @@ export class AccountDataService {
       aiUsage,
       payments,
       passes,
+      identities,
     ] = await Promise.all([
       this.prisma.course.findMany({
         where: { ownerId: id },
@@ -146,6 +150,11 @@ export class AccountDataService {
           createdAt: true,
         },
       }),
+      this.prisma.userIdentity.findMany({
+        where: { userId: id },
+        take,
+        select: { provider: true, createdAt: true },
+      }),
     ])
     const sections = {
       courses,
@@ -164,6 +173,7 @@ export class AccountDataService {
       aiUsage,
       payments,
       passes,
+      identities,
     }
     const truncated = Object.entries(sections)
       .filter(([, rows]) => rows.length > EXPORT_CAP)
@@ -189,16 +199,31 @@ export class AccountDataService {
     }
   }
 
-  async delete(user: AuthUser, password: string) {
+  private async prove(
+    account: { id: string; passwordHash: string },
+    { password, social }: Pick<DeleteAccountDto, 'password' | 'social'>,
+  ) {
+    if (social) {
+      const person = await this.social.verify(social.provider, social.idToken)
+      const link = await this.prisma.userIdentity.findUnique({
+        where: { provider_subject: { provider: person.provider, subject: person.subject } },
+      })
+      if (link?.userId !== account.id)
+        throw new UnauthorizedException('That is a different account. Use the one you sign in with.')
+    } else if (!password || !(await verifyPassword(password, account.passwordHash)))
+      throw new UnauthorizedException('Password is incorrect')
+  }
+
+  async delete(user: AuthUser, proof: Pick<DeleteAccountDto, 'password' | 'social'>) {
     const account = await this.standalone(user)
     if (account.deletedAt) throw new UnauthorizedException('Account is unavailable')
-    if (!(await verifyPassword(password, account.passwordHash)))
-      throw new UnauthorizedException('Password is incorrect')
+    await this.prove(account, proof)
     if (await this.prisma.nightklassAdmin.findUnique({ where: { userId: user.id } }))
       throw new ForbiddenException(
         'Remove your Nightklass administrator access before deleting this account.',
       )
     const id = user.id
+    const identities = await this.prisma.userIdentity.findMany({ where: { userId: id } })
     const files = await this.prisma.document.findMany({
       where: { uploadedById: id },
       select: { fileUrl: true },
@@ -239,6 +264,7 @@ export class AccountDataService {
         await tx.featureUsage.deleteMany({ where: { userId: id } })
         await tx.featureOverride.deleteMany({ where: { userId: id } })
         await tx.refreshToken.deleteMany({ where: { userId: id } })
+        await tx.userIdentity.deleteMany({ where: { userId: id } })
         await tx.emailToken.deleteMany({ where: { userId: id } })
         await tx.user.update({
           where: { id },
@@ -267,6 +293,8 @@ export class AccountDataService {
       },
       { timeout: 30_000 },
     )
+    for (const { revokeToken, revokeClient } of identities)
+      if (revokeToken && revokeClient) await this.social.appleDisconnect(revokeClient, revokeToken)
     // Storage is not transactional: remove files after the records are gone and
     // log (without the key's contents) anything that needs a manual retry.
     for (const { fileUrl } of files)

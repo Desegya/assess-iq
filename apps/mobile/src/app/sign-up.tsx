@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import { type TextInputInstance } from 'react-native'
-import { openBrowserAsync } from 'expo-web-browser'
+import { Agreement } from '@/components/Agreement'
+import { SocialSignIn } from '@/components/SocialSignIn'
 import { Button, Field, Notice, Screen, T } from '@/components/ui'
 import { messageOf } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { SITE_URL } from '@/lib/config'
 
 export default function SignUp() {
   const { signUp } = useAuth()
@@ -33,6 +33,7 @@ export default function SignUp() {
     <Screen>
       <T kind="display">Let’s get you started.</T>
       <T tone="muted">Free, and it works on the website too.</T>
+      <SocialSignIn />
       {!!error && <Notice>{error}</Notice>}
       <Field
         label="Your name"
@@ -78,18 +79,7 @@ export default function SignUp() {
         disabled={!ready}
         busy={busy}
       />
-      <T kind="small" tone="muted" center>
-        By creating an account you agree to the{' '}
-        <T
-          kind="small"
-          tone="accent"
-          accessibilityRole="link"
-          onPress={() => void openBrowserAsync(`${SITE_URL}/privacy`)}
-        >
-          privacy notice
-        </T>
-        .
-      </T>
+      <Agreement />
     </Screen>
   )
 }

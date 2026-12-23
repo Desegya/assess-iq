@@ -58,6 +58,11 @@ export default function PrivacyPage() {
             password.
           </li>
           <li>
+            If you sign in with Google or Apple: your name, email address (or Apple’s private
+            forwarding address) and an ID that tells us it is you. We never see your Google or Apple
+            password.
+          </li>
+          <li>
             Study profile you choose to give: study stage (for example SS3, school leaver or
             university level), country, institution type and, for university students, programme,
             level and GPA entries.
@@ -118,6 +123,9 @@ export default function PrivacyPage() {
           </li>
           <li>OpenAI — processes text for AI features, as described above.</li>
           <li>Resend — sends account emails such as password resets.</li>
+          <li>
+            Google and Apple — confirm who you are, only if you choose to sign in with them.
+          </li>
           <li>
             YouTube (Google) — receives topic names (not your details) to suggest study videos.
           </li>

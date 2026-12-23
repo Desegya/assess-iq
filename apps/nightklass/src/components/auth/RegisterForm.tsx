@@ -1,7 +1,9 @@
 'use client'
 
 import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { Agreement } from './Agreement'
+import { SocialSignIn } from './SocialSignIn'
 import { Icon } from '@/components/product/Icon'
 import { useRouter } from 'next/navigation'
 import { useAuth, type AuthUser } from '@/contexts/auth-context'
@@ -78,6 +80,10 @@ export function RegisterForm() {
           No school or organisation needed — just you and your goals.
         </p>
       </div>
+
+      <Suspense fallback={null}>
+        <SocialSignIn />
+      </Suspense>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
@@ -168,21 +174,7 @@ export function RegisterForm() {
           {showPassword ? 'Hide password' : 'Show password'}
         </button>
 
-        <label className="flex items-start gap-3 text-sm text-slate-600">
-          <input type="checkbox" required className="mt-1" name="privacy" />
-          <span>
-            I agree to the{' '}
-            <a href="/terms" target="_blank" className="font-medium text-violet-700 underline">
-              terms of use
-            </a>{' '}
-            and have read the{' '}
-            <a href="/privacy" target="_blank" className="font-medium text-violet-700 underline">
-              privacy notice
-            </a>
-            , including how AI features use my notes and answers. If I am under 18, a parent or guardian has
-            agreed to me using Nightklass.
-          </span>
-        </label>
+        <Agreement />
 
         <button type="submit" disabled={loading} className="btn-primary w-full mt-2">
           {loading ? 'Creating account…' : 'Create account'}
