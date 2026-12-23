@@ -2,7 +2,9 @@
   "name": "assess-iq",
   "private": true,
   "workspaces": [
-    "apps/*",
+    "apps/api",
+    "apps/nightklass",
+    "apps/web",
     "packages/*"
   ],
   "scripts": {
