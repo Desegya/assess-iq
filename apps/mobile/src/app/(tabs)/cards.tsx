@@ -4,12 +4,13 @@ import * as Haptics from 'expo-haptics'
 import { router, useFocusEffect } from 'expo-router'
 import { Rich } from '@/components/Rich'
 import { Bar, Button, Card, Empty, Loading, Notice, Screen, T } from '@/components/ui'
-import { api, messageOf } from '@/lib/api'
+import { api, messageOf, record } from '@/lib/api'
+import type { Rating } from '@/lib/offline-core'
 import { useColors, type Colors } from '@/lib/theme'
 import type { Flashcard } from '@/lib/types'
 
 const RATINGS: {
-  value: string
+  value: Rating
   label: string
   back: keyof Colors
   tone: 'bad' | 'warn' | 'good' | 'accent'
@@ -26,7 +27,6 @@ export default function Cards() {
   const [cards, setCards] = useState<Flashcard[] | null>(null)
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -46,20 +46,12 @@ export default function Cards() {
   )
 
   const card = cards?.[index]
-  async function rate(rating: string) {
-    if (!card || busy) return
-    setBusy(true)
-    setError('')
-    try {
-      await api.post(`/study/flashcards/${card.id}/review`, { rating })
-      void Haptics.selectionAsync()
-      setFlipped(false)
-      setIndex(index + 1)
-    } catch (err) {
-      setError(messageOf(err))
-    } finally {
-      setBusy(false)
-    }
+  function rate(rating: Rating) {
+    if (!card) return
+    record({ type: 'flashcard.review', flashcardId: card.id, rating })
+    void Haptics.selectionAsync()
+    setFlipped(false)
+    setIndex(index + 1)
   }
 
   return (
@@ -117,8 +109,7 @@ export default function Cards() {
                   <Pressable
                     key={r.value}
                     accessibilityRole="button"
-                    disabled={busy}
-                    onPress={() => void rate(r.value)}
+                    onPress={() => rate(r.value)}
                     style={({ pressed }) => ({
                       flex: 1,
                       minHeight: 54,
@@ -126,7 +117,7 @@ export default function Cards() {
                       alignItems: 'center',
                       justifyContent: 'center',
                       backgroundColor: c[r.back] as string,
-                      opacity: pressed || busy ? 0.6 : 1,
+                      opacity: pressed ? 0.6 : 1,
                     })}
                   >
                     <T kind="strong" tone={r.tone} maxFontSizeMultiplier={1.3}>

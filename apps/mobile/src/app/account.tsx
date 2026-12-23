@@ -4,15 +4,17 @@ import Constants from 'expo-constants'
 import { router } from 'expo-router'
 import { openBrowserAsync } from 'expo-web-browser'
 import { Button, Card, Choice, Field, Notice, Screen, T } from '@/components/ui'
-import { api, messageOf } from '@/lib/api'
+import { api, messageOf, sendWork } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { SITE_URL } from '@/lib/config'
+import { box, useOffline } from '@/lib/offline'
 import { useTheme } from '@/lib/theme'
 import type { Profile } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
 
 export default function Account() {
   const { user, signOut } = useAuth()
+  const { pending } = useOffline()
   const { look, setLook } = useTheme()
   const profile = useLoad<Profile>('/users/me/profile').data
   const [deleting, setDeleting] = useState(false)
@@ -26,6 +28,25 @@ export default function Account() {
           .filter(Boolean)
           .join(' · ')
 
+  async function leave() {
+    // Last chance to send unsent work, since signing out clears this phone
+    if (pending) await sendWork()
+    const unsent = box?.queue.length ?? 0
+    Alert.alert(
+      'Sign out?',
+      unsent
+        ? `${unsent} finished ${unsent === 1 ? 'thing hasn’t' : 'things haven’t'} been sent yet, and signing out would lose ${unsent === 1 ? 'it' : 'them'}. Connect to the internet first if you can.`
+        : 'This also removes courses saved on this phone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: unsent ? 'Sign out anyway' : 'Sign out',
+          style: 'destructive',
+          onPress: () => void signOut(),
+        },
+      ],
+    )
+  }
   async function remove() {
     setBusy(true)
     setError('')
@@ -52,6 +73,12 @@ export default function Account() {
           {summary || 'Add your programme and level'}
         </T>
       </Card>
+      <Card onPress={() => router.push('/downloads')}>
+        <T kind="strong">Offline study</T>
+        <T kind="small" tone="muted">
+          {pending ? `${pending} waiting to send` : 'Courses saved on this phone'}
+        </T>
+      </Card>
       <Card>
         <Choice
           label="Appearance"
@@ -69,16 +96,7 @@ export default function Account() {
         kind="secondary"
         onPress={() => void openBrowserAsync(`${SITE_URL}/privacy`)}
       />
-      <Button
-        label="Sign out"
-        kind="secondary"
-        onPress={() =>
-          Alert.alert('Sign out?', 'You’ll need your password to sign in again.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
-          ])
-        }
-      />
+      <Button label="Sign out" kind="secondary" onPress={() => void leave()} />
       {deleting ? (
         <Card style={{ gap: 14 }}>
           <T kind="heading">Delete your account?</T>

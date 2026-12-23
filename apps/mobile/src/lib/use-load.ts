@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import { api, messageOf } from './api'
+import { box } from './offline'
 
 // Shows the last answer at once while a fresh one loads. Cleared when the student signs out.
 const cache = new Map<string, unknown>()
@@ -15,7 +16,7 @@ export function useLoad<T>(path: string | null) {
     loaded: boolean
   }>(() => ({
     path,
-    data: path ? ((cache.get(path) as T) ?? null) : null,
+    data: path ? (((cache.get(path) ?? box?.answer(path)) as T) ?? null) : null,
     error: null,
     loaded: !!path && cache.has(path),
   }))

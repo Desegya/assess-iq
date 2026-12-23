@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { AddTopics } from '@/components/AddTopics'
+import { CourseDownload } from '@/components/CourseDownload'
 import { CourseNotes } from '@/components/CourseNotes'
 import { Badge, Bar, Button, Card, Icon, Loading, Notice, Screen, T } from '@/components/ui'
 import { useColors } from '@/lib/theme'
@@ -141,6 +142,7 @@ export default function CourseScreen() {
               ))}
             </View>
           )}
+          {main.length > 0 && <CourseDownload courseId={id} title={data.title} />}
           <CourseNotes courseId={id} onTopicsAdded={reload} />
           {main.length > 0 && (
             <Button

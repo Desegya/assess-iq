@@ -172,6 +172,11 @@ only, not yet on Android or a real phone.
   weak spots and flashcards; lessons with formulas and narrated diagrams; quizzes with a next step;
   Ask AI; adding courses and topics by suggestion, pasted outline, photo or file; notes uploads matched
   to topics; editing courses and topics; study plans; dark mode. This completes stage 4.
+- **Built, stages 6 and 7:** saving a course with its lessons, pictures, cards, plan and quizzes; studying
+  with no internet; finished work kept on the phone and sent once when online. Checked by stopping the
+  API, studying, restarting the app and reconnecting.
+- **Left in stage 7:** daily reminders and saving the Nigerian voice for offline use. The phone's own
+  voice already works offline.
 - **Left in stage 5:** reading a whole lesson aloud, lesson versions and reports, question history, GPA.
 - **Waiting on sign-in keys:** stage 2.
 

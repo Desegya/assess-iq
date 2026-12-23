@@ -13,7 +13,7 @@ import {
   Screen,
   T,
 } from '@/components/ui'
-import { api, messageOf, timeZone } from '@/lib/api'
+import { record, timeZone } from '@/lib/api'
 import type { StudySession } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
 
@@ -31,26 +31,21 @@ export default function Today() {
   const overdue = useLoad<{ id: string }[]>(`/study/sessions/overdue?timeZone=${timeZone()}`)
   const [finishing, setFinishing] = useState<string | null>(null)
   const [feeling, setFeeling] = useState<number | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const sessions = today.data ?? []
   const done = sessions.filter((s) => s.status === 'COMPLETED').length
   const minutes = sessions
     .filter((s) => s.status !== 'COMPLETED')
     .reduce((sum, s) => sum + s.estimatedMinutes, 0)
 
-  async function complete(id: string) {
-    setBusy(true)
-    setError('')
-    try {
-      await api.post(`/study/sessions/${id}/complete`, feeling ? { confidenceRating: feeling } : {})
-      today.setData(sessions.map((s) => (s.id === id ? { ...s, status: 'COMPLETED' } : s)))
-      setFinishing(null)
-    } catch (err) {
-      setError(messageOf(err))
-    } finally {
-      setBusy(false)
-    }
+  function complete({ id, topic }: StudySession) {
+    record({
+      type: 'session.complete',
+      sessionId: id,
+      ...(topic && { topicId: topic.id }),
+      ...(feeling && { confidenceRating: feeling }),
+    })
+    today.setData(sessions.map((s) => (s.id === id ? { ...s, status: 'COMPLETED' } : s)))
+    setFinishing(null)
   }
 
   return (
@@ -157,7 +152,6 @@ export default function Today() {
                   onPress={() => {
                     setFinishing(s.id)
                     setFeeling(null)
-                    setError('')
                   }}
                 />
               </View>
@@ -170,14 +164,8 @@ export default function Today() {
                   options={FEELINGS}
                   onChange={setFeeling}
                 />
-                {!!error && <Notice>{error}</Notice>}
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Button
-                    label="Save"
-                    style={{ flex: 1 }}
-                    busy={busy}
-                    onPress={() => void complete(s.id)}
-                  />
+                  <Button label="Save" style={{ flex: 1 }} onPress={() => complete(s)} />
                   <Button label="Cancel" kind="quiet" onPress={() => setFinishing(null)} />
                 </View>
               </View>

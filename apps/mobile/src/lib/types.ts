@@ -200,3 +200,43 @@ export interface PlannedSession {
   kind: 'LEARN' | 'REVIEW' | 'REVISION'
   topic: Named | null
 }
+/** What the server sends for a course saved on the phone. */
+export interface CourseContents {
+  course: Omit<Course, 'topics' | 'description'>
+  topics: {
+    id: string
+    name: string
+    description: string | null
+    parentTopicId: string | null
+    order: number
+  }[]
+  lessons: { id: string; topicId: string; version: number; pictures: number; approxBytes: number }[]
+  approxBytes: number
+  flashcards: {
+    id: string
+    topicId: string | null
+    front: string
+    back: string
+    dueDate: string
+    intervalDays: number
+    easeFactor: number
+    repetitions: number
+    lastReviewedAt: string | null
+  }[]
+  sessions: (Omit<StudySession, 'topic' | 'course'> & {
+    topicId: string | null
+    scheduledDate: string
+    completedAt: string | null
+  })[]
+  quizzes: {
+    topicId: string
+    lessonId: string
+    questions: (QuizQuestion & {
+      correctAnswer: string
+      explanation: string | null
+      difficulty: Difficulty
+    })[]
+  }[]
+  explainers: { id: string; lessonId: string; sectionIndex: number; visual: LessonVisual }[]
+  generatedAt: string
+}

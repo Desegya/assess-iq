@@ -18,7 +18,10 @@ import {
   Screen,
   T,
 } from '@/components/ui'
-import { api, messageOf, timeZone } from '@/lib/api'
+import { api, messageOf, record, timeZone } from '@/lib/api'
+import { refreshCourse } from '@/lib/download'
+import { box, offlineState } from '@/lib/offline'
+import { markQuiz } from '@/lib/offline-core'
 import { hasMath, plain } from '@/lib/text'
 import { useColors } from '@/lib/theme'
 import type { Difficulty, NextStep, QuestionType, QuizQuestion, QuizResult } from '@/lib/types'
@@ -45,12 +48,20 @@ export default function Quiz() {
   const [format, setFormat] = useState('objective')
   const [count, setCount] = useState(5)
   const [questions, setQuestions] = useState<QuizQuestion[] | null>(null)
+  /** Set when these questions came from this phone, which marks them itself. */
+  const [saved, setSaved] = useState<ReturnType<NonNullable<typeof box>['quiz']>>(null)
   const [result, setResult] = useState<QuizResult | null>(null)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const level = chosen ?? history?.recommendedDifficulty ?? 'MEDIUM'
 
+  function begin(made: QuizQuestion[], own: typeof saved) {
+    setAnswers({})
+    setResult(null)
+    setSaved(own)
+    setQuestions(made)
+  }
   async function start(difficulty = level) {
     setBusy(true)
     setError('')
@@ -61,17 +72,36 @@ export default function Quiz() {
         difficulty,
         types: FORMATS.find((f) => f.value === format)!.types,
       })
-      setAnswers({})
-      setResult(null)
-      setQuestions(made)
+      begin(made, null)
     } catch (err) {
-      setError(messageOf(err))
+      const ready = offlineState().offline ? box?.quiz(id) : null
+      if (ready) {
+        const some = [...ready].sort(() => Math.random() - 0.5).slice(0, count)
+        begin(some, some)
+      } else
+        setError(
+          offlineState().offline
+            ? 'There’s no quiz for this lesson on this phone. Connect to the internet to write one.'
+            : messageOf(err),
+        )
     } finally {
       setBusy(false)
     }
   }
   async function submit() {
     if (!questions) return
+    if (saved) {
+      record({
+        type: 'quiz.submit',
+        topicId: id,
+        answers: saved.map((q) => ({
+          questionId: q.id,
+          ...(answers[q.id] && { selectedAnswer: answers[q.id] }),
+        })),
+      })
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      return setResult(markQuiz(saved, answers))
+    }
     setBusy(true)
     setError('')
     try {
@@ -84,6 +114,9 @@ export default function Quiz() {
       })
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       setResult(marked)
+      // Keep these questions for studying offline too
+      const course = Object.values(box?.packs ?? {}).find((p) => p.lessons[id])
+      if (course) refreshCourse(course.data.course.id).catch(() => undefined)
     } catch (err) {
       setError(messageOf(err))
     } finally {

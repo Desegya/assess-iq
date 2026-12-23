@@ -66,6 +66,7 @@ function Screens() {
             name="profile"
             options={{ title: 'What you study', presentation: 'modal', headerLeft: Close }}
           />
+          <Stack.Screen name="downloads" options={{ title: '' }} />
           <Stack.Screen name="account" options={{ title: 'Account', presentation: 'card' }} />
           <Stack.Screen
             name="courses/new"

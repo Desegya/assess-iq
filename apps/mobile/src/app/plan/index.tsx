@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import { Badge, Bar, Button, Card, Empty, Icon, Loading, Notice, Screen, T } from '@/components/ui'
-import { api, messageOf } from '@/lib/api'
+import { api, messageOf, record } from '@/lib/api'
 import { addDays, formatDay, formatMinutes, relativeDay, weekOf } from '@/lib/study-week'
 import { useColors } from '@/lib/theme'
 import type { PlannedSession, Timetable } from '@/lib/types'
@@ -282,11 +282,15 @@ export default function StudyPlan() {
                       icon="checkmark"
                       kind="secondary"
                       accessibilityLabel={`Mark ${item.topic?.name ?? item.courseTitle} done`}
-                      busy={busy === item.id}
                       disabled={busy !== null}
-                      onPress={() =>
-                        void act(item.id, () => api.post(`/study/sessions/${item.id}/complete`))
-                      }
+                      onPress={() => {
+                        record({
+                          type: 'session.complete',
+                          sessionId: item.id,
+                          ...(item.topic && { topicId: item.topic.id }),
+                        })
+                        void load()
+                      }}
                     />
                   )}
                 </View>

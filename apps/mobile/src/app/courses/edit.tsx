@@ -14,6 +14,7 @@ import {
   type IconName,
 } from '@/components/ui'
 import { api, messageOf } from '@/lib/api'
+import { box, setOffline } from '@/lib/offline'
 import { useColors } from '@/lib/theme'
 import type { Course, Topic } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
@@ -107,7 +108,11 @@ function Editor({
           onPress: () => {
             setBusy(true)
             api.del(`/courses/${course.id}`).then(
-              () => router.dismissTo('/courses'),
+              () => {
+                box?.drop(course.id)
+                setOffline()
+                router.dismissTo('/courses')
+              },
               (err) => {
                 setError(messageOf(err))
                 setBusy(false)

@@ -3,6 +3,7 @@ import { Alert, Linking, Pressable, View } from 'react-native'
 import { api, messageOf } from '@/lib/api'
 import { useColors } from '@/lib/theme'
 import type { CourseFile, FileMap } from '@/lib/types'
+import { useOffline } from '@/lib/offline'
 import { mapNote, needsCheck, pickNotes, sendNote, type Picked } from '@/lib/upload'
 import { useLoad } from '@/lib/use-load'
 import { Button, Card, Icon, Notice, T } from './ui'
@@ -32,6 +33,7 @@ export function CourseNotes({
   onTopicsAdded: () => void
 }) {
   const c = useColors()
+  const { offline } = useOffline()
   const files = useLoad<CourseFile[]>(`/documents?courseId=${courseId}`)
   const [jobs, setJobs] = useState<Job[]>([])
   const [maps, setMaps] = useState<FileMap[]>([])
@@ -131,6 +133,15 @@ export function CourseNotes({
     ])
 
   const list = files.data ?? []
+  if (offline && !jobs.length && !maps.length)
+    return (
+      <View style={{ gap: 2 }}>
+        <T kind="heading">Your notes</T>
+        <T kind="small" tone="muted">
+          Connect to the internet to add or open notes.
+        </T>
+      </View>
+    )
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 2 }}>

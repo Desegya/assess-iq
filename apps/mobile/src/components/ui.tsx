@@ -18,6 +18,7 @@ import {
 } from 'react-native'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useOffline } from '@/lib/offline'
 import { font, useColors, type Colors } from '@/lib/theme'
 
 export type IconName = ComponentProps<typeof Ionicons>['name']
@@ -100,6 +101,7 @@ export function Screen({
           ) : undefined
         }
       >
+        <OfflineNote />
         {children}
       </ScrollView>
       {footer && (
@@ -117,6 +119,23 @@ export function Screen({
         </View>
       )}
     </KeyboardAvoidingView>
+  )
+}
+
+function OfflineNote() {
+  const { offline, pending } = useOffline()
+  const c = useColors()
+  if (!offline) return null
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+    >
+      <Icon name="cloud-offline-outline" size={17} color={c.muted} />
+      <T kind="label" tone="muted" style={{ flex: 1 }}>
+        You’re offline.{pending ? ' What you finish is saved and sent later.' : ''}
+      </T>
+    </View>
   )
 }
 
