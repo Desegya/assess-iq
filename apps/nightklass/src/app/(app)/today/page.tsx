@@ -103,6 +103,11 @@ export default function TodayPage() {
       <PageHeader
         title="Today"
         description="A little focus, one session at a time. Here’s your study plan for today."
+        action={
+          <Link href="/study-plan" className="btn-secondary">
+            View study plan
+          </Link>
+        }
         eyebrow="Your daily plan"
         icon="calendar"
       />

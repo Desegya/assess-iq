@@ -6,6 +6,7 @@ import { useApi } from '@/hooks/use-api'
 import type { Course } from './CourseGrid'
 
 interface Settings {
+  startDay: 'TODAY' | 'TOMORROW'
   courses: { courseId: string; difficulty?: number }[]
   schedulingStyle: 'DAILY' | 'TIMED'
   weeklyHours: number
@@ -52,6 +53,7 @@ export function CourseTimetablePlanner({
   const api = useApi()
   const [settings, setSettings] = useState<Settings>({
     courses: courses.map((course) => ({ courseId: course.id })),
+    startDay: 'TODAY',
     schedulingStyle: 'DAILY',
     weeklyHours: 8,
     maxCoursesPerDay: 2,
@@ -183,10 +185,10 @@ export function CourseTimetablePlanner({
             Updated {new Date(current.updatedAt).toLocaleString()}
           </p>
           <Link
-            href="/today"
+            href="/study-plan"
             className="mt-2 inline-flex min-h-11 items-center font-semibold text-violet-700"
           >
-            See today’s tasks →
+            View saved study plan →
           </Link>
         </details>
       )}
@@ -255,6 +257,14 @@ export function CourseTimetablePlanner({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-sm text-slate-700">
+              Start plan
+              <select value={settings.startDay} onChange={(event) => change({ startDay: event.target.value as Settings['startDay'] })} className="input-base mt-1">
+                <option value="TODAY">Today</option>
+                <option value="TOMORROW">Tomorrow</option>
+              </select>
+              <span className="mt-1 block text-xs text-slate-500">Uses your selected study days. Timed sessions use only time still available today. Existing tasks for today are kept.</span>
+            </label>
             <label className="text-sm text-slate-700">
               Plan style
               <select
@@ -411,10 +421,10 @@ export function CourseTimetablePlanner({
           className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800"
         >
           Your combined timetable is ready.{' '}
-          <Link href="/today" className="font-semibold underline">
-            Open Today
+          <Link href="/study-plan" className="font-semibold underline">
+            View study plan
           </Link>{' '}
-          to track tasks. The new schedule starts tomorrow.
+          to see your full schedule, including your first study day.
         </div>
       )}
 
@@ -488,7 +498,7 @@ export function CourseTimetablePlanner({
             </div>
           </details>
           <p className="text-xs text-slate-500">
-            Applying replaces future plans for the selected courses. Other courses’ commitments stay
+            Applying replaces plans from your chosen start day for the selected courses. Today’s existing tasks are kept. Other courses’ commitments stay
             reserved. We check your latest progress again when applying. Difficulty estimates use
             topic workload; ratings and measured quiz results help refine them.
           </p>

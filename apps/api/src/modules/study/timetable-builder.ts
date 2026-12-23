@@ -60,6 +60,7 @@ export interface TimetableLimits {
   schedulingStyle: 'DAILY' | 'TIMED'
   startTime: string
   endTime: string
+  notBefore?: { date: string; time: string }
 }
 
 // Allocate all courses together. Fixed reservations, committed study and each day's variety/effort limits
@@ -135,15 +136,19 @@ export function buildTimetableSlots(
           )
         if (!candidates.length) continue
         const course = candidates[0]!
+        const windowStart = limits.notBefore?.date === dayKey(day.date)
+          ? clock(Math.max(minute(limits.startTime), Math.ceil((minute(limits.notBefore.time) + 1) / 15) * 15))
+          : limits.startTime
+        if (limits.schedulingStyle === 'TIMED' && windowStart >= limits.endTime) continue
         const window =
           limits.schedulingStyle === 'TIMED'
             ? freeSlots(
                 [
                   {
                     date: day.date,
-                    startTime: limits.startTime,
+                    startTime: windowStart,
                     endTime: limits.endTime,
-                    capacityMinutes: minute(limits.endTime) - minute(limits.startTime),
+                    capacityMinutes: minute(limits.endTime) - minute(windowStart),
                   },
                 ],
                 day.busy,

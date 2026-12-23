@@ -62,6 +62,9 @@ export default function CoursesPage() {
         icon="book"
         action={
           <div className="flex flex-wrap gap-2">
+            <Link href="/study-plan" className="btn-secondary">
+              View study plan
+            </Link>
             <button
               type="button"
               disabled={!courses?.length}

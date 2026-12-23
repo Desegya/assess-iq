@@ -31,6 +31,8 @@ export class TimetableDto {
   @Type(() => TimetableCourseDto)
   courses!: TimetableCourseDto[]
 
+  @IsOptional() @IsIn(['TODAY', 'TOMORROW']) startDay?: 'TODAY' | 'TOMORROW'
+
   @IsIn(['DAILY', 'TIMED']) schedulingStyle!: 'DAILY' | 'TIMED'
   @IsNumber() @Min(0.5) @Max(21) weeklyHours!: number
   @IsInt() @Min(1) @Max(6) maxCoursesPerDay!: number

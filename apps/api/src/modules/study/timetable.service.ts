@@ -43,7 +43,8 @@ export class TimetableService {
     ends?: Map<string, Date>,
   ) {
     const today = localDay(settings.timeZone)
-    const earliest = new Date(+today + DAY)
+    // Adaptations keep today's commitments; new plans default to starting today.
+    const earliest = new Date(+today + (ends || settings.startDay === 'TOMORROW' ? DAY : 0))
     const from = anchor ?? earliest
     const end = ends
       ? new Date(Math.max(...[...ends.values()].map((date) => +date)))
@@ -97,7 +98,7 @@ export class TimetableService {
             courseId: { in: ids },
             studyPlan: { status: 'ACTIVE' },
             status: 'NOT_STARTED',
-            scheduledDate: { gte: today, lt: earliest },
+            scheduledDate: { gte: today, lt: new Date(+today + DAY) },
           },
         ],
       },
@@ -122,6 +123,10 @@ export class TimetableService {
         schedulingStyle: settings.schedulingStyle,
         startTime,
         endTime,
+        notBefore: {
+          date: dateKey(today),
+          time: new Intl.DateTimeFormat('en-GB', { timeZone: settings.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
+        },
       },
       busy,
       busy.filter((session) => ids.includes(session.courseId)),
@@ -276,8 +281,7 @@ export class TimetableService {
               },
             },
           })
-          // Today is already a commitment. Keep its task IDs, completion and ratings visible under
-          // the replacement plan; only tomorrow onwards receives the new timetable.
+          // Keep today’s existing task IDs, completion and ratings under the replacement.
           await tx.studySession.updateMany({
             where: {
               studentId: user.id,
@@ -285,7 +289,7 @@ export class TimetableService {
               studyPlanId: {
                 in: previous.filter((old) => old.courseId === plan.courseId).map((old) => old.id),
               },
-              scheduledDate: { gte: new Date(+prepared.earliest - DAY), lt: prepared.earliest },
+              scheduledDate: { gte: localDay(settings.timeZone), lt: new Date(+localDay(settings.timeZone) + DAY) },
               status: { in: ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'] },
             },
             data: { studyPlanId: replacement.id },
