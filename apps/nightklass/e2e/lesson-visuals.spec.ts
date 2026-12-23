@@ -430,6 +430,26 @@ test('focus mode hides navigation and lesson extras without losing feedback when
   await expect(feedback).toBeVisible()
 })
 
+test('opening the quiz on a slow connection shows progress straight away', async ({ page }) => {
+  await page.route('**/study/topics/feedback-topic/quiz/history', (route) =>
+    route.fulfill({ json: { recommendedDifficulty: 'MEDIUM', attempts: [] } }),
+  )
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  let requests = 0
+  await page.route(/\/topics\/feedback-topic\/quiz(\?|$)/, async (route) => {
+    requests += 1
+    await held
+    await route.continue()
+  })
+  await openFeedbackLesson(page)
+  await page.getByRole('link', { name: 'Quiz me on this', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Opening quiz…', exact: true })).toBeVisible()
+  await expect.poll(() => requests).toBeGreaterThan(0)
+  release()
+  await expect(page.getByRole('heading', { name: 'See what you know.' })).toBeVisible()
+})
+
 test('focus mode follows browser fullscreen changes and preserves quiz choices', async ({
   page,
 }) => {

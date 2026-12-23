@@ -11,6 +11,7 @@ import {
 } from 'react'
 import Link from 'next/link'
 import ReactMarkdown, { type Components } from 'react-markdown'
+import { PendingLabel } from '@/components/product/PendingLabel'
 import { StudyQuestions } from '@/components/product/StudyQuestions'
 import { SourceReader, type LessonSource } from '@/components/product/SourceReader'
 import type { LessonVisual as Visual } from '@assessiq/types'
@@ -583,9 +584,12 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            <Link href={`/topics/${id}/quiz`} className="btn-primary">
-              <Icon name="target" />
-              Quiz me on this
+            {/* Fetched while the student reads, so the quiz opens at once even on a weak connection */}
+            <Link href={`/topics/${id}/quiz`} prefetch className="btn-primary">
+              <PendingLabel pending="Opening quiz…">
+                <Icon name="target" />
+                Quiz me on this
+              </PendingLabel>
             </Link>
             <button
               data-focus-distraction
