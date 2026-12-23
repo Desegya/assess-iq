@@ -181,6 +181,14 @@ export default function Home() {
           {courses.data.slice(0, 3).map((course) => (
             <CourseCard key={course.id} course={course} progress={byCourse.get(course.id)} />
           ))}
+          {profile.data?.studyPathway !== 'EXAM_PREPARATION' && (
+            <Button
+              label="My grades and GPA"
+              icon="stats-chart-outline"
+              kind="secondary"
+              onPress={() => router.push('/gpa')}
+            />
+          )}
         </>
       )}
       {profile.data?.studyPathway === 'EXAM_PREPARATION' && (

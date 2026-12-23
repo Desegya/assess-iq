@@ -100,9 +100,14 @@ export interface Lesson {
     examQuestions: { question: string; type: string }[]
   }
 }
+export interface Speech {
+  blocks: { id: string; title: string; sentences: string[] }[]
+  voice: { available: boolean; premium: boolean; remainingChars: number; readyBlocks: string[] }
+}
 export interface LessonResponse {
   topic: { id: string; name: string; courseId: string; courseTitle: string; subtopics: string[] }
   hasMaterial: boolean
+  versions?: { id: string; version: number; mode: LessonMode; createdAt: string }[]
   lesson: Lesson | null
 }
 export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD'
@@ -239,4 +244,22 @@ export interface CourseContents {
   }[]
   explainers: { id: string; lessonId: string; sectionIndex: number; visual: LessonVisual }[]
   generatedAt: string
+}
+export interface GradeEntry {
+  id: string
+  level: number
+  semester: Semester
+  courseTitle: string
+  creditUnits: number
+  grade: string
+  scale: 'FIVE' | 'FOUR'
+  gradePoint: number
+}
+export interface AskedQuestion {
+  id: string
+  question: string
+  selectedText: string | null
+  answer: string
+  createdAt: string
+  topic: Named | null
 }

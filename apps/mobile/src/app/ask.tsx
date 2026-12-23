@@ -10,6 +10,7 @@ import {
 import { useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Rich } from '@/components/Rich'
+import { Earlier } from '@/components/Earlier'
 import { Button, Loading, Notice, T } from '@/components/ui'
 import { api, messageOf } from '@/lib/api'
 import { font, useColors } from '@/lib/theme'
@@ -89,6 +90,7 @@ export default function Ask() {
             <T tone="muted">
               {about ? `Ask anything about ${about}.` : 'Ask anything about this course.'}
             </T>
+            <Earlier courseId={courseId} topicId={topicId} />
           </>
         )}
         {messages.map((m, i) =>
