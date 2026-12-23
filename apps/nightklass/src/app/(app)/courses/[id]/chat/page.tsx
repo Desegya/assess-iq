@@ -1,6 +1,7 @@
 'use client'
 
 import { MathText } from '@/components/product/MathText'
+import { ChatMarkdown } from '@/components/product/ChatMarkdown'
 import { QuestionHistory } from '@/components/product/QuestionHistory'
 import { useEffect, useRef, useState, use as usePromise } from 'react'
 import Link from 'next/link'
@@ -152,9 +153,13 @@ export default function CourseChatPage({ params }: { params: Promise<{ id: strin
                   From general knowledge, not your notes
                 </p>
               )}
-              <p className="whitespace-pre-wrap break-words leading-relaxed">
-                <MathText>{m.content}</MathText>
-              </p>
+              {m.role === 'assistant' ? (
+                <ChatMarkdown>{m.content}</ChatMarkdown>
+              ) : (
+                <p className="break-words leading-relaxed">
+                  <MathText>{m.content}</MathText>
+                </p>
+              )}
             </div>
           </div>
         ))}

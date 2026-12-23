@@ -246,6 +246,33 @@ test('Enter sends a question and Shift+Enter adds a line, except on touch keyboa
   await check(page.getByRole('textbox', { name: 'Ask a question about your course' }))
 })
 
+test('comparison tables in answers and lessons are laid out as tables', async ({ page }) => {
+  const reply =
+    'Classification = choose a class\n\n| Task | Output type | Example |\n|---|---|---|\n| Classification | Discrete label ($0$ or $1$) | spam / not spam |\n| Regression | Continuous value, ~5 digits | house price |'
+  await page.route('**/study/courses/course/chat', (route) =>
+    route.fulfill({ json: { source: 'lesson', reply } }),
+  )
+  await openFeedbackLesson(page)
+  await page.getByRole('button', { name: 'Ask about this topic', exact: true }).click()
+  for (const [path, name] of [
+    ['', 'Your question'],
+    ['/courses/course/chat', 'Ask a question about your course'],
+  ]) {
+    if (path) await page.goto(path)
+    await page.getByRole('textbox', { name }).fill('Compare them')
+    await page.getByRole('button', { name: /^(Ask|Send message)$/ }).click()
+    const table = page.getByRole('table')
+    await expect(table.getByRole('columnheader')).toHaveText(['Task', 'Output type', 'Example'])
+    await expect(table.getByRole('row')).toHaveCount(3)
+    await expect(table.getByRole('cell', { name: 'house price' })).toBeVisible()
+    await expect(page.getByText('|---|')).toHaveCount(0)
+    await page.screenshot({ path: test.info().outputPath(path ? 'table-course.png' : 'table.png') })
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
+})
+
 test('questions about cited notes open inside the reference reader without closing the material', async ({
   page,
 }) => {

@@ -1,8 +1,16 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, use as usePromise } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  use as usePromise,
+} from 'react'
 import Link from 'next/link'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import { StudyQuestions } from '@/components/product/StudyQuestions'
 import { SourceReader, type LessonSource } from '@/components/product/SourceReader'
 import type { LessonVisual as Visual } from '@assessiq/types'
@@ -10,6 +18,7 @@ import { LessonVisual } from '@/components/product/LessonVisual'
 import { MathText } from '@/components/product/MathText'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
+import { gfm, tableComponents } from '@/components/product/markdown-table'
 import { Icon } from '@/components/product/Icon'
 import { StudyArtwork } from '@/components/product/StudyArtwork'
 import { useApi } from '@/hooks/use-api'
@@ -86,54 +95,60 @@ function withCitationLinks(text: string) {
   return text.replace(/\[(S\d+)\]/g, '[$1](#source-$1)')
 }
 
-function Md({
-  children,
-  onCitation: openSource,
-}: {
-  children: string
-  onCitation?: (marker: string, triggerId: string) => void
-}) {
-  const citationScope = useId()
+type OpenSource = (marker: string, triggerId: string) => void
+const CitationContext = createContext<{ scope: string; open?: OpenSource }>({ scope: '' })
+
+const LessonLink: Components['a'] = ({ href, children: label, node }) => {
+  const { scope, open } = useContext(CitationContext)
+  return href?.startsWith('#source-') ? (
+    <a
+      href={href}
+      id={`${scope}-${node?.position?.start.offset ?? href}`}
+      onClick={(event) => {
+        if (open) {
+          event.preventDefault()
+          open(href.slice('#source-'.length), event.currentTarget.id)
+        }
+      }}
+      aria-label={`Read reference ${href.slice('#source-'.length)}`}
+      className="inline-flex min-h-8 min-w-8 items-center justify-center align-middle text-xs font-bold text-emerald-700 bg-emerald-50 rounded px-1 mx-0.5 no-underline hover:bg-emerald-100"
+    >
+      {label}
+    </a>
+  ) : (
+    <a href={href} className="text-violet-600 underline" target="_blank" rel="noreferrer">
+      {label}
+    </a>
+  )
+}
+
+// Defined once: new component functions on each render would rebuild every paragraph and wipe the
+// student's text selection whenever anything else on the page updates.
+const LESSON_COMPONENTS: Components = {
+  ...tableComponents,
+  p: (props) => <p className="mb-3 last:mb-0" {...props} />,
+  ul: (props) => <ul className="list-disc pl-5 mb-3 space-y-1" {...props} />,
+  ol: (props) => <ol className="list-decimal pl-5 mb-3 space-y-1" {...props} />,
+  strong: (props) => <strong className="font-semibold text-slate-900" {...props} />,
+  h3: (props) => <h4 className="font-semibold text-slate-900 mt-3 mb-1" {...props} />,
+  code: (props) => <code className="bg-slate-100 rounded px-1 py-0.5 text-[13px]" {...props} />,
+  a: LessonLink,
+}
+
+function Md({ children, onCitation }: { children: string; onCitation?: OpenSource }) {
+  const scope = useId()
   return (
-    <div className="reading-text study-prose">
-      <ReactMarkdown
-        remarkPlugins={[remarkMath]}
-        rehypePlugins={[[rehypeKatex, { throwOnError: false, trust: false, strict: 'ignore' }]]}
-        components={{
-          p: (props) => <p className="mb-3 last:mb-0" {...props} />,
-          ul: (props) => <ul className="list-disc pl-5 mb-3 space-y-1" {...props} />,
-          ol: (props) => <ol className="list-decimal pl-5 mb-3 space-y-1" {...props} />,
-          strong: (props) => <strong className="font-semibold text-slate-900" {...props} />,
-          h3: (props) => <h4 className="font-semibold text-slate-900 mt-3 mb-1" {...props} />,
-          code: (props) => (
-            <code className="bg-slate-100 rounded px-1 py-0.5 text-[13px]" {...props} />
-          ),
-          a: ({ href, children: label, node }) =>
-            href?.startsWith('#source-') ? (
-              <a
-                href={href}
-                id={`${citationScope}-${node?.position?.start.offset ?? href}`}
-                onClick={(event) => {
-                  if (openSource) {
-                    event.preventDefault()
-                    openSource(href.slice('#source-'.length), event.currentTarget.id)
-                  }
-                }}
-                aria-label={`Read reference ${href.slice('#source-'.length)}`}
-                className="inline-flex min-h-8 min-w-8 items-center justify-center align-middle text-xs font-bold text-emerald-700 bg-emerald-50 rounded px-1 mx-0.5 no-underline hover:bg-emerald-100"
-              >
-                {label}
-              </a>
-            ) : (
-              <a href={href} className="text-violet-600 underline" target="_blank" rel="noreferrer">
-                {label}
-              </a>
-            ),
-        }}
-      >
-        {withCitationLinks(children)}
-      </ReactMarkdown>
-    </div>
+    <CitationContext.Provider value={{ scope, open: onCitation }}>
+      <div className="reading-text study-prose">
+        <ReactMarkdown
+          remarkPlugins={[remarkMath, gfm]}
+          rehypePlugins={[[rehypeKatex, { throwOnError: false, trust: false, strict: 'ignore' }]]}
+          components={LESSON_COMPONENTS}
+        >
+          {withCitationLinks(children)}
+        </ReactMarkdown>
+      </div>
+    </CitationContext.Provider>
   )
 }
 
