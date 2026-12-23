@@ -1,6 +1,7 @@
 import { IsEmail, IsIn, IsOptional, IsString, MinLength, MaxLength } from 'class-validator'
 import { PRODUCT_APPS, ProductApp } from '../../email/email.service'
 import { ApiProperty } from '@nestjs/swagger'
+import { SESSION_CLIENTS, type SessionClient } from './login.dto'
 
 /** Must match PRIVACY_NOTICE_VERSION in apps/nightklass/src/lib/privacy.ts. */
 export const PRIVACY_NOTICE_VERSION = '2026-10-23'
@@ -30,4 +31,8 @@ export class RegisterStudentDto {
   @IsOptional()
   @IsIn(PRODUCT_APPS)
   app?: ProductApp
+
+  @IsOptional()
+  @IsIn(SESSION_CLIENTS)
+  client?: SessionClient
 }

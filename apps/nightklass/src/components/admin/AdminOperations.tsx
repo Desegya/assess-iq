@@ -57,6 +57,8 @@ const LABELS: Record<string, string> = {
   'voice.paused': 'Pause the Nigerian voice (read-aloud falls back to the phone voice)',
   'voice.premiumMonthlyChars': 'Nigerian voice per premium learner per month (characters; ~1,000 = 1 min)',
   'voice.freeMonthlyChars': 'Nigerian voice taster per free learner per month (characters)',
+  'app.minimumBuildAndroid': 'Oldest Android app build allowed (0 = all; older ones must update)',
+  'app.minimumBuildIos': 'Oldest iPhone app build allowed (0 = all; older ones must update)',
   'voice.globalMonthlyChars': 'Nigerian voice for everyone per month (characters; protects YarnGPT credits)',
 }
 const ATTENTION: Record<string, string> = {

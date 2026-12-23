@@ -11,7 +11,7 @@ import { randomUUID } from 'crypto'
 import { PrismaService } from '../prisma/prisma.service'
 import { RuntimeSettingsService } from '../operations/runtime-settings.service'
 import { activePassWhere } from '../billing/premium'
-import { FEATURES, Feature, Limits, validateLimits, windowStart } from './features'
+import { FEATURES, Feature, Limits, storedLimits, validateLimits, windowStart } from './features'
 
 type DB = Prisma.TransactionClient
 @Injectable()
@@ -27,6 +27,7 @@ export class EntitlementsService {
     limits.voiceChars = await this.settings.get<number>(
       tier === 'PREMIUM' ? 'voice.premiumMonthlyChars' : 'voice.freeMonthlyChars',
     )
+    limits.offlineCourses = tier === 'PREMIUM' ? null : 1
     limits.visuals =
       tier === 'PREMIUM' || (await this.settings.get<string>('premium.lessonVisuals')) === 'all'
         ? null
@@ -38,7 +39,9 @@ export class EntitlementsService {
     return {
       tier,
       version: row?.version ?? 0,
-      limits: row ? validateLimits(row.limits) : await this.defaults(tier),
+      limits: row
+        ? storedLimits(row.limits, await this.defaults(tier))
+        : await this.defaults(tier),
     }
   }
   async resolve(userId: string, db: DB = this.prisma) {
@@ -47,7 +50,9 @@ export class EntitlementsService {
       orderBy: { startsAt: 'desc' },
     })
     const policy = await this.policy(pass ? 'PREMIUM' : 'FREE', db)
-    const limits = pass?.benefits ? validateLimits(pass.benefits) : { ...policy.limits }
+    const limits = pass?.benefits
+      ? storedLimits(pass.benefits, await this.defaults('PREMIUM'))
+      : { ...policy.limits }
     if (
       !pass &&
       policy.version === 0 &&
@@ -245,7 +250,7 @@ export class EntitlementsService {
   }
   async overview(userId: string) {
     const policy = await this.resolve(userId)
-    const [courses, subjects, documents] = await Promise.all([
+    const [courses, subjects, documents, offlineCourses] = await Promise.all([
       this.prisma.course.count({ where: { ownerId: userId, examSubjectKey: null } }),
       this.prisma.course.count({ where: { ownerId: userId, examSubjectKey: { not: null } } }),
       this.prisma.document.aggregate({
@@ -253,6 +258,7 @@ export class EntitlementsService {
         _sum: { fileSizeBytes: true },
         _count: true,
       }),
+      this.prisma.offlineCourse.count({ where: { userId } }),
     ])
     const usage = await this.prisma.featureUsage.groupBy({
       by: ['feature'],
@@ -270,6 +276,7 @@ export class EntitlementsService {
     const used: Record<string, number> = {
       courses,
       subjects,
+      offlineCourses,
       documents: documents._count,
       storageBytes: documents._sum.fileSizeBytes ?? 0,
       voiceChars: voice._sum.chars ?? 0,

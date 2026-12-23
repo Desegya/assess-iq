@@ -43,6 +43,9 @@ export const SETTINGS = {
   'voice.premiumMonthlyChars': { env: 'VOICE_PREMIUM_MONTHLY_CHARS', type: 'number', default: 15_000, min: 0, max: 10_000_000 },
   'voice.freeMonthlyChars': { env: 'VOICE_FREE_MONTHLY_CHARS', type: 'number', default: 1500, min: 0, max: 10_000_000 },
   'voice.globalMonthlyChars': { env: 'VOICE_GLOBAL_MONTHLY_CHARS', type: 'number', default: 60_000, min: 0, max: 100_000_000 },
+  // Oldest app builds still allowed to connect. 0 allows all; older ones are asked to update.
+  'app.minimumBuildAndroid': { env: 'APP_MINIMUM_BUILD_ANDROID', type: 'number', default: 0, min: 0, max: 1_000_000 },
+  'app.minimumBuildIos': { env: 'APP_MINIMUM_BUILD_IOS', type: 'number', default: 0, min: 0, max: 1_000_000 },
 } as const
 
 export type SettingKey = keyof typeof SETTINGS
@@ -61,7 +64,7 @@ export function parseSetting(key: SettingKey, raw: unknown): SettingValue {
     if (raw === 'false' || raw === '0') return false
   } else if (spec.type === 'number') {
     const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : NaN
-    const integral = key.endsWith('Days') || key.endsWith('Requests') || key.endsWith('Chars')
+    const integral = key.endsWith('Days') || key.endsWith('Requests') || key.endsWith('Chars') || key.startsWith('app.minimumBuild')
     if (Number.isFinite(n) && (!integral || Number.isSafeInteger(n)) && n >= spec.min! && n <= spec.max!) return n
   } else if (typeof raw === 'string' && spec.values!.includes(raw)) return raw
   throw new BadRequestException(`Invalid value for ${key}`)

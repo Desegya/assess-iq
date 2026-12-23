@@ -54,7 +54,7 @@ export class AuthController {
   @AnonymousCredentialThrottle(1500)
   @ApiOperation({ summary: 'Get a new access token using refresh token' })
   refresh(@Body() dto: RefreshTokenDto) {
-    return this.authService.refresh(dto.refreshToken)
+    return this.authService.refresh(dto.refreshToken, dto.requestId)
   }
 
   @Post('logout')

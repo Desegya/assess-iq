@@ -73,7 +73,7 @@ export class LessonVisualsService {
         }
         const storageKey = `lesson-visuals/${context.relatedEntityId}/${randomUUID()}.png`
         await this.storage.uploadBuffer(storageKey, image, 'image/png')
-        visuals.push({ ...visual, storageKey })
+        visuals.push({ ...visual, storageKey, bytes: image.length })
         if (reservation) await this.entitlements!.finish(reservation.id, true)
       } catch (err) {
         if (reservation) await this.entitlements!.finish(reservation.id, false)

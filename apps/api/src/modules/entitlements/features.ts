@@ -7,6 +7,7 @@ export const FEATURES = {
   documentsPerCourse: { label: 'Files per course', unit: 'files', period: 'capacity' },
   storageBytes: { label: 'Total material storage', unit: 'bytes', period: 'capacity' },
   uploadBytes: { label: 'Maximum file size', unit: 'bytes', period: 'capacity' },
+  offlineCourses: { label: 'Courses saved on the phone', unit: 'courses', period: 'capacity' },
   lessons: { label: 'Generated lessons and notes', unit: 'generations', period: 'day' },
   quizzes: { label: 'Generated quizzes', unit: 'generations', period: 'day' },
   flashcards: { label: 'Generated flashcard sets', unit: 'generations', period: 'day' },
@@ -40,6 +41,13 @@ export function validateLimits(value: unknown): Limits {
       throw new BadRequestException('Maximum file size must be at most 20 MB')
   }
   return limits as Limits
+}
+/**
+ * Limits saved before a feature existed (published plans, paid passes) have no entry for it.
+ * Fill the gap with the current default, so adding a feature never breaks someone's plan.
+ */
+export function storedLimits(value: unknown, defaults: Limits): Limits {
+  return validateLimits({ ...defaults, ...(value as object) })
 }
 export function windowStart(feature: Feature, now = new Date()) {
   return new Date(

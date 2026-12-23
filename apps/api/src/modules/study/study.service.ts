@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common'
 import { ExamCalendarService } from '../exam-calendar/exam-calendar.service'
 import { PrismaService } from '../prisma/prisma.service'
+import type { Flashcard, Prisma, StudySession } from '@assessiq/db'
 import { CoursesService } from '../courses/courses.service'
 import { TopicsService } from '../topics/topics.service'
 import { RetrievalService } from '../learning/retrieval.service'
@@ -35,11 +36,15 @@ import { SuggestCoursesDto } from './dto/suggest-courses.dto'
 
 const WEAK_TOPIC_THRESHOLD = 60
 
+type Db = PrismaService | Prisma.TransactionClient
+export const lessonTag = (lessonId: string) => `lesson:${lessonId}`
+
 const RATING_QUALITY: Record<FlashcardRating, number> = { again: 2, hard: 3, good: 4, easy: 5 }
 
 function applySm2(
   card: { repetitions: number; easeFactor: number; intervalDays: number },
   quality: number,
+  at = new Date(),
 ): { repetitions: number; easeFactor: number; intervalDays: number; dueDate: Date } {
   let repetitions = card.repetitions
   let intervalDays = card.intervalDays
@@ -56,7 +61,7 @@ function applySm2(
 
   const easeFactor = Math.max(1.3, card.easeFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)))
 
-  const dueDate = new Date()
+  const dueDate = new Date(at)
   dueDate.setUTCDate(dueDate.getUTCDate() + intervalDays)
 
   return { repetitions, easeFactor, intervalDays, dueDate }
@@ -313,27 +318,40 @@ export class StudyService {
     if (!session || session.studentId !== user.id) throw new NotFoundException('Session not found')
     if (session.status === 'COMPLETED') return session
 
-    const updated = await this.prisma.studySession.update({
-      where: { id },
+    const updated = await this.saveCompletion(this.prisma, session, dto, new Date())
+    await this.adjustAfterSession(session.courseId, user)
+    return updated
+  }
+
+  async saveCompletion(
+    db: Db,
+    session: Pick<StudySession, 'id' | 'studentId' | 'topicId' | 'estimatedMinutes'>,
+    dto: CompleteSessionDto,
+    at: Date,
+  ) {
+    const updated = await db.studySession.update({
+      where: { id: session.id },
       data: {
         status: 'COMPLETED',
         actualMinutes: dto.actualMinutes ?? session.estimatedMinutes,
         confidenceRating: dto.confidenceRating,
-        completedAt: new Date(),
+        completedAt: at,
       },
     })
 
     if (session.topicId) {
       // Only touch an existing mastery record — don't create one from mere study time.
       // Mastery is only meaningful once a quiz has produced a real score (see submitQuiz).
-      await this.prisma.topicMastery.updateMany({
-        where: { studentId: user.id, topicId: session.topicId },
-        data: { lastAssessedAt: new Date() },
+      await db.topicMastery.updateMany({
+        where: { studentId: session.studentId, topicId: session.topicId, OR: [{ lastAssessedAt: null }, { lastAssessedAt: { lt: at } }] },
+        data: { lastAssessedAt: at },
       })
     }
-
-    await this.timetables?.afterStudy(session.courseId, user, 'Updated after a completed study task and confidence feedback').catch(error => this.logger.warn(`Timetable adjustment postponed: ${String(error)}`))
     return updated
+  }
+
+  async adjustAfterSession(courseId: string, user: AuthUser) {
+    await this.timetables?.afterStudy(courseId, user, 'Updated after a completed study task and confidence feedback').catch(error => this.logger.warn(`Timetable adjustment postponed: ${String(error)}`))
   }
 
   // Re-plans everything from today: missed sessions, quiz results, confidence, outline edits and exam proximity.
@@ -475,7 +493,7 @@ export class StudyService {
   }
 
   // Small, immediate adjustments after a quiz (a full re-plan happens on adaptPlan)
-  private async adjustPlanAfterQuiz(topicId: string, courseId: string, scorePercent: number, user: AuthUser) {
+  async adjustPlanAfterQuiz(topicId: string, courseId: string, scorePercent: number, user: AuthUser) {
     const plan = await this.prisma.studyPlan.findFirst({
       where: { studentId: user.id, courseId, status: 'ACTIVE' },
       include: { sessions: { where: { topicId, status: 'NOT_STARTED' } } },
@@ -519,14 +537,15 @@ export class StudyService {
 
   // ─── Self-quizzes ─────────────────────────────────────────────────────────
 
-  /** What the topic's current lesson teaches, or '' when there is no lesson yet. */
-  private async latestLessonText(topicId: string) {
+  /** What the topic's current lesson teaches, or null when there is no lesson yet. */
+  private async latestLesson(topicId: string) {
     const lesson = await this.prisma.topicLesson.findFirst({
       where: { topicId },
       orderBy: { version: 'desc' },
-      select: { content: true },
+      select: { id: true, content: true },
     })
-    return lesson ? taughtText(lesson.content) : ''
+    const text = lesson ? taughtText(lesson.content) : ''
+    return lesson && text ? { id: lesson.id, text } : null
   }
 
   async generateQuiz(topicId: string, dto: GenerateQuizDto, user: AuthUser) {
@@ -540,14 +559,14 @@ export class StudyService {
 
     const course = await this.prisma.course.findUniqueOrThrow({ where: { id: topic.courseId } })
     // Once there is a lesson, test only what it taught. Otherwise ground in the student's most relevant material.
-    const lesson = await this.latestLessonText(topicId)
+    const lesson = await this.latestLesson(topicId)
     const query = [topic.name, topic.description, ...topic.subTopics.map(t => t.name)].filter(Boolean).join('. ')
     const passages = lesson ? [] : await this.retrieval.retrieve(topic.courseId, query, user, {
       k: 8,
       topicIds: [topic.id, ...topic.subTopics.map(t => t.id)],
     })
     const doc = passages[0] ? { id: passages[0].documentId } : null
-    const sourceText = lesson || (passages.length
+    const sourceText = lesson?.text ?? (passages.length
       ? passages.map(p => p.text).join('\n\n')
       : `${describeCourse(course)}\nTopic: ${topic.name}${topic.description ? ` — ${topic.description}` : ''}${
           topic.subTopics.length ? `\nSubtopics: ${topic.subTopics.map(t => t.name).join('; ')}` : ''
@@ -616,7 +635,8 @@ export class StudyService {
             marks: defaultMarks(q.type as QuestionType, q.marks),
             status: 'APPROVED', // self-quizzes are student-initiated and formative — no teacher review needed
             isAiGenerated,
-            tags: isAiGenerated ? ['nightklass-self-quiz'] : ['nightklass-self-quiz', 'fallback'],
+            // The lesson tag lets a phone download the quiz that belongs to the lesson version it holds
+            tags: ['nightklass-self-quiz', ...(isAiGenerated ? [] : ['fallback']), ...(lesson ? [lessonTag(lesson.id)] : [])],
           },
         }),
       ),
@@ -700,31 +720,11 @@ export class StudyService {
     let attemptId: string | null = null
 
     if (scorePercent !== null) {
-      const existing = await this.prisma.topicMastery.findUnique({
-        where: { studentId_topicId: { studentId: user.id, topicId } },
-      })
-      // Recent quizzes count more than older ones
-      const newAverage =
-        existing?.quizAverage != null ? Math.round(0.6 * scorePercent + 0.4 * existing.quizAverage) : scorePercent
-
-      await this.prisma.topicMastery.upsert({
-        where: { studentId_topicId: { studentId: user.id, topicId } },
-        create: { studentId: user.id, topicId, quizAverage: newAverage, masteryScore: newAverage, revisionCount: 1, lastAssessedAt: new Date() },
-        update: { quizAverage: newAverage, masteryScore: newAverage, revisionCount: { increment: 1 }, lastAssessedAt: new Date() },
-      })
-
-      const attempt = await this.prisma.selfQuizAttempt.create({
-        data: {
-          studentId: user.id,
-          topicId,
-          courseId: topic.courseId,
-          difficulty: questions[0]!.difficulty,
-          scorePercent,
-          questionCount: questions.length,
-          results: results as object[],
-        },
-      })
-      attemptId = attempt.id
+      attemptId = await this.saveQuizAttempt(
+        this.prisma,
+        { studentId: user.id, topicId, courseId: topic.courseId, difficulty: questions[0]!.difficulty, scorePercent, questionCount: questions.length, results },
+        new Date(),
+      )
       planMessage = await this.adjustPlanAfterQuiz(topicId, topic.courseId, scorePercent, user).catch(err => {
         this.logger.warn(`Plan adjustment after quiz failed: ${String(err)}`)
         return null
@@ -742,6 +742,27 @@ export class StudyService {
       recommendedDifficulty: recommendDifficulty(difficulty, scorePercent),
       planMessage,
     }
+  }
+
+  async saveQuizAttempt(
+    db: Db,
+    { results, ...quiz }: Omit<Prisma.SelfQuizAttemptUncheckedCreateInput, 'results' | 'createdAt'> & { results: object[] },
+    at: Date,
+  ) {
+    const key = { studentId_topicId: { studentId: quiz.studentId, topicId: quiz.topicId } }
+    const existing = await db.topicMastery.findUnique({ where: key })
+    // Recent quizzes count more than older ones
+    const newAverage =
+      existing?.quizAverage != null ? Math.round(0.6 * quiz.scorePercent + 0.4 * existing.quizAverage) : quiz.scorePercent
+    const lastAssessedAt = existing?.lastAssessedAt && existing.lastAssessedAt > at ? existing.lastAssessedAt : at
+
+    await db.topicMastery.upsert({
+      where: key,
+      create: { studentId: quiz.studentId, topicId: quiz.topicId, quizAverage: newAverage, masteryScore: newAverage, revisionCount: 1, lastAssessedAt },
+      update: { quizAverage: newAverage, masteryScore: newAverage, revisionCount: { increment: 1 }, lastAssessedAt },
+    })
+    const attempt = await db.selfQuizAttempt.create({ data: { ...quiz, results: results as Prisma.InputJsonValue[], createdAt: at } })
+    return attempt.id
   }
 
   async getQuizHistory(topicId: string, user: AuthUser) {
@@ -946,13 +967,13 @@ export class StudyService {
 
     const course = await this.prisma.course.findUniqueOrThrow({ where: { id: topic.courseId } })
     // Cards should revise the lesson the student studied; without one, use their most relevant material
-    const lesson = await this.latestLessonText(topicId)
+    const lesson = await this.latestLesson(topicId)
     const passages = lesson ? [] : await this.retrieval.retrieve(topic.courseId, `${topic.name}. ${topic.description ?? ''}`, user, {
       k: 8,
       topicIds: [topic.id],
     })
     const doc = passages[0] ? { id: passages[0].documentId } : null
-    const sourceText = lesson || (passages.length
+    const sourceText = lesson?.text ?? (passages.length
       ? passages.map(p => p.text).join('\n\n')
       : `${describeCourse(course)}\nTopic: ${topic.name}${topic.description ? ` — ${topic.description}` : ''}`)
 
@@ -1033,12 +1054,14 @@ export class StudyService {
     const card = await this.prisma.flashcard.findUnique({ where: { id } })
     if (!card || card.studentId !== user.id) throw new NotFoundException('Flashcard not found')
 
-    const quality = RATING_QUALITY[dto.rating]
-    const { repetitions, easeFactor, intervalDays, dueDate } = applySm2(card, quality)
+    return this.saveReview(this.prisma, card, dto.rating, new Date())
+  }
 
-    return this.prisma.flashcard.update({
-      where: { id },
-      data: { repetitions, easeFactor, intervalDays, dueDate, lastReviewedAt: new Date() },
+  /** Schedules a card from when it was actually reviewed, which for offline study is not now. */
+  saveReview(db: Db, card: Pick<Flashcard, 'id' | 'repetitions' | 'easeFactor' | 'intervalDays'>, rating: FlashcardRating, at: Date) {
+    return db.flashcard.update({
+      where: { id: card.id },
+      data: { ...applySm2(card, RATING_QUALITY[rating], at), lastReviewedAt: at },
     })
   }
 

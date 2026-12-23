@@ -19,6 +19,7 @@ import { AiModule } from './modules/ai/ai.module'
 import { AnalyticsModule } from './modules/analytics/analytics.module'
 import { StudyModule } from './modules/study/study.module'
 import { LearningModule } from './modules/learning/learning.module'
+import { OfflineModule } from './modules/offline/offline.module'
 import { GpaModule } from './modules/gpa/gpa.module'
 import { AdminModule } from './modules/admin/admin.module'
 import { KwikevalAdminModule } from './modules/kwikeval-admin/kwikeval-admin.module'
@@ -65,6 +66,7 @@ import { RuntimeSettingsModule } from './modules/operations/runtime-settings.mod
     AnalyticsModule,
     StudyModule,
     LearningModule,
+    OfflineModule,
     GpaModule,
     AdminModule,
     KwikevalAdminModule,

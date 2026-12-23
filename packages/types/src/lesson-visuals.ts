@@ -7,6 +7,8 @@ export interface LessonVisual {
   alt: string
   steps: { label: string; detail: string }[]
   storageKey?: string
+  /** Picture size, used to tell students how big a download is */
+  bytes?: number
   url?: string
 }
 

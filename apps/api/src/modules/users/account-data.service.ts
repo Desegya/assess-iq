@@ -225,6 +225,8 @@ export class AccountDataService {
         await tx.flashcard.deleteMany({ where: { studentId: id } })
         await tx.topicMastery.deleteMany({ where: { studentId: id } })
         await tx.studyQuestion.deleteMany({ where: { studentId: id } })
+        await tx.studyAction.deleteMany({ where: { userId: id } })
+        await tx.offlineCourse.deleteMany({ where: { userId: id } })
         await tx.studySession.deleteMany({ where: { studentId: id } })
         await tx.studyPlan.deleteMany({ where: { studentId: id } })
         await tx.studyAvailability.deleteMany({ where: { studentId: id } })

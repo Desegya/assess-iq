@@ -302,6 +302,8 @@ model User {
   studyPlans     StudyPlan[]   @relation("StudyPlanStudent")
   studySessions  StudySession[] @relation("StudySessionStudent")
   studyQuestions StudyQuestion[]
+  studyActions     StudyAction[]
+  offlineCourses   OfflineCourse[]
   topicMasteries TopicMastery[] @relation("TopicMasteryStudent")
   gpaEntries     GpaEntry[]    @relation("GpaEntryStudent")
   nightklassAdmin NightklassAdmin?
@@ -335,6 +337,10 @@ model RefreshToken {
   // Defaulted so a previous API version, still serving during a rollout, can keep issuing tokens.
   familyId  String   @default(dbgenerated("(gen_random_uuid())::text"))
   rotatedAt DateTime?
+  // Hash of the request that rotated this token, so a retry after a lost reply is recognised, not treated as theft
+  rotationKey String?
+  // "app" sessions live longer, so studying offline for weeks does not end in a login screen
+  client    String   @default("web")
   expiresAt DateTime
   isRevoked Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -392,6 +398,7 @@ model Course {
   studyPlans     StudyPlan[]
   studySessions  StudySession[]
   studyQuestions StudyQuestion[]
+  offlineCopies    OfflineCourse[]
   flashcards     Flashcard[]
   outlineRevisions OutlineRevision[]
   enrollments    CourseEnrollment[]
@@ -868,6 +875,37 @@ model StudyQuestion {
   @@index([courseId])
   @@index([topicId])
   @@map("study_questions")
+}
+
+// Work done in the mobile app, possibly offline. The unique action ID makes a retried sync harmless.
+model StudyAction {
+  id         String   @id @default(cuid())
+  userId     String
+  actionId   String
+  type       String
+  status     String
+  result     Json?
+  occurredAt DateTime
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, actionId])
+  @@map("study_actions")
+}
+
+// Courses a student keeps on their phone. Counted against the admin-set download limit.
+model OfflineCourse {
+  userId    String
+  courseId  String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, courseId])
+  @@index([courseId])
+  @@map("offline_courses")
 }
 
 model StudySession {

@@ -11,7 +11,7 @@ import { ConfigService } from '@nestjs/config'
 import { hashPassword, needsRehash, verifyPassword } from '../../common/passwords'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { PrismaService } from '../prisma/prisma.service'
-import { LoginDto } from './dto/login.dto'
+import { LoginDto, type SessionClient } from './dto/login.dto'
 import { RegisterOrgDto } from './dto/register-org.dto'
 import { JoinOrgDto } from './dto/join-org.dto'
 import { RegisterStudentDto } from './dto/register-student.dto'
@@ -200,14 +200,14 @@ export class AuthService {
       email: user.email,
       role: user.role as UserRole,
       organizationId: user.organizationId,
-    })
+    }, undefined, dto.client)
 
     return { user: this.sanitizeUser(user), organization: user.organization, ...tokens }
   }
 
   // ─── Refresh ──────────────────────────────────────────────────────────────
 
-  async refresh(rawRefreshToken: string): Promise<TokenPair> {
+  async refresh(rawRefreshToken: string, requestId?: string): Promise<TokenPair> {
     const expired = () => new UnauthorizedException('Session expired. Please log in again.')
     const stored = await this.prisma.refreshToken.findUnique({
       where: { token: hashToken(rawRefreshToken) },
@@ -218,7 +218,8 @@ export class AuthService {
     if (stored.isRevoked) {
       const benignRace =
         stored.rotatedAt && Date.now() - stored.rotatedAt.getTime() < ROTATION_GRACE_MS
-      if (!benignRace) {
+      const lostReply = !!requestId && stored.rotationKey === hashToken(requestId)
+      if (!benignRace && !lostReply) {
         // A rotated token came back: assume it was stolen and end the whole session chain.
         await this.prisma.refreshToken.updateMany({
           where: { familyId: stored.familyId, isRevoked: false },
@@ -243,9 +244,9 @@ export class AuthService {
     if (!stored.isRevoked) {
       const rotated = await this.prisma.refreshToken.updateMany({
         where: { id: stored.id, isRevoked: false },
-        data: { isRevoked: true, rotatedAt: new Date() },
+        data: { isRevoked: true, rotatedAt: new Date(), rotationKey: requestId ? hashToken(requestId) : null },
       })
-      if (!rotated.count) return this.refresh(rawRefreshToken)
+      if (!rotated.count) return this.refresh(rawRefreshToken, requestId)
     }
 
     return this.generateTokenPair(
@@ -256,6 +257,7 @@ export class AuthService {
         organizationId: stored.user.organizationId,
       },
       stored.familyId,
+      stored.client === 'app' ? 'app' : 'web',
     )
   }
 
@@ -356,7 +358,7 @@ export class AuthService {
       email: user.email,
       role: user.role as UserRole,
       organizationId: user.organizationId,
-    })
+    }, undefined, dto.client)
 
     return { user: this.sanitizeUser(user), ...tokens }
   }
@@ -462,7 +464,7 @@ export class AuthService {
 
   // ─── Helpers ──────────────────────────────────────────────────────────────
 
-  private async generateTokenPair(authUser: AuthUser, familyId?: string): Promise<TokenPair> {
+  private async generateTokenPair(authUser: AuthUser, familyId?: string, client: SessionClient = 'web'): Promise<TokenPair> {
     const { sessionVersion } = await this.prisma.user.findUniqueOrThrow({
       where: { id: authUser.id },
       select: { sessionVersion: true },
@@ -476,7 +478,10 @@ export class AuthService {
     }
 
     const jwtExpiresIn = this.config.get<string>('JWT_EXPIRES_IN', '15m')
-    const refreshExpiresIn = this.config.get<string>('JWT_REFRESH_EXPIRES_IN', '7d')
+    const refreshExpiresIn =
+      client === 'app'
+        ? this.config.get<string>('JWT_APP_REFRESH_EXPIRES_IN', '90d')
+        : this.config.get<string>('JWT_REFRESH_EXPIRES_IN', '7d')
 
     const accessToken = this.jwtService.sign(payload, { expiresIn: jwtExpiresIn })
 
@@ -494,7 +499,7 @@ export class AuthService {
 
     const id = randomUUID()
     await this.prisma.refreshToken.create({
-      data: { id, userId: authUser.id, token: hashToken(rawRefreshToken), familyId: familyId ?? id, expiresAt },
+      data: { id, userId: authUser.id, token: hashToken(rawRefreshToken), familyId: familyId ?? id, client, expiresAt },
     })
 
     return { accessToken, refreshToken: rawRefreshToken, expiresIn: accessExpiresIn }
