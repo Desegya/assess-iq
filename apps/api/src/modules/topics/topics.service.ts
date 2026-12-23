@@ -195,8 +195,9 @@ export class TopicsService {
 
     await this.prisma.$transaction(
       dto.topicIds.map((topicId, index) =>
-        this.prisma.topic.update({
-          where: { id: topicId },
+        // The access check covers this course only, so topics from any other are left alone
+        this.prisma.topic.updateMany({
+          where: { id: topicId, courseId },
           data: { order: index },
         }),
       ),
