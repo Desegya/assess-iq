@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestj
 import { ApiOperation, ApiTags, ApiBearerAuth } from '@nestjs/swagger'
 import { AuthService } from './auth.service'
 import { LoginDto } from './dto/login.dto'
+import { SocialSignInDto } from './dto/social-sign-in.dto'
 import { RegisterOrgDto } from './dto/register-org.dto'
 import { JoinOrgDto } from './dto/join-org.dto'
 import { RegisterStudentDto } from './dto/register-student.dto'
@@ -45,6 +46,17 @@ export class AuthController {
   @ApiOperation({ summary: 'Login with email and password' })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto)
+  }
+
+  // One door for signing in and signing up: Google and Apple do not tell us which it is.
+  // Replies 409 with a `code` when it needs the learner's password or agreement first.
+  @Public()
+  @Post('social')
+  @HttpCode(HttpStatus.OK)
+  @AnonymousCredentialThrottle(300)
+  @ApiOperation({ summary: 'Sign in or sign up to NightKlass with Google or Apple' })
+  social(@Body() dto: SocialSignInDto) {
+    return this.authService.socialSignIn(dto)
   }
 
   // Refresh runs on page load and every access-token expiry for every learner on a network.

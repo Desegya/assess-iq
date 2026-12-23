@@ -18,6 +18,8 @@ import { RegisterStudentDto } from './dto/register-student.dto'
 import { RegisterLecturerDto } from './dto/register-lecturer.dto'
 import { AuthUser, UserRole } from '@assessiq/types'
 import { EmailService, ProductApp } from '../email/email.service'
+import { SocialSignInDto } from './dto/social-sign-in.dto'
+import { SocialIdentityService, type SocialPerson } from './social-identity.service'
 import { LoginAttemptLimiter } from './login-attempt-limiter'
 
 export interface TokenPair {
@@ -55,6 +57,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly loginLimiter: LoginAttemptLimiter,
     private readonly email: EmailService,
+    private readonly social: SocialIdentityService,
   ) {}
   private readonly logger = new Logger(AuthService.name)
 
@@ -205,6 +208,138 @@ export class AuthService {
     return { user: this.sanitizeUser(user), organization: user.organization, ...tokens }
   }
 
+  // ─── Google and Apple ─────────────────────────────────────────────────────
+
+  async socialSignIn(dto: SocialSignInDto) {
+    const person = await this.social.verify(dto.provider, dto.idToken)
+    const key = { provider_subject: { provider: person.provider, subject: person.subject } }
+    let link = await this.prisma.userIdentity.findUnique({
+      where: key,
+      include: { user: true },
+    })
+    let created = false
+    if (!link) {
+      try {
+        created = await this.connect(person, dto)
+      } catch (err) {
+        // Two taps at once: the other one made the link
+        if ((err as { code?: string }).code !== 'P2002') throw err
+      }
+      link = await this.prisma.userIdentity.findUnique({ where: key, include: { user: true } })
+      if (!link)
+        throw new ConflictException('Your account changed in another request. Please try again.')
+    }
+    const { user } = link
+    this.assertCanUseSocial(user)
+
+    if (person.provider === 'APPLE' && dto.authorizationCode && !link.revokeToken) {
+      const revokeToken = await this.social.appleRevokeToken(person.client, dto.authorizationCode)
+      if (revokeToken)
+        await this.prisma.userIdentity.update({
+          where: { id: link.id },
+          data: { revokeToken, revokeClient: person.client },
+        })
+    }
+    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+    const tokens = await this.generateTokenPair(
+      {
+        id: user.id,
+        email: user.email,
+        role: user.role as UserRole,
+        organizationId: user.organizationId,
+      },
+      undefined,
+      dto.client,
+    )
+    return { user: this.sanitizeUser(user), created, ...tokens }
+  }
+
+  /** Only a learner's own account. School and lecturer accounts keep their password sign-in. */
+  private assertCanUseSocial(user: {
+    status: string
+    deletedAt: Date | null
+    role: string
+    organizationId: string | null
+  }) {
+    if (user.deletedAt || ['SUSPENDED', 'INACTIVE'].includes(user.status))
+      throw new UnauthorizedException('This account is unavailable. Contact support.')
+    if (user.role !== 'STUDENT' || user.organizationId)
+      throw new ConflictException({
+        code: 'USE_PASSWORD',
+        message: 'This email belongs to a school or lecturer account. Sign in with your password.',
+      })
+  }
+
+  /** Joins this Google or Apple person to an account, making one if needed. True when made. */
+  private async connect(person: SocialPerson, dto: SocialSignInDto): Promise<boolean> {
+    const { provider, subject, email, emailProven } = person
+    const name = provider === 'APPLE' ? 'Apple' : 'Google'
+    if (!email)
+      throw new BadRequestException(
+        `${name} did not share an email address. Allow it, or sign up with your email.`,
+      )
+    const existing = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+    })
+    if (existing) {
+      this.assertCanUseSocial(existing)
+      // Joining on a matching address alone would let someone who registered another person's
+      // email keep a way in. Both sides must have proved it, or the password must be known.
+      if (!(emailProven && existing.emailVerifiedAt)) {
+        if (!dto.password)
+          throw new ConflictException({
+            code: 'PASSWORD_REQUIRED',
+            email: existing.email,
+            message: `You already have a NightKlass account with this email. Enter its password once to connect ${name}.`,
+          })
+        this.loginLimiter.assertAllowed(existing.email)
+        if (!(await verifyPassword(dto.password, existing.passwordHash))) {
+          this.loginLimiter.recordFailure(existing.email)
+          throw new UnauthorizedException('That password is not right.')
+        }
+        this.loginLimiter.reset(existing.email)
+      }
+      await this.prisma.$transaction([
+        this.prisma.userIdentity.create({ data: { userId: existing.id, provider, subject } }),
+        ...(emailProven && !existing.emailVerifiedAt
+          ? [
+              this.prisma.user.update({
+                where: { id: existing.id },
+                data: { emailVerifiedAt: new Date() },
+              }),
+            ]
+          : []),
+      ])
+      return false
+    }
+
+    if (!dto.privacyNoticeVersion)
+      throw new ConflictException({
+        code: 'NEW_ACCOUNT',
+        email,
+        message: 'There is no NightKlass account with this email yet.',
+      })
+    const typed = (dto.name?.trim() || person.name || '').slice(0, 100)
+    const user = await this.prisma.user.create({
+      data: {
+        name: typed.length >= 2 ? typed : 'Student',
+        email,
+        // Nobody knows this one. A reset link sets a real password if they ever want it
+        passwordHash: await hashPassword(randomBytes(32).toString('hex')),
+        hasPassword: false,
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        organizationId: null,
+        emailVerifiedAt: emailProven ? new Date() : null,
+        privacyNoticeVersion: dto.privacyNoticeVersion,
+        privacyAcceptedAt: new Date(),
+        identities: { create: { provider, subject } },
+      },
+    })
+    if (!emailProven) await this.sendVerification(user.id, user.email, user.name, 'nightklass')
+    return true
+  }
+
   // ─── Refresh ──────────────────────────────────────────────────────────────
 
   async refresh(rawRefreshToken: string, requestId?: string): Promise<TokenPair> {
@@ -279,15 +414,16 @@ export class AuthService {
   // ─── Me ───────────────────────────────────────────────────────────────────
 
   async getMe(userId: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({
+    const { identities, ...user } = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       include: {
+        identities: { select: { provider: true } },
         organization: {
           select: { id: true, name: true, plan: true, type: true, logoUrl: true },
         },
       },
     })
-    return this.sanitizeUser(user)
+    return { ...this.sanitizeUser(user), signInWith: identities.map((i) => i.provider) }
   }
 
   // ─── Student self-registration ────────────────────────────────────────────
@@ -416,7 +552,7 @@ export class AuthService {
       await tx.user.update({
         where: { id: userId },
         // Receiving the link proves control of the address.
-        data: { passwordHash, sessionVersion: { increment: 1 }, emailVerifiedAt: new Date() },
+        data: { passwordHash, hasPassword: true, sessionVersion: { increment: 1 }, emailVerifiedAt: new Date() },
       })
       await tx.refreshToken.updateMany({ where: { userId, isRevoked: false }, data: { isRevoked: true } })
       return userId

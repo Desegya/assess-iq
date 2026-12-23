@@ -90,7 +90,7 @@ export class UsersController {
   @Delete('me')
   @ApiOperation({ summary: 'Permanently delete my Nightklass account and learning data' })
   deleteMine(@Body() dto: DeleteAccountDto, @CurrentUser() user: AuthUser) {
-    return this.accountData.delete(user, dto.password)
+    return this.accountData.delete(user, dto)
   }
 
   // GET /users/:id
