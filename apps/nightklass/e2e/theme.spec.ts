@@ -103,6 +103,7 @@ test.beforeEach(async ({ page, context }) => {
         updatedAt: `${day}T08:00:00Z`,
       },
       '/study/plans/current': { sessions },
+      '/study/courses/biology/readiness': { score: 0, topics: [] },
       '/learning/topics/cells/lesson': {
         topic: { ...topic, courseId: 'biology', courseTitle: 'Biology', subtopics: [] },
         hasMaterial: false,
@@ -167,7 +168,11 @@ const SCREENS: { path: string; ready: (page: Page) => Promise<unknown> }[] = [
   { path: '/courses', ready: (page) => page.getByRole('article').waitFor() },
   {
     path: '/courses/biology',
-    ready: (page) => page.getByRole('heading', { name: 'Biology' }).first().waitFor(),
+    ready: async (page) => {
+      await page.getByRole('heading', { name: 'Biology' }).first().waitFor()
+      await page.waitForLoadState('networkidle')
+      await expect(page.getByRole('link', { name: 'Ask AI' })).toBeVisible()
+    },
   },
   {
     path: '/courses/biology/chat',
@@ -188,11 +193,14 @@ const SCREENS: { path: string; ready: (page: Page) => Promise<unknown> }[] = [
 
 for (const { path, ready } of SCREENS)
   test(`${path} is dark and readable at night`, async ({ page }) => {
+    const crashes: string[] = []
+    page.on('pageerror', (error) => crashes.push(error.message))
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
     await page.goto(path)
     await ready(page)
     await page.screenshot({ path: test.info().outputPath('dark.png'), fullPage: true })
     const { unreadable, bright } = await page.evaluate(inspectColors)
+    expect(crashes, 'page errors').toEqual([])
     expect(unreadable, 'text below 4.5:1 contrast').toEqual([])
     expect(bright, 'large light panels').toEqual([])
     expect(
