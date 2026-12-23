@@ -24,3 +24,8 @@ test('splits bold and code', () => {
     { text: 'c', code: true },
   ])
 })
+
+test('powers inside fractions read as powers in one-line titles', () => {
+  assert.equal(plain('Simplify $\\frac{2^{13}}{2^{10}}$.'), 'Simplify 2¹³/2¹⁰.')
+  assert.equal(plain('$x^2 + 10^{-3}$'), 'x² + 10⁻³')
+})

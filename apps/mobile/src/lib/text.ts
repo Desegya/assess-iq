@@ -14,8 +14,9 @@ const plainMath = (formula: string) =>
   formula
     .replace(/\\(?:text|mathrm|mathbf)\{([^}]*)\}/g, '$1')
     .replace(/_\{([^}]*)\}|_(\w)/g, '$1$2')
-    .replace(/\^\{?2\}?/g, '²')
-    .replace(/\^\{?3\}?/g, '³')
+    .replace(/\^\{(-?\d+)\}|\^(\d)/g, (_, many: string, one: string) =>
+      [...(many ?? one)].map((d) => (d === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d])).join(''),
+    )
     .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '$1/$2')
     .replace(/\\times/g, '×')
 
