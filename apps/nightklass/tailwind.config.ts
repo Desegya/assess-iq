@@ -1,11 +1,17 @@
 import type { Config } from 'tailwindcss'
+import plugin from 'tailwindcss/plugin'
+import { backgroundColor, borderColor, colorVariables, textColor } from './src/styles/color-tokens'
+
+const { light, dark } = colorVariables()
 
 const config: Config = {
-  content: [
-    './src/**/*.{js,ts,jsx,tsx,mdx}',
-  ],
+  darkMode: ['variant', "[data-theme='dark'] .nk-themed &"],
+  content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
   theme: {
     extend: {
+      textColor,
+      backgroundColor,
+      borderColor,
       colors: {
         primary: {
           50: '#eff6ff',
@@ -80,7 +86,12 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Only signed-in and auth screens (.nk-themed) go dark; marketing and admin pages stay light.
+    plugin(({ addBase }) =>
+      addBase({ ':root': light, "[data-theme='dark'] .nk-themed.nk-product": dark }),
+    ),
+  ],
 }
 
 export default config

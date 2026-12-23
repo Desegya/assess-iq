@@ -9,7 +9,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <ProductTheme>
       <div className="grid min-h-dvh bg-white lg:grid-cols-[.95fr_1.05fr]">
-        <aside className="relative hidden flex-col justify-between border-r border-[#eae6ef] bg-[#f7f2ff] p-10 lg:flex xl:p-16">
+        <aside className="relative hidden flex-col justify-between border-r border-nk-line bg-nk-tint p-10 lg:flex xl:p-16">
           <Link href="/" className="inline-flex w-fit items-center" aria-label="NightKlass home">
             <Brand />
           </Link>
@@ -23,7 +23,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               <br />
               course to confidence.
             </h2>
-            <p className="mt-5 text-sm leading-relaxed text-[#716778]">
+            <p className="mt-5 text-sm leading-relaxed text-nk-muted">
               Bring your course title, notes, or syllabus. We’ll help you decide what to study,
               understand it, and remember it.
             </p>
@@ -36,7 +36,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               ))}
             </div>
           </div>
-          <p className="text-xs leading-relaxed text-[#716778]">
+          <p className="text-xs leading-relaxed text-nk-muted">
             &copy; {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.<br />
             NightKlass is a product of {COMPANY_NAME}.
           </p>
@@ -48,7 +48,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             </Link>
             <Link
               href="/"
-              className="ml-auto inline-flex min-h-11 items-center gap-2 text-xs font-medium text-[#716778] hover:text-violet-700"
+              className="ml-auto inline-flex min-h-11 items-center gap-2 text-xs font-medium text-nk-muted hover:text-violet-700"
             >
               <Icon name="back" className="h-4 w-4" />
               Back to home
@@ -57,7 +57,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <main className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-10 sm:py-14">
             {children}
           </main>
-          <p className="text-center text-xs text-[#716778]">Study at your pace. Make it yours.</p>
+          <p className="text-center text-xs text-nk-muted">Study at your pace. Make it yours.</p>
         </div>
       </div>
     </ProductTheme>

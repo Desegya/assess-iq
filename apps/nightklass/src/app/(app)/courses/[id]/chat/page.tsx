@@ -106,7 +106,7 @@ export default function CourseChatPage({ params }: { params: Promise<{ id: strin
         </p>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto space-y-5 rounded-2xl border border-[#eae6ef] bg-white px-4 py-6 sm:px-6">
+      <div className="min-h-0 flex-1 overflow-y-auto space-y-5 rounded-2xl border border-nk-line bg-white px-4 py-6 sm:px-6">
         <QuestionHistory
           courseId={id}
           excludeIds={messages.flatMap((message) => message.questionId ?? [])}
@@ -137,7 +137,7 @@ export default function CourseChatPage({ params }: { params: Promise<{ id: strin
             <div
               className={`max-w-[92%] sm:max-w-[80%] rounded-2xl px-4 py-3 text-sm ${
                 m.role === 'user'
-                  ? 'bg-[#7545cf] text-white'
+                  ? 'bg-nk-accent text-white'
                   : 'bg-white border border-slate-200 text-slate-800'
               }`}
             >

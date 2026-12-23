@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { SITE_URL, SITE_DESCRIPTION } from '@/lib/seo'
 import { Inter, Space_Grotesk } from 'next/font/google'
+import { THEME_SCRIPT } from '@/lib/theme'
 import { Providers } from '@/components/providers'
 import 'katex/dist/katex.min.css'
 import '../styles/globals.css'
@@ -45,7 +46,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
+    <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="font-sans antialiased bg-brand-bg">
         <Providers>{children}</Providers>
       </body>

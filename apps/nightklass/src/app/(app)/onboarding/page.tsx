@@ -111,7 +111,7 @@ export default function OnboardingPage() {
 
       {loadingProfile ? <p role="status">Loading your profile…</p> : profileError ? <p role="alert">{profileError}</p> : <>
       {pathway === 'EXAM_PREPARATION' ? <ExamProfileForm profile={loadedProfile} /> : <>
-      <div className="mb-6 flex items-center gap-4 rounded-2xl border border-[#e9def8] bg-[#f7f2ff] px-5 py-4">
+      <div className="mb-6 flex items-center gap-4 rounded-2xl border border-nk-line-tint bg-nk-tint px-5 py-4">
         <StudyArtwork className="hidden !w-28 shrink-0 sm:block" />
         <div>
           <p className="text-sm font-semibold">A semester that fits you.</p>

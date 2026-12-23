@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { AuthGuard } from '@/components/auth/AuthGuard'
 import { Brand } from '@/components/product/Brand'
 import { ProductTheme } from '@/components/product/ProductTheme'
+import { ThemeToggle } from '@/components/product/ThemeControls'
 import { Icon as ProductIcon } from '@/components/product/Icon'
 import { Avatar } from '@/components/ui/Avatar'
 import { useAuth } from '@/contexts/auth-context'
@@ -139,7 +140,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       data-study-focus={focus.active ? 'true' : 'false'}
-      className="min-h-dvh bg-[#fcfbfe] lg:flex"
+      className="min-h-dvh bg-nk-page lg:flex"
     >
       <a
         href="#main-content"
@@ -149,7 +150,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
       </a>
       <aside
         data-app-navigation
-        className="fixed inset-y-0 left-0 hidden w-[248px] flex-col border-r border-[#eae6ef] bg-white lg:flex"
+        className="fixed inset-y-0 left-0 hidden w-[248px] flex-col border-r border-nk-line bg-white lg:flex"
       >
         <Link
           href="/dashboard"
@@ -161,7 +162,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
         <nav aria-label="Main navigation" className="flex-1 space-y-6 overflow-y-auto px-4 pb-6">
           {navSections.map((section) => (
             <div key={section.label}>
-              <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-[.14em] text-[#716778]">
+              <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-[.14em] text-nk-muted">
                 {section.label}
               </p>
               <div className="space-y-1">
@@ -172,12 +173,12 @@ function AppShell({ children }: { children: React.ReactNode }) {
                       key={item.href}
                       href={item.href}
                       aria-current={active ? 'page' : undefined}
-                      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${active ? 'bg-[#f0e7ff] text-[#7545cf]' : 'text-[#716778] hover:bg-[#faf7ff] hover:text-[#7545cf]'}`}
+                      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${active ? 'bg-nk-tint-strong text-nk-accent' : 'text-nk-muted hover:bg-nk-soft hover:text-nk-accent'}`}
                     >
                       <Icon d={item.icon} />
                       <span className="flex-1">{item.label}</span>
                       {item.href === '/flashcards' && dueCount > 0 && (
-                        <span className="rounded-lg bg-[#7545cf] px-1.5 py-0.5 text-[11px] text-white">
+                        <span className="rounded-lg bg-nk-accent px-1.5 py-0.5 text-[11px] text-white">
                           {dueCount}
                         </span>
                       )}
@@ -188,9 +189,9 @@ function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           ))}
         </nav>
-        <div className="mx-4 mb-5 rounded-2xl border border-[#eee5fa] bg-[#faf7ff] p-4">
+        <div className="mx-4 mb-5 rounded-2xl border border-nk-line-tint bg-nk-soft p-4">
           <p className="product-display !text-[26px]">One topic at a time.</p>
-          <p className="mt-1 text-xs leading-relaxed text-[#6d6378]">
+          <p className="mt-1 text-xs leading-relaxed text-nk-muted">
             Small study sessions add up.
           </p>
           <Link
@@ -200,16 +201,16 @@ function AppShell({ children }: { children: React.ReactNode }) {
             See today’s plan <ProductIcon name="arrow" className="h-4 w-4" />
           </Link>
         </div>
-        <div className="flex items-center gap-3 border-t border-[#eae6ef] p-5">
+        <div className="flex items-center gap-3 border-t border-nk-line p-5">
           <Avatar name={user?.name ?? '?'} size={36} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{user?.name}</p>
-            <p className="text-xs text-[#6d6378]">Your study space</p>
+            <p className="text-xs text-nk-muted">Your study space</p>
           </div>
           <button
             onClick={() => void logout()}
             aria-label="Log out"
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-[#6d6378] hover:bg-[#f3edff]"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-nk-muted hover:bg-nk-tint"
           >
             <ProductIcon name="logout" />
           </button>
@@ -218,21 +219,22 @@ function AppShell({ children }: { children: React.ReactNode }) {
       <div className={`min-w-0 flex-1 ${focus.active ? '' : 'lg:ml-[248px]'}`}>
         <header
           data-app-navigation
-          className="sticky top-0 z-20 flex min-h-[72px] items-center justify-between gap-3 border-b border-[#eae6ef] bg-white/95 px-4 backdrop-blur-sm sm:px-8"
+          className="sticky top-0 z-20 flex min-h-[72px] items-center justify-between gap-3 border-b border-nk-line bg-white/95 px-4 backdrop-blur-sm sm:px-8"
         >
           <Link href="/dashboard" className="lg:hidden" aria-label="NightKlass home">
             <Brand />
           </Link>
-          <p className="hidden text-xs font-medium uppercase tracking-[.12em] text-[#716778] lg:block">
+          <p className="hidden text-xs font-medium uppercase tracking-[.12em] text-nk-muted lg:block">
             Your personal study coach
           </p>
           <div className="flex items-center gap-1 sm:gap-3">
+            <ThemeToggle />
             {!examLearner && (
               <Link
                 href="/gpa"
                 aria-label="GPA calculator"
                 aria-current={isActive('/gpa') ? 'page' : undefined}
-                className="flex h-11 items-center gap-2 rounded-xl px-2 text-xs font-medium text-[#716778] hover:bg-[#f3edff]"
+                className="hidden h-11 items-center gap-2 rounded-xl px-2 text-xs font-medium text-nk-muted min-[360px]:flex hover:bg-nk-tint"
               >
                 <ProductIcon name="chart" className="h-4 w-4" />
                 <span className="hidden sm:inline">GPA & grades</span>
@@ -248,7 +250,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
             <button
               onClick={() => void logout()}
               aria-label="Log out"
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#6d6378] hover:bg-[#f3edff] lg:hidden"
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-nk-muted hover:bg-nk-tint lg:hidden"
             >
               <ProductIcon name="logout" />
             </button>
@@ -274,15 +276,19 @@ function AppShell({ children }: { children: React.ReactNode }) {
                       : ' · Hide navigation and try fullscreen'}
                   </span>
                 </p>
-                <button
-                  ref={focus.buttonRef}
-                  type="button"
-                  aria-pressed={focus.active}
-                  onClick={focus.toggle}
-                  className="btn-secondary"
-                >
-                  {focus.active ? 'Exit focus mode' : 'Enter focus mode'}
-                </button>
+                <div className="flex items-center gap-1">
+                  {/* The header, and its toggle, are hidden in focus mode */}
+                  {focus.active && <ThemeToggle />}
+                  <button
+                    ref={focus.buttonRef}
+                    type="button"
+                    aria-pressed={focus.active}
+                    onClick={focus.toggle}
+                    className="btn-secondary"
+                  >
+                    {focus.active ? 'Exit focus mode' : 'Enter focus mode'}
+                  </button>
+                </div>
               </div>
               {focus.notice && (
                 <p role="status" className="mt-2 text-xs text-slate-500">
@@ -297,7 +303,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
       <nav
         data-app-navigation
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-20 flex items-center border-t border-[#eae6ef] bg-white px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 flex items-center border-t border-nk-line bg-white px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {mobileNav.map((item) => {
           const active = isActive(item.href)
@@ -306,10 +312,10 @@ function AppShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex min-h-[72px] min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium ${active ? 'text-[#7545cf]' : 'text-[#6d6378]'}`}
+              className={`relative flex min-h-[72px] min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium ${active ? 'text-nk-accent' : 'text-nk-muted'}`}
             >
               <span
-                className={`flex h-8 w-12 items-center justify-center rounded-xl ${active ? 'bg-[#f0e7ff]' : ''}`}
+                className={`flex h-8 w-12 items-center justify-center rounded-xl ${active ? 'bg-nk-tint-strong' : ''}`}
               >
                 <Icon d={item.icon} />
               </span>
@@ -317,7 +323,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
               {item.href === '/flashcards' && dueCount > 0 && (
                 <span
                   aria-label={`${dueCount} cards due`}
-                  className="absolute right-[30%] top-3 h-2 w-2 rounded-full bg-[#7545cf]"
+                  className="absolute right-[30%] top-3 h-2 w-2 rounded-full bg-nk-accent"
                 />
               )}
             </Link>

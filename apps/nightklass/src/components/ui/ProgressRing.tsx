@@ -10,7 +10,7 @@ export function ProgressRing({
   percent,
   size = 56,
   strokeWidth = 5,
-  color = '#7545cf',
+  color = 'var(--nk-ring, #7545cf)',
   label,
 }: ProgressRingProps) {
   const clamped = Math.max(0, Math.min(100, percent))

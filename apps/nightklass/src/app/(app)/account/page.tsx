@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useApi } from '@/hooks/use-api'
+import { ThemeSettings } from '@/components/product/ThemeControls'
 import { useAuth } from '@/contexts/auth-context'
 
 interface Me {
@@ -52,6 +53,8 @@ export default function AccountPage() {
           {message}
         </p>
       )}
+
+      <ThemeSettings />
 
       <section className="card space-y-3 p-5">
         <h2 className="font-semibold">Email</h2>

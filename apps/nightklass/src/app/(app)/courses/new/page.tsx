@@ -218,7 +218,7 @@ export default function NewCoursePage() {
               key={p.id}
               type="button"
               onClick={() => setPath(p.id)}
-              className="group w-full rounded-[20px] border border-[#eae6ef] bg-white p-6 text-left flex flex-col items-start gap-5 transition-colors hover:bg-[#faf7ff] hover:border-[#bca0e6]"
+              className="group w-full rounded-[20px] border border-nk-line bg-white p-6 text-left flex flex-col items-start gap-5 transition-colors hover:bg-nk-soft hover:border-nk-line-accent"
             >
               <span className="w-12 h-12 rounded-2xl bg-violet-50 text-violet-700 flex items-center justify-center flex-shrink-0">
                 <Icon

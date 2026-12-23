@@ -339,7 +339,7 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
       )}
 
       {data && !lesson && (
-        <section className="relative overflow-hidden rounded-[20px] border border-[#e6d8fb] bg-[#f7f2ff] p-6 lg:pr-[230px]">
+        <section className="relative overflow-hidden rounded-[20px] border border-nk-line-tint bg-nk-tint p-6 lg:pr-[230px]">
           <StudyArtwork className="absolute bottom-5 right-4 hidden !w-48 lg:block" />
           <h2 className="font-heading font-bold text-slate-900">Your lesson for this topic</h2>
           <p className="text-sm text-slate-500 mt-1 mb-4">
@@ -393,7 +393,7 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
 
           <nav
             aria-label="Lesson contents"
-            className="rounded-2xl border border-[#eae6ef] bg-white p-5"
+            className="rounded-2xl border border-nk-line bg-white p-5"
           >
             <p className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-500">
               <Icon name="book" className="h-4 w-4 text-violet-700" />
@@ -420,7 +420,7 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
           <LessonListener lessonId={lesson.id} containerRef={readingRef} />
           <div
             ref={readingRef}
-            className="rounded-[20px] border border-[#eae6ef] bg-white px-5 sm:px-8 lg:px-10"
+            className="rounded-[20px] border border-nk-line bg-white px-5 sm:px-8 lg:px-10"
           >
             <Card title="What you'll learn" speech="intro">
               <ul className="list-disc pl-5 space-y-1 mb-4">

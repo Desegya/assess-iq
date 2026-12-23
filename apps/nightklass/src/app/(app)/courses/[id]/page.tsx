@@ -578,7 +578,7 @@ function CourseDetail({ id }: { id: string }) {
 
       <nav
         aria-label="Course sections"
-        className="flex flex-wrap gap-2 border-b border-[#eae6ef] pb-4 text-xs font-medium text-slate-500"
+        className="flex flex-wrap gap-2 border-b border-nk-line pb-4 text-xs font-medium text-slate-500"
       >
         {(
           [
@@ -608,7 +608,7 @@ function CourseDetail({ id }: { id: string }) {
       </nav>
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         {course.topics.some((t) => !t.parentTopicId) && (
-          <section className="rounded-[20px] border border-[#e7dafb] bg-[#f7f2ff] p-6">
+          <section className="rounded-[20px] border border-nk-line-tint bg-nk-tint p-6">
             <h2 className="font-heading font-bold text-slate-900 mb-1">Quick practice</h2>
             <p className="text-slate-500 text-sm mb-4">
               No need to wait for a full plan. Start the first lesson, or test yourself right now.
@@ -1187,7 +1187,7 @@ function CourseDetail({ id }: { id: string }) {
                       {DAYS.map((label, i) => (
                         <div
                           key={label}
-                          className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-[#f0ebf5] pb-3 sm:grid-cols-[54px_minmax(0,1fr)_auto_minmax(0,1fr)] sm:border-0 sm:pb-0"
+                          className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-nk-line pb-3 sm:grid-cols-[54px_minmax(0,1fr)_auto_minmax(0,1fr)] sm:border-0 sm:pb-0"
                         >
                           <label className="col-span-3 flex min-h-9 items-center gap-2 min-w-0 sm:col-span-1">
                             <input

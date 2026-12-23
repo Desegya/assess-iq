@@ -124,7 +124,7 @@ export default function FlashcardsPage() {
         aria-valuemin={0}
         aria-valuemax={cards.length}
         aria-valuenow={index}
-        className="mb-6 h-1.5 overflow-hidden rounded-full bg-[#e9dff7]"
+        className="mb-6 h-1.5 overflow-hidden rounded-full bg-nk-tint-strong"
       >
         <div
           className="h-full bg-[#9060cf]"
@@ -163,7 +163,7 @@ export default function FlashcardsPage() {
           </div>
           <div
             aria-hidden={!flipped}
-            className="flip-face flip-face-back card w-full h-full p-6 sm:p-10 overflow-y-auto flex items-center justify-center text-center !bg-[#f7f2ff]"
+            className="flip-face flip-face-back card w-full h-full p-6 sm:p-10 overflow-y-auto flex items-center justify-center text-center !bg-nk-tint"
           >
             <p className="max-h-full text-lg font-medium leading-relaxed text-slate-900">
               <MathText>{card.back}</MathText>

@@ -1,11 +1,24 @@
 .nk-product {
   --nk-purple: #7545cf;
-  --nk-tint: #f3edff;
-  --nk-border: #eae6ef;
+  --nk-border: rgb(var(--bd-nk-line));
+  --nk-focus: #7545cf;
   font-family: var(--product-sans), var(--product-symbols), sans-serif;
-  color: #241f2e;
-  background: #fcfbfe;
+  color: rgb(var(--text-nk-ink));
+  background: rgb(var(--bg-nk-page));
   min-height: 100dvh;
+  /* Brand greys, and course accents and statuses at readable contrast. */
+  --text-slate-400: 109 99 120;
+  --text-slate-500: 113 103 120;
+  --text-slate-900: 36 31 46;
+  --bg-slate-50: 250 248 253;
+  --bg-slate-100: 241 237 245;
+  --text-cyan-600: 14 116 144;
+  --text-orange-600: 194 65 12;
+  --text-lime-600: 77 124 15;
+  --text-amber-600: 146 64 14;
+  --text-emerald-600: 4 120 87;
+  --text-red-500: 185 28 28;
+  --bd-slate-100: 234 230 239;
 }
 .nk-product .font-heading {
   font-family: var(--product-sans), var(--product-symbols), sans-serif;
@@ -20,7 +33,7 @@
   letter-spacing: -0.025em;
 }
 .nk-product :focus-visible {
-  outline: 2px solid var(--nk-purple);
+  outline: 2px solid var(--nk-focus);
   outline-offset: 4px;
 }
 .nk-product .btn-primary {
@@ -37,22 +50,22 @@
   box-shadow: 0 4px 12px #7545cf1a;
 }
 .nk-product .btn-secondary {
-  border: 1px solid #ded7e8;
-  color: #51475f;
-  background: white;
+  border: 1px solid rgb(var(--bd-nk-line-strong));
+  color: rgb(var(--text-slate-700));
+  background: rgb(var(--bg-white));
   min-height: 44px;
   border-radius: 14px;
   font-weight: 500;
 }
 .nk-product .btn-secondary:hover {
-  border-color: #b69adf;
-  background: #f8f5ff;
+  border-color: rgb(var(--bd-nk-line-accent));
+  background: rgb(var(--bg-nk-tint));
 }
 .nk-product .card {
   border: 1px solid var(--nk-border);
   border-radius: 20px;
   box-shadow: 0 2px 6px #241f2e03;
-  background: white;
+  background: rgb(var(--bg-white));
 }
 .nk-product .card:hover {
   box-shadow: 0 2px 6px #241f2e03;
@@ -61,9 +74,9 @@
   min-width: 0;
   max-width: 100%;
   min-height: 46px;
-  border: 1px solid #ded7e8;
+  border: 1px solid rgb(var(--bd-nk-line-strong));
   border-radius: 12px;
-  color: #302a3c;
+  color: rgb(var(--text-nk-ink));
   font-size: 14px;
   box-shadow: none;
 }
@@ -72,8 +85,8 @@
   box-shadow: 0 0 0 3px #a477ff1c;
 }
 .nk-product .input-base:disabled {
-  background: #f6f4f8;
-  color: #847a91;
+  background: rgb(var(--bg-slate-100));
+  color: rgb(var(--text-slate-400));
 }
 /* Keep native select behavior, with a consistently inset product chevron. */
 .nk-product select:not([multiple]):not([size]),
@@ -108,13 +121,13 @@
 .nk-product input[type='file'] {
   max-width: 100%;
   min-height: 44px;
-  color: #71667f;
+  color: rgb(var(--text-nk-muted));
 }
 .nk-product input[type='file']::file-selector-button {
-  background: #f3edff;
-  color: #7545cf;
+  background: rgb(var(--bg-nk-tint));
+  color: rgb(var(--text-nk-accent));
   padding: 12px 16px;
-  border: 1px solid #e5d8fb;
+  border: 1px solid rgb(var(--bd-nk-line-tint));
   border-radius: 12px;
   margin-right: 12px;
   cursor: pointer;
@@ -122,26 +135,13 @@
 .nk-product .badge {
   font-weight: 500;
 }
-.nk-product .text-slate-400 {
-  color: #6d6378;
-}
-.nk-product .text-slate-500 {
-  color: #716778;
-}
-.nk-product .text-slate-900 {
-  color: #241f2e;
-}
-.nk-product .bg-slate-50 {
-  background-color: #faf8fd;
-}
-.nk-product .bg-slate-100 {
-  background-color: #f1edf5;
-}
-.nk-product .border-slate-100 {
-  border-color: var(--nk-border);
-}
 .nk-product .skeleton {
-  background-image: linear-gradient(90deg, #f1edf5 25%, #e7dff0 37%, #f1edf5 63%);
+  background-image: linear-gradient(
+    90deg,
+    rgb(var(--bg-slate-100)) 25%,
+    rgb(var(--bg-slate-200)) 37%,
+    rgb(var(--bg-slate-100)) 63%
+  );
 }
 .nk-product button:not(:disabled),
 .nk-product summary {
@@ -207,26 +207,6 @@
   }
 }
 
-/* Course accents and semantic statuses keep their meaning at readable contrast. */
-.nk-product .text-cyan-600 {
-  color: #0e7490;
-}
-.nk-product .text-orange-600 {
-  color: #c2410c;
-}
-.nk-product .text-lime-600 {
-  color: #4d7c0f;
-}
-.nk-product .text-amber-600 {
-  color: #92400e;
-}
-.nk-product .text-emerald-600 {
-  color: #047857;
-}
-.nk-product .text-red-500 {
-  color: #b91c1c;
-}
-
 /* Long study content uses a reading measure and type size, independently of compact UI labels. */
 .nk-product .reading-text {
   width: 100%;
@@ -234,7 +214,7 @@
   margin-inline: auto;
   font-size: var(--reading-font-size, 1rem);
   line-height: 1.85;
-  color: #334155;
+  color: rgb(var(--text-slate-700));
   overflow-wrap: anywhere;
   text-align: start;
 }
@@ -253,9 +233,9 @@
 }
 .nk-product .study-prose blockquote {
   margin-block: 1.25em;
-  border-left: 3px solid #c4b5fd;
+  border-left: 3px solid rgb(var(--bd-violet-300));
   padding-left: 1em;
-  color: #475569;
+  color: rgb(var(--text-slate-600));
 }
 .nk-product .study-prose pre,
 .nk-product .reading-text .katex-display {
@@ -279,15 +259,30 @@
 
 /* Read aloud: the part being read */
 .nk-product [data-speech-block] {
-  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
   border-radius: 12px;
 }
 .nk-product [data-speech-block].is-speaking {
-  background-color: #f7f2ff;
-  box-shadow: 0 0 0 8px #f7f2ff;
+  background-color: rgb(var(--bg-nk-tint));
+  box-shadow: 0 0 0 8px rgb(var(--bg-nk-tint));
 }
 @media (prefers-reduced-motion: reduce) {
   .nk-product [data-speech-block] {
     transition: none;
   }
+}
+
+/* Dark mode. Colours come from src/styles/color-tokens.ts; only what a variable cannot express is here. */
+[data-theme='dark'] .nk-themed {
+  color-scheme: dark;
+  --nk-focus: #c4a8ff;
+  --nk-ring: #a57cf5;
+  --nk-art-glow: #2a2240;
+  --nk-art-shadow: #221c30;
+}
+/* The page behind the app, visible when overscrolling and before content fills the screen. */
+[data-theme='dark'] body:has(.nk-themed) {
+  background: #13101b;
 }

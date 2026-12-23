@@ -13,8 +13,8 @@ export function StudyArtwork({
       aria-hidden="true"
       className={`h-auto w-48 ${className}`}
     >
-      <ellipse cx="120" cy="154" rx="82" ry="12" fill="#eee7f8" />
-      <circle cx="120" cy="87" r="72" fill="#f7f2ff" />
+      <ellipse cx="120" cy="154" rx="82" ry="12" fill="var(--nk-art-shadow, #eee7f8)" />
+      <circle cx="120" cy="87" r="72" fill="var(--nk-art-glow, #f7f2ff)" />
       <g transform="rotate(-9 120 85)">
         <rect x="58" y="31" width="119" height="125" rx="12" fill="#ccb2ef" />
         <rect x="68" y="25" width="119" height="125" rx="12" fill="#fffaf0" stroke="#eee2d0" />

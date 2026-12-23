@@ -211,7 +211,7 @@ export default function StudyPlanPage() {
       )}
 
       {data && !timetable && !plannerOpen && (
-        <section className="flex flex-col items-center gap-6 rounded-[24px] bg-gradient-to-br from-[#f3eaff] via-[#faf5ff] to-[#fff4e8] px-6 py-10 text-center sm:flex-row sm:px-10 sm:text-left">
+        <section className="flex flex-col items-center gap-6 rounded-[24px] bg-gradient-to-br from-[#f3eaff] via-[#faf5ff] to-[#fff4e8] dark:from-[#33274f] dark:via-[#261f38] dark:to-[#2e2430] px-6 py-10 text-center sm:flex-row sm:px-10 sm:text-left">
           <StudyArtwork variant="plan" className="shrink-0" />
           <div>
             <h2 className="product-display !text-[32px]">Let’s map out your week.</h2>
@@ -283,7 +283,7 @@ export default function StudyPlanPage() {
                     <>
                       <Link
                         href={studyHref(next)}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-white px-5 text-sm font-semibold text-[#4b2b91] transition-colors hover:bg-[#f3eaff] focus-visible:!outline-white"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-[#fff] px-5 text-sm font-semibold text-[#4b2b91] transition-colors hover:bg-[#f3eaff] focus-visible:!outline-white"
                       >
                         {nextIsToday ? 'Start studying' : 'Get ahead'}
                         <Icon name="arrow" className="h-4 w-4" />
@@ -293,7 +293,7 @@ export default function StudyPlanPage() {
                           type="button"
                           disabled={saving !== null}
                           onClick={() => void complete(next)}
-                          className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-white/40 px-4 text-sm font-medium transition-colors hover:bg-white/10 focus-visible:!outline-white disabled:opacity-60"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-white/40 px-4 text-sm font-medium transition-colors hover:bg-[#fff]/10 focus-visible:!outline-white disabled:opacity-60"
                         >
                           <Icon name="check" className="h-4 w-4" />
                           {saving === next.id ? 'Saving…' : 'Mark done'}
@@ -305,7 +305,7 @@ export default function StudyPlanPage() {
                       type="button"
                       disabled={!courses?.length}
                       onClick={() => setPlannerOpen(true)}
-                      className="inline-flex min-h-11 items-center rounded-[14px] bg-white px-5 text-sm font-semibold text-[#4b2b91] focus-visible:!outline-white"
+                      className="inline-flex min-h-11 items-center rounded-[14px] bg-[#fff] px-5 text-sm font-semibold text-[#4b2b91] focus-visible:!outline-white"
                     >
                       Plan what’s next
                     </button>
@@ -349,7 +349,7 @@ export default function StudyPlanPage() {
                   type="button"
                   aria-label="Previous week"
                   onClick={() => setSelectedDay(addDays(day, -7))}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl text-[#716778] hover:bg-violet-50"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl text-nk-muted hover:bg-violet-50"
                 >
                   <Icon name="back" className="h-4 w-4" />
                 </button>
@@ -357,7 +357,7 @@ export default function StudyPlanPage() {
                   type="button"
                   aria-label="Next week"
                   onClick={() => setSelectedDay(addDays(day, 7))}
-                  className="flex h-11 w-11 items-center justify-center rounded-xl text-[#716778] hover:bg-violet-50"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl text-nk-muted hover:bg-violet-50"
                 >
                   <Icon name="arrow" className="h-4 w-4" />
                 </button>
@@ -382,16 +382,16 @@ export default function StudyPlanPage() {
                     onClick={() => setSelectedDay(date)}
                     className={`flex min-w-0 flex-col items-center rounded-2xl border px-0.5 py-2 transition-colors lg:min-h-[148px] lg:items-stretch lg:px-2 lg:text-left ${
                       active
-                        ? 'border-[#7545cf] bg-[#f7f2ff]'
-                        : 'border-transparent bg-[#faf8fd] hover:border-[#dccbf5]'
+                        ? 'border-nk-accent bg-nk-tint'
+                        : 'border-transparent bg-nk-soft hover:border-nk-line-accent'
                     }`}
                   >
                     <span className="flex flex-col items-center gap-1 lg:flex-row lg:justify-between">
-                      <span className="text-[11px] font-medium text-[#716778] lg:text-xs">
+                      <span className="text-[11px] font-medium text-nk-muted lg:text-xs">
                         {formatDay(date, { weekday: 'short' })}
                       </span>
                       <span
-                        className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold ${date === today ? 'bg-[#7545cf] text-white' : ''}`}
+                        className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold ${date === today ? 'bg-nk-accent text-white' : ''}`}
                       >
                         {Number(date.slice(8))}
                       </span>
@@ -416,7 +416,7 @@ export default function StudyPlanPage() {
                       {items.slice(0, 3).map((session) => (
                         <span
                           key={session.id}
-                          className={`block truncate rounded-lg px-2 py-1 text-xs font-medium text-[#302a3c] ${isDone(session) ? 'line-through opacity-60' : ''}`}
+                          className={`block truncate rounded-lg px-2 py-1 text-xs font-medium text-nk-ink ${isDone(session) ? 'line-through opacity-60' : ''}`}
                           style={{
                             background: `${colorOf(session.courseId).hex}26`,
                             boxShadow: `inset 3px 0 ${colorOf(session.courseId).hex}`,
@@ -426,12 +426,12 @@ export default function StudyPlanPage() {
                         </span>
                       ))}
                       {items.length > 3 && (
-                        <span className="block px-2 text-xs text-[#716778]">
+                        <span className="block px-2 text-xs text-nk-muted">
                           {items.length - 3} more
                         </span>
                       )}
                       {items.length === 0 && (
-                        <span className="block px-1 text-xs text-[#716778]">Free</span>
+                        <span className="block px-1 text-xs text-nk-muted">Free</span>
                       )}
                     </span>
                   </button>
@@ -452,7 +452,7 @@ export default function StudyPlanPage() {
                 )}
               </h2>
               {daySessions.length === 0 ? (
-                <p className="rounded-2xl bg-[#faf7ff] p-5 text-sm text-slate-600">
+                <p className="rounded-2xl bg-nk-soft p-5 text-sm text-slate-600">
                   {day < today
                     ? 'Nothing was planned for this day.'
                     : 'A free day. Rest, or get ahead with your next session.'}
@@ -470,7 +470,7 @@ export default function StudyPlanPage() {
                       >
                         <span
                           className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl sm:flex"
-                          style={{ background: `${color.hex}26`, color: '#302a3c' }}
+                          style={{ background: `${color.hex}26` }}
                         >
                           <Icon
                             name={done ? 'check' : session.kind === 'LEARN' ? 'book' : 'target'}
@@ -481,7 +481,7 @@ export default function StudyPlanPage() {
                             {session.courseTitle}
                           </p>
                           <h3
-                            className={`text-[15px] font-semibold leading-snug ${done || moved ? 'text-[#716778]' : ''}`}
+                            className={`text-[15px] font-semibold leading-snug ${done || moved ? 'text-nk-muted' : ''}`}
                           >
                             {topicName(session)}
                           </h3>
@@ -519,7 +519,7 @@ export default function StudyPlanPage() {
                               <Link
                                 href={studyHref(session)}
                                 aria-label={`${done ? 'Open' : 'Start'} ${topicName(session)}`}
-                                className="btn-secondary !border-transparent !bg-[#f0e7ff] !text-[#6436b9]"
+                                className="btn-secondary !border-transparent !bg-nk-tint-strong !text-nk-accent"
                               >
                                 {done ? 'Open' : 'Start'}
                               </Link>
@@ -571,7 +571,7 @@ export default function StudyPlanPage() {
                   )
                 })}
               </ul>
-              <details className="mt-5 border-t border-[#eae6ef] pt-3 text-xs text-slate-500">
+              <details className="mt-5 border-t border-nk-line pt-3 text-xs text-slate-500">
                 <summary className="cursor-pointer py-3 font-medium">
                   {timetable.settings?.autoAdjust
                     ? 'Adjusts as you study'

@@ -17,7 +17,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#fcfbfe] flex flex-col items-center justify-center gap-4">
+      <div className="min-h-screen bg-nk-page flex flex-col items-center justify-center gap-4">
         <Brand />
         <div className="flex items-center gap-2 mt-2">
           <div

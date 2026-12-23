@@ -240,8 +240,8 @@ export function CourseTimetablePlanner({
                   key={day}
                   className={`relative flex min-h-11 cursor-pointer items-center justify-center rounded-xl border text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-violet-500 focus-within:ring-offset-2 ${
                     settings.studyDays.includes(day)
-                      ? 'border-[#7545cf] bg-[#7545cf] text-white'
-                      : 'border-[#ded7e8] bg-white text-[#716778] hover:border-[#b69adf]'
+                      ? 'border-nk-accent bg-nk-accent text-white'
+                      : 'border-nk-line-strong bg-white text-nk-muted hover:border-nk-line-accent'
                   }`}
                 >
                   <input
@@ -290,7 +290,7 @@ export function CourseTimetablePlanner({
             </div>
           )}
           <details
-            className="rounded-xl border border-[#eae6ef] px-4"
+            className="rounded-xl border border-nk-line px-4"
             open={moreOpen}
             onToggle={(event) => setMoreOpen(event.currentTarget.open)}
             onInvalidCapture={() => setMoreOpen(true)}

@@ -183,7 +183,7 @@ export default function PlanPage({ params }: { params: Promise<{ id: string }> }
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#e6d8fb] bg-[#f7f2ff] p-5">
+      <div className="rounded-2xl border border-nk-line-tint bg-nk-tint p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className="flex items-center gap-2 text-sm font-medium">
             <Icon name="calendar" className="h-4 w-4 text-violet-700" />
@@ -199,7 +199,7 @@ export default function PlanPage({ params }: { params: Promise<{ id: string }> }
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={total > 0 ? Math.round((done / total) * 100) : 0}
-          className="h-2 overflow-hidden rounded-full bg-[#e9dff7]"
+          className="h-2 overflow-hidden rounded-full bg-nk-tint-strong"
         >
           <div
             className="h-full rounded-full bg-[#9060cf]"
@@ -328,7 +328,7 @@ export default function PlanPage({ params }: { params: Promise<{ id: string }> }
         return (
           <section
             key={week}
-            className="relative rounded-[20px] border border-[#eae6ef] bg-white p-5 sm:p-6"
+            className="relative rounded-[20px] border border-nk-line bg-white p-5 sm:p-6"
           >
             <div className="flex items-start justify-between gap-3 flex-wrap mb-1">
               <h2 className="font-heading font-bold text-slate-900">Week {week}</h2>

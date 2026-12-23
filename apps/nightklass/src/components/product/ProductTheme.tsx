@@ -20,6 +20,19 @@ const serif = Instrument_Serif({
 })
 
 /** Scoped to auth and protected routes; the marketing page keeps its own styles. */
-export function ProductTheme({ children }: { children: React.ReactNode }) {
-  return <div className={`nk-product ${geist.variable} ${serif.variable} ${symbols.variable}`}>{children}</div>
+export function ProductTheme({
+  children,
+  themed = true,
+}: {
+  children: React.ReactNode
+  /** Follow the learner's light or dark choice. */
+  themed?: boolean
+}) {
+  return (
+    <div
+      className={`nk-product ${themed ? 'nk-themed' : ''} ${geist.variable} ${serif.variable} ${symbols.variable}`}
+    >
+      {children}
+    </div>
+  )
 }

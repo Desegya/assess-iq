@@ -56,7 +56,7 @@ function StatTile({
   return (
     <Link
       href={href}
-      className="rounded-2xl border border-[#eae6ef] bg-white p-4 flex items-center gap-3 transition-colors hover:border-violet-300"
+      className="rounded-2xl border border-nk-line bg-white p-4 flex items-center gap-3 transition-colors hover:border-violet-300"
     >
       <span
         className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0 ${accent}`}
@@ -141,7 +141,7 @@ export default function DashboardPage() {
 
       {/* New user: build the semester instead of showing a wall of zeros */}
       {isNewUser && (
-        <section className="relative overflow-hidden rounded-[24px] border border-[#e6d8fb] bg-[#f7f2ff] p-6 sm:p-8 lg:pr-[240px]">
+        <section className="relative overflow-hidden rounded-[24px] border border-nk-line-tint bg-nk-tint p-6 sm:p-8 lg:pr-[240px]">
           <StudyArtwork className="pointer-events-none absolute bottom-5 right-5 hidden !w-[200px] lg:block" />
           {hasProfile ? (
             <>
@@ -201,28 +201,28 @@ export default function DashboardPage() {
             label="Courses"
             value={courses?.length ?? 0}
             icon="book"
-            accent="bg-[#f3edff] text-violet-700"
+            accent="bg-nk-tint text-violet-700"
           />
           <StatTile
             href="/flashcards"
             label="Due flashcards"
             value={dueCount}
             icon="cards"
-            accent="bg-[#f3edff] text-violet-700"
+            accent="bg-nk-tint text-violet-700"
           />
           <StatTile
             href="/weak-topics"
             label="Weak spots"
             value={weakCount}
             icon="target"
-            accent="bg-[#f3edff] text-violet-700"
+            accent="bg-nk-tint text-violet-700"
           />
           <StatTile
             href="/dashboard"
             label="Best streak"
             value={progress?.longestStreak ?? 0}
             icon="flame"
-            accent="bg-[#f3edff] text-violet-700"
+            accent="bg-nk-tint text-violet-700"
           />
         </div>
       )}

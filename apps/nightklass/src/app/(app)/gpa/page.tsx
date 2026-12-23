@@ -141,7 +141,7 @@ export default function GpaPage() {
         eyebrow="GPA & grades"
         icon="chart"
         action={
-          <div className="inline-flex rounded-xl border border-[#eae6ef] bg-white p-1">
+          <div className="inline-flex rounded-xl border border-nk-line bg-white p-1">
             {(['FIVE', 'FOUR'] as Scale[]).map((s) => (
               <button
                 key={s}
@@ -175,12 +175,12 @@ export default function GpaPage() {
       {entries && (
         <>
           {visible.length > 0 && (
-            <div className="flex flex-wrap items-center gap-5 rounded-[20px] border border-[#e6d8fb] bg-[#f7f2ff] p-6">
+            <div className="flex flex-wrap items-center gap-5 rounded-[20px] border border-nk-line-tint bg-nk-tint p-6">
               <ProgressRing
                 percent={(cgpa / maxScale) * 100}
                 size={80}
                 strokeWidth={7}
-                color="#7545cf"
+                color="var(--nk-ring, #7545cf)"
                 label={
                   <span className="font-heading text-lg font-bold text-slate-900">
                     {cgpa.toFixed(2)}
@@ -232,7 +232,7 @@ export default function GpaPage() {
                     {list.map((e) => (
                       <li
                         key={e.id}
-                        className="flex flex-wrap items-center justify-between gap-y-2 border-b border-[#f3edf7] py-3 text-sm last:border-0"
+                        className="flex flex-wrap items-center justify-between gap-y-2 border-b border-nk-line py-3 text-sm last:border-0"
                       >
                         <span className="text-slate-700 min-w-0 flex-1">{e.courseTitle}</span>
                         <span className="text-slate-400 text-xs mx-3">{e.creditUnits}cu</span>

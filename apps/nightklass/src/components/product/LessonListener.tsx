@@ -569,7 +569,7 @@ export function LessonListener({
   return (
     <div
       data-focus-distraction
-      className={`rounded-2xl border border-[#eae6ef] bg-white/95 p-4 backdrop-blur ${open ? 'sticky top-2 z-30 shadow-sm' : ''}`}
+      className={`rounded-2xl border border-nk-line bg-white/95 p-4 backdrop-blur ${open ? 'sticky top-2 z-30 shadow-sm' : ''}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={() => void toggleOpen()} aria-expanded={open} className="btn-secondary !min-h-11">
