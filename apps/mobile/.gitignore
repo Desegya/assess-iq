@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+dist/
+/ios
+/android
+expo-env.d.ts
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.env*.local
+# Written by scripts/build-reader-css.mjs on install
+src/components/dom/reader-css.generated.ts

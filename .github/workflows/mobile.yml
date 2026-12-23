@@ -1,0 +1,26 @@
+name: NightKlass app
+on:
+  pull_request:
+    paths: ['apps/mobile/**', 'packages/types/**', '.github/workflows/mobile.yml']
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', 'packages/types/**', '.github/workflows/mobile.yml']
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm test
+      # Proves both phones' bundles, and the web-drawn lessons inside them, still build
+      - run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/app"
