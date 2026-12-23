@@ -259,11 +259,20 @@ export function CourseTimetablePlanner({
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm text-slate-700">
               Start plan
-              <select value={settings.startDay} onChange={(event) => change({ startDay: event.target.value as Settings['startDay'] })} className="input-base mt-1">
+              <select
+                value={settings.startDay}
+                onChange={(event) =>
+                  change({ startDay: event.target.value as Settings['startDay'] })
+                }
+                className="input-base mt-1"
+              >
                 <option value="TODAY">Today</option>
                 <option value="TOMORROW">Tomorrow</option>
               </select>
-              <span className="mt-1 block text-xs text-slate-500">Uses your selected study days. Timed sessions use only time still available today. Existing tasks for today are kept.</span>
+              <span className="mt-1 block text-xs text-slate-500">
+                Uses your selected study days. Timed sessions use only time still available today.
+                Existing tasks for today are kept.
+              </span>
             </label>
             <label className="text-sm text-slate-700">
               Plan style
@@ -498,9 +507,10 @@ export function CourseTimetablePlanner({
             </div>
           </details>
           <p className="text-xs text-slate-500">
-            Applying replaces plans from your chosen start day for the selected courses. Today’s existing tasks are kept. Other courses’ commitments stay
-            reserved. We check your latest progress again when applying. Difficulty estimates use
-            topic workload; ratings and measured quiz results help refine them.
+            Applying replaces plans from your chosen start day for the selected courses. Today’s
+            existing tasks are kept. Other courses’ commitments stay reserved. We check your latest
+            progress again when applying. Difficulty estimates use topic workload; ratings and
+            measured quiz results help refine them.
           </p>
           <button
             type="button"

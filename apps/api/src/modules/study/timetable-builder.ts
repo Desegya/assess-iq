@@ -136,9 +136,15 @@ export function buildTimetableSlots(
           )
         if (!candidates.length) continue
         const course = candidates[0]!
-        const windowStart = limits.notBefore?.date === dayKey(day.date)
-          ? clock(Math.max(minute(limits.startTime), Math.ceil((minute(limits.notBefore.time) + 1) / 15) * 15))
-          : limits.startTime
+        const windowStart =
+          limits.notBefore?.date === dayKey(day.date)
+            ? clock(
+                Math.max(
+                  minute(limits.startTime),
+                  Math.ceil((minute(limits.notBefore.time) + 1) / 15) * 15,
+                ),
+              )
+            : limits.startTime
         if (limits.schedulingStyle === 'TIMED' && windowStart >= limits.endTime) continue
         const window =
           limits.schedulingStyle === 'TIMED'

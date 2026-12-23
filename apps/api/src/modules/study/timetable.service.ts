@@ -125,7 +125,12 @@ export class TimetableService {
         endTime,
         notBefore: {
           date: dateKey(today),
-          time: new Intl.DateTimeFormat('en-GB', { timeZone: settings.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
+          time: new Intl.DateTimeFormat('en-GB', {
+            timeZone: settings.timeZone,
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+          }).format(new Date()),
         },
       },
       busy,
@@ -289,7 +294,10 @@ export class TimetableService {
               studyPlanId: {
                 in: previous.filter((old) => old.courseId === plan.courseId).map((old) => old.id),
               },
-              scheduledDate: { gte: localDay(settings.timeZone), lt: new Date(+localDay(settings.timeZone) + DAY) },
+              scheduledDate: {
+                gte: localDay(settings.timeZone),
+                lt: new Date(+localDay(settings.timeZone) + DAY),
+              },
               status: { in: ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'] },
             },
             data: { studyPlanId: replacement.id },

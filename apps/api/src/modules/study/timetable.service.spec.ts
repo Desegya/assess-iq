@@ -108,6 +108,44 @@ function setup() {
 afterEach(() => vi.useRealTimers())
 
 describe('combined timetable service', () => {
+  it('starts new plans today by default, with tomorrow available as an option', async () => {
+    const { service, plans } = setup()
+    const daily = { ...settings, studyDays: [0, 1, 2, 3, 4, 5, 6] }
+    const today = await service.preview(daily, user)
+    expect(today.startDate).toEqual(new Date('2026-11-08'))
+    expect(today.days[0].date).toBe('2026-11-08')
+    const tomorrow = await service.preview({ ...daily, startDay: 'TOMORROW' }, user)
+    expect(tomorrow.startDate).toEqual(new Date('2026-11-09'))
+    expect(tomorrow.days[0].date).toBe('2026-11-09')
+    await service.apply(daily, user)
+    expect(
+      plans
+        .flatMap((p) => p.sessions.create)
+        .some((s) => +s.scheduledDate === +new Date('2026-11-08')),
+    ).toBe(true)
+    await service.adapt(plans[0].timetableId, user, 'Updated')
+    expect(plans[0].schedulingPreferences.lastAutoAdjustedDay).toBe('2026-11-08')
+  })
+
+  it('uses remaining local time for timed sessions and skips elapsed windows', async () => {
+    const { service } = setup()
+    const timed = {
+      ...settings,
+      schedulingStyle: 'TIMED' as const,
+      studyDays: [0, 1, 2, 3, 4, 5, 6],
+      startTime: '07:00',
+      endTime: '22:00',
+    }
+    const preview = await service.preview(timed, user)
+    const sessions = preview.days.find((day) => day.date === '2026-11-08')!.sessions as {
+      startTime: string
+    }[]
+    expect(sessions.length).toBeGreaterThan(0)
+    expect(sessions.every((session) => session.startTime >= '13:15')).toBe(true)
+    const elapsed = await service.preview({ ...timed, endTime: '12:00' }, user)
+    expect(elapsed.days.some((day) => day.date === '2026-11-08')).toBe(false)
+  })
+
   it('previews without replacing any plan and applies all selected courses together', async () => {
     const { db, plans, service } = setup()
     const preview = await service.preview(settings, user)
