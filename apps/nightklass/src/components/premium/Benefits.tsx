@@ -25,11 +25,22 @@ function benefits(plans: Plans): Benefit[] {
       title: 'Listen in a Nigerian voice',
       body: 'Hear lessons read the way you’re used to hearing English. Good for tired eyes, cooking or the bus.',
     })
-  if (premium?.visuals !== 0)
+  const perLesson = premium?.diagramsPerLesson
+  const more = (key: string) =>
+    premium?.[key] !== undefined &&
+    plans.freeBenefits?.[key] !== undefined &&
+    (premium[key] === null || premium[key]! > (plans.freeBenefits[key] ?? Infinity))
+  if (more('diagramsPerLesson') || more('explainers'))
+    list.push({
+      icon: 'play',
+      title: 'Watch it explained',
+      body: `Animated diagrams that build up while a voice explains them${perLesson && perLesson > 1 ? `, up to ${perLesson} in a new lesson` : ''}. Stuck on one part? Ask to see it drawn.`,
+    })
+  else if (premium?.visuals !== 0)
     list.push({
       icon: 'image',
       title: 'See it, not just read it',
-      body: 'New lessons can come with pictures and diagrams made for that exact topic.',
+      body: 'New lessons can come with pictures made for that exact topic.',
     })
   if (plans.aiMultiplier)
     list.push({
@@ -77,6 +88,12 @@ function comparisonRows(plans: Plans, catalogue: Catalogue) {
     })
   if (free.voiceChars !== premium.voiceChars)
     rows.push({ label: 'Nigerian voice', free: voiceMinutes(free.voiceChars), premium: voiceMinutes(premium.voiceChars) })
+  if (free.explainers !== undefined && free.explainers !== premium.explainers)
+    rows.push({
+      label: '“Explain this visually”',
+      free: limitText('explainers', free.explainers, catalogue),
+      premium: limitText('explainers', premium.explainers ?? null, catalogue),
+    })
   if (free.visuals !== premium.visuals)
     rows.push({
       label: 'New lesson pictures',
@@ -86,7 +103,7 @@ function comparisonRows(plans: Plans, catalogue: Catalogue) {
   if (plans.aiMultiplier)
     rows.push({ label: 'Daily AI help', free: 'Standard', premium: `Up to ${plans.aiMultiplier}× more` })
   for (const [key, limit] of visibleLimits(premium)) {
-    if (['courses', 'voiceChars', 'visuals'].includes(key) || free[key] === undefined || free[key] === limit) continue
+    if (['courses', 'voiceChars', 'visuals', 'explainers'].includes(key) || free[key] === undefined || free[key] === limit) continue
     rows.push({
       label: catalogue[key]?.label ?? key,
       free: limitText(key, free[key]!, catalogue),
@@ -197,7 +214,19 @@ export function MemberUsage({ access, plans }: { access: Access; plans: Plans })
             </Link>
           </li>
         )}
-        {access.limits.visuals !== 0 && (
+        {access.limits.explainers ? (
+          <li className="card flex flex-col p-5">
+            <Icon name="play" className="h-6 w-6 text-violet-700" />
+            <h3 className="mt-3 font-semibold text-slate-900">Explained visually</h3>
+            <p className="mt-1 text-sm text-slate-600">
+              {Math.max(0, access.limits.explainers - (access.used.explainers ?? 0))} left today. In any lesson, tap
+              “Explain this visually” on the part you’re stuck on.
+            </p>
+            <Link href="/courses" className="mt-auto pt-4 text-sm font-semibold text-violet-700 hover:underline">
+              Open a lesson
+            </Link>
+          </li>
+        ) : access.limits.visuals !== 0 && (
           <li className="card flex flex-col p-5">
             <Icon name="image" className="h-6 w-6 text-violet-700" />
             <h3 className="mt-3 font-semibold text-slate-900">Lesson pictures</h3>

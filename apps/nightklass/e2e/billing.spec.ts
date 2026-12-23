@@ -8,6 +8,8 @@ const user = {
 }
 const catalogue = {
   courses: { label: 'Personal courses', unit: 'courses', period: 'capacity' },
+  diagramsPerLesson: { label: 'Animated diagrams in a new lesson', unit: 'diagrams', period: 'capacity' },
+  explainers: { label: 'Explain visually', unit: 'explanations', period: 'day' },
   chat: { label: 'Tutor messages', unit: 'messages', period: 'day' },
   uploadBytes: { label: 'Maximum file size', unit: 'bytes', period: 'capacity' },
 }
@@ -301,8 +303,8 @@ test('owner re-verifies a payment with an audit reason', async ({ page }) => {
 const fullPlans = {
   paymentsEnabled: true,
   salesPaused: false,
-  benefits: { courses: null, voiceChars: 15000, visuals: null, uploadBytes: 20971520, offlineCourses: null },
-  freeBenefits: { courses: 3, voiceChars: 1500, visuals: 0, uploadBytes: 20971520, offlineCourses: 1 },
+  benefits: { courses: null, voiceChars: 15000, visuals: null, diagramsPerLesson: 4, explainers: 20, uploadBytes: 20971520, offlineCourses: null },
+  freeBenefits: { courses: 3, voiceChars: 1500, visuals: 0, diagramsPerLesson: 1, explainers: 1, uploadBytes: 20971520, offlineCourses: 1 },
   aiMultiplier: 4,
   plans: [
     { id: 'MONTH', name: 'Monthly pass', priceNgn: 1500, days: 30 },
@@ -345,6 +347,8 @@ for (const view of ['light', 'dark', 'phone'] as const)
     await expect(row).toContainText('3')
     await expect(row).toContainText('Unlimited')
     await expect(page.getByRole('row', { name: /Nigerian voice/ })).toContainText('About 15 minutes a month')
+    await expect(page.getByRole('row', { name: /Explain this visually/ })).toContainText('20 a day')
+    await expect(page.getByRole('row', { name: /Animated diagrams/ })).toContainText('4')
     // The phone app does not exist yet, so nothing may be sold on it
     await expect(page.getByRole('main')).not.toContainText('saved on the phone')
     expect(await fits(page)).toBe(true)
