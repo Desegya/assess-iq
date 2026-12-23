@@ -132,6 +132,13 @@ async function start() {
     generateLesson: () => slow({ ...meta, content: LESSON, lesson: LESSON }),
     explainVisually: () => slow({ ...LESSON.visuals[0], kind: 'process', title: 'Drawn for you', imagePrompt: '' }),
     reviewDrawnVisuals: async (_sections, visuals) => visuals.map((_, i) => i),
+    assessCourseMaterial: (_course, _topics, text) =>
+      slow(/french/i.test(text) ? { verdict: 'MISMATCH', reason: 'This looks like French grammar, not this course.' } : { verdict: 'MATCH', reason: 'The notes match the course.' }),
+    extractTopics: () => slow([{ name: 'Nucleic acids', description: 'DNA and RNA', subtopics: ['DNA', 'RNA'] }, { name: 'Vitamins', subtopics: [] }]),
+    extractOutlineFromImage: () => slow({ transcription: '1. Nucleic acids\n2. Vitamins', topics: [{ name: 'Nucleic acids', subtopics: ['DNA', 'RNA'] }, { name: 'Vitamins', subtopics: [] }] }),
+    findUncoveredTopics: () => slow([{ name: 'Enzyme cofactors', description: 'Helpers that enzymes need' }]),
+    // Words become vector positions, so texts that share words score as similar
+    embed: async (texts) => texts.map((text) => { const v = Array(256).fill(0); for (const w of text.toLowerCase().match(/[a-z]{4,}/g) ?? []) v[[...w].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 256, 7)] += 1; return v }),
     chat: () => slow('Think of $K_m$ as **how much substrate it takes** to get the enzyme to half speed.\n\n- Low $K_m$: tight binding\n- High $K_m$: loose binding'),
   })
   await app.listen(3101, '127.0.0.1')

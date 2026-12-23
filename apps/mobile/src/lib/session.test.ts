@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { Multipart } from './multipart.ts'
 import { test } from 'node:test'
 import { Session, type Store } from './session.ts'
 
@@ -95,4 +96,21 @@ test('a slow renewal cannot bring back an account that signed out', async () => 
   release(json({ accessToken: 'a2', refreshToken: 'r2' }))
   await assert.rejects(pending, { status: 401 })
   assert.equal(t.data.size, 0)
+})
+
+test('files are sent as they are, with their own content type', async () => {
+  let sent: RequestInit | undefined
+  const s = setup(() => json({ ok: true })).make()
+  await s.start(user, saved)
+  ;(s as any).options.fetch = async (_: string, init: RequestInit) => {
+    sent = init
+    return new Response('')
+  }
+  const upload = new Multipart({ name: 'a.txt', type: 'text/plain', bytes: new Uint8Array(3) })
+  await s.request('/upload', { method: 'POST', body: upload })
+  assert.equal(sent?.body, upload.body)
+  assert.deepEqual(sent?.headers, {
+    'Content-Type': upload.contentType,
+    Authorization: 'Bearer a1',
+  })
 })

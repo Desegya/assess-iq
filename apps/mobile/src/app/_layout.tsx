@@ -71,6 +71,10 @@ function Screens() {
             name="courses/new"
             options={{ title: 'Add a course', presentation: 'modal', headerLeft: Close }}
           />
+          <Stack.Screen
+            name="courses/edit"
+            options={{ title: 'Edit course', presentation: 'modal', headerLeft: Close }}
+          />
           <Stack.Screen name="courses/[id]" options={{ title: '' }} />
           <Stack.Screen name="topics/[id]/index" options={{ title: '' }} />
           <Stack.Screen name="topics/[id]/quiz" options={{ title: 'Quiz' }} />

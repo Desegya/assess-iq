@@ -1,3 +1,5 @@
+import { Multipart } from './multipart.ts'
+
 export interface User {
   id: string
   name: string
@@ -19,10 +21,13 @@ const USER = 'nightklass.user'
 
 export class ApiError extends Error {
   readonly status: number
-  constructor(message: string, status: number) {
+  /** Seconds the server asked us to wait, when it is busy. */
+  readonly retryAfter: number | null
+  constructor(message: string, status: number, retryAfter: number | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.retryAfter = retryAfter
   }
   /** No reply at all, so the phone is probably offline. */
   get offline() {
@@ -34,12 +39,14 @@ export class ApiError extends Error {
 export async function readError(res: Response) {
   const body = (await res.json().catch(() => null)) as { message?: string | string[] } | null
   const message = Array.isArray(body?.message) ? body.message.join('. ') : body?.message
-  if (message) return new ApiError(message, res.status)
+  const retryAfter = Number(res.headers.get('retry-after')) || null
+  if (message) return new ApiError(message, res.status, retryAfter)
   return new ApiError(
     res.status >= 500
       ? 'NightKlass is having trouble. Try again in a moment.'
       : 'Something went wrong. Try again.',
     res.status,
+    retryAfter,
   )
 }
 
@@ -163,15 +170,18 @@ export class Session {
   async request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
     const { apiUrl, fetch } = this.options
     const generation = this.generation
+    const upload = init.body instanceof Multipart ? init.body : null
+    const contentType = upload?.contentType ?? (init.body === undefined ? null : 'application/json')
+    const body = upload?.body ?? (init.body === undefined ? undefined : JSON.stringify(init.body))
     const send = async (token: string | null) => {
       try {
         return await fetch(`${apiUrl}${path}`, {
           method: init.method ?? 'GET',
           headers: {
-            ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            ...(contentType ? { 'Content-Type': contentType } : {}),
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-          body: init.body === undefined ? undefined : JSON.stringify(init.body),
+          body,
         })
       } catch {
         throw new ApiError('No connection. Check your internet and try again.', 0)

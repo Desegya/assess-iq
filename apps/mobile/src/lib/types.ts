@@ -137,3 +137,66 @@ export interface NextStep {
   session: { id: string } | null
   next: { reason: 'PLAN' | 'NEXT_TOPIC' | 'WEAK'; topic: Named; course: CourseRef } | null
 }
+export interface CourseFile {
+  id: string
+  fileName: string
+  fileSizeBytes: number | null
+  /** UPLOADING, PROCESSING, READY or FAILED */
+  status: string
+  materialReviewStatus?: string
+  materialReviewReason?: string | null
+  createdAt: string
+}
+/** How an uploaded file lines up with the course outline. */
+export interface FileMap {
+  documentId: string
+  fileName: string
+  covered: { topicId: string; name: string; passages: number }[]
+  newTopics: { name: string; description?: string }[]
+}
+export interface PlanSettings {
+  startDay: 'TODAY' | 'TOMORROW'
+  courses: { courseId: string; difficulty?: number }[]
+  schedulingStyle: 'DAILY' | 'TIMED'
+  weeklyHours: number
+  maxCoursesPerDay: number
+  dailyMinutes: number
+  weeks: number
+  studyDays: number[]
+  timeZone: string
+  autoAdjust: boolean
+  startTime: string
+  endTime: string
+}
+export interface Timetable {
+  id: string
+  settings: PlanSettings
+  courses: { id: string; title: string; weeklyMinutes: number | null }[]
+  lastChange: string
+}
+export interface PlanPreview {
+  canApply: boolean
+  warnings: string[]
+  courses: { courseId: string; title: string; weeklyMinutes: number; reason: string }[]
+  days: {
+    date: string
+    sessions: {
+      courseId: string
+      courseTitle: string
+      topicName: string
+      estimatedMinutes: number
+      startTime: string | null
+      endTime: string | null
+    }[]
+  }[]
+}
+export interface PlannedSession {
+  id: string
+  scheduledDate: string
+  startTime: string | null
+  endTime: string | null
+  estimatedMinutes: number
+  status: string
+  kind: 'LEARN' | 'REVIEW' | 'REVISION'
+  topic: Named | null
+}
