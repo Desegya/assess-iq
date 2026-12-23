@@ -106,7 +106,8 @@ test('teacher publishes a curated syllabus and queues generation', async ({ page
   await expect(page.getByLabel('Subject name', { exact: true })).toBeVisible()
   await subjectScope.selectOption('Government')
   await expect(page.getByLabel('Subject name', { exact: true })).toHaveCount(0)
-  await page.getByLabel('Topic (optional)', { exact: true }).fill('Democratic government')
+  // The add-one-question form further down has the same field
+  await page.getByLabel('Topic (optional)', { exact: true }).first().fill('Democratic government')
   await page.getByRole('button', { name: 'Generate questions', exact: true }).click()
   await expect(page.getByText('Generating 5 questions', { exact: false })).toBeVisible()
   // One progress summary for the request, then straight to the drafts to review.
