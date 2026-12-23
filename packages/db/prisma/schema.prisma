@@ -301,6 +301,7 @@ model User {
   studyAvailabilities StudyAvailability[] @relation("StudyAvailabilityStudent")
   studyPlans     StudyPlan[]   @relation("StudyPlanStudent")
   studySessions  StudySession[] @relation("StudySessionStudent")
+  studyQuestions StudyQuestion[]
   topicMasteries TopicMastery[] @relation("TopicMasteryStudent")
   gpaEntries     GpaEntry[]    @relation("GpaEntryStudent")
   nightklassAdmin NightklassAdmin?
@@ -390,6 +391,7 @@ model Course {
   assessments    Assessment[]
   studyPlans     StudyPlan[]
   studySessions  StudySession[]
+  studyQuestions StudyQuestion[]
   flashcards     Flashcard[]
   outlineRevisions OutlineRevision[]
   enrollments    CourseEnrollment[]
@@ -446,6 +448,7 @@ model Topic {
   subTopics     Topic[]   @relation("TopicHierarchy")
   questions     Question[]
   studySessions StudySession[]
+  studyQuestions StudyQuestion[]
   masteries     TopicMastery[]
   flashcards    Flashcard[]
   lessons       TopicLesson[]
@@ -844,6 +847,28 @@ model StudyPlan {
 }
 
 // ─── Study Session ────────────────────────────────────────────────────────────
+
+// A question a student asked the AI study tutor, kept with its answer so they can come back to it
+model StudyQuestion {
+  id           String   @id @default(cuid())
+  studentId    String
+  courseId     String
+  topicId      String?
+  question     String
+  selectedText String?
+  answer       String
+  source       String
+  createdAt    DateTime @default(now())
+
+  student      User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  topic        Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@index([studentId, courseId, createdAt])
+  @@index([courseId])
+  @@index([topicId])
+  @@map("study_questions")
+}
 
 model StudySession {
   id               String              @id @default(cuid())

@@ -47,6 +47,7 @@ export class AccountDataService {
       flashcards,
       plans,
       sessions,
+      studyQuestions,
       availability,
       gpa,
       goals,
@@ -83,6 +84,7 @@ export class AccountDataService {
       this.prisma.flashcard.findMany({ where: { studentId: id }, take }),
       this.prisma.studyPlan.findMany({ where: { studentId: id }, take }),
       this.prisma.studySession.findMany({ where: { studentId: id }, take }),
+      this.prisma.studyQuestion.findMany({ where: { studentId: id }, take }),
       this.prisma.studyAvailability.findMany({ where: { studentId: id }, take }),
       this.prisma.gpaEntry.findMany({ where: { studentId: id }, take }),
       this.prisma.examGoal.findMany({
@@ -152,6 +154,7 @@ export class AccountDataService {
       flashcards,
       plans,
       sessions,
+      studyQuestions,
       availability,
       gpa,
       goals,
@@ -221,6 +224,7 @@ export class AccountDataService {
         await tx.selfQuizAttempt.deleteMany({ where: { studentId: id } })
         await tx.flashcard.deleteMany({ where: { studentId: id } })
         await tx.topicMastery.deleteMany({ where: { studentId: id } })
+        await tx.studyQuestion.deleteMany({ where: { studentId: id } })
         await tx.studySession.deleteMany({ where: { studentId: id } })
         await tx.studyPlan.deleteMany({ where: { studentId: id } })
         await tx.studyAvailability.deleteMany({ where: { studentId: id } })

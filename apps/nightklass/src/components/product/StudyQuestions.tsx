@@ -4,12 +4,14 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useApi } from '@/hooks/use-api'
 import { MathText } from './MathText'
 import { ChatMarkdown } from './ChatMarkdown'
+import { QuestionHistory } from './QuestionHistory'
 
 type AnswerSource = 'ai' | 'lesson' | 'general' | 'fallback'
 interface Message {
   role: 'user' | 'assistant'
   content: string
   source?: AnswerSource
+  questionId?: string | null
 }
 const SOURCE_LABEL: Record<AnswerSource, string> = {
   ai: 'With approved course notes',
@@ -102,7 +104,7 @@ export function StudyQuestions({
     return () => document.removeEventListener('keydown', escape)
   }, [open])
   useEffect(() => {
-    if (open && conversation.current)
+    if (open && (messages.length || sending) && conversation.current)
       conversation.current.scrollTop = conversation.current.scrollHeight
   }, [open, messages, sending])
   useEffect(() => {
@@ -143,23 +145,29 @@ export function StudyQuestions({
     setPending(message)
     setError(null)
     try {
-      const result = await api.post<{ source: AnswerSource; reply: string }>(
-        `/study/courses/${encodeURIComponent(courseId)}/chat`,
-        {
-          message,
-          topicId,
-          lessonId,
-          ...(documentId ? { documentId } : {}),
-          ...(quote ? { selectedText: quote } : {}),
-          history: messages
-            .slice(-20)
-            .map((item) => ({ role: item.role, content: item.content.slice(0, 4000) })),
-        },
-      )
+      const result = await api.post<{
+        source: AnswerSource
+        reply: string
+        questionId?: string | null
+      }>(`/study/courses/${encodeURIComponent(courseId)}/chat`, {
+        message,
+        topicId,
+        lessonId,
+        ...(documentId ? { documentId } : {}),
+        ...(quote ? { selectedText: quote } : {}),
+        history: messages
+          .slice(-20)
+          .map((item) => ({ role: item.role, content: item.content.slice(0, 4000) })),
+      })
       setMessages((previous) => [
         ...previous,
         { role: 'user', content: message },
-        { role: 'assistant', content: result.reply, source: result.source },
+        {
+          role: 'assistant',
+          content: result.reply,
+          source: result.source,
+          questionId: result.questionId,
+        },
       ])
       setInput('')
     } catch (err) {
@@ -236,6 +244,12 @@ export function StudyQuestions({
                 characters of it.
               </p>
             )}
+            <QuestionHistory
+              courseId={courseId}
+              topicId={topicId}
+              excludeIds={messages.flatMap((message) => message.questionId ?? [])}
+              open={messages.length === 0}
+            />
             {quote && (
               <details className="rounded-xl bg-violet-50 p-3 text-xs text-violet-900">
                 <summary className="cursor-pointer font-semibold">

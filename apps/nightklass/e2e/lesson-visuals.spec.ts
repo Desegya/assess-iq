@@ -131,6 +131,40 @@ test('questions stay alongside the lesson, retain drafts on failure, and support
   await expect(page).toHaveURL(/\/topics\/feedback-topic\/learn$/)
 })
 
+test('earlier questions return on the topic and course chat, and can be deleted', async ({ page }) => {
+  let saved = [
+    {
+      id: 'saved-1',
+      question: 'Why do waves not move matter?',
+      selectedText: null,
+      answer: 'Particles only vibrate about a fixed point.',
+      source: 'lesson',
+      createdAt: '2026-12-20T18:00:00Z',
+      topic: { id: 'feedback-topic', name: 'Wave properties' },
+    },
+  ]
+  await page.route('**/study/courses/course/questions*', (route) => route.fulfill({ json: saved }))
+  await page.route('**/study/questions/saved-1', (route) => {
+    expect(route.request().method()).toBe('DELETE')
+    saved = []
+    return route.fulfill({ json: { message: 'Question deleted' } })
+  })
+  await openFeedbackLesson(page)
+  await page.getByRole('button', { name: 'Ask about this topic', exact: true }).click()
+  const panel = page.getByRole('complementary', { name: 'Ask while you study', exact: true })
+  await expect(panel.getByText('Your earlier questions (1)')).toBeVisible()
+  await expect(panel.getByText('Particles only vibrate')).toBeHidden()
+  await panel.getByText('Why do waves not move matter?').click()
+  await expect(panel.getByText('Particles only vibrate')).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('history-panel.png') })
+  await page.goto('/courses/course/chat')
+  await expect(page.getByText(/^Wave properties · /)).toBeVisible()
+  await page.getByText('Why do waves not move matter?').click()
+  await page.screenshot({ path: test.info().outputPath('history-course.png') })
+  await page.getByRole('button', { name: 'Delete question: Why do waves not move matter?' }).click()
+  await expect(page.getByText('Why do waves not move matter?')).toHaveCount(0)
+})
+
 test('questions about cited notes open inside the reference reader without closing the material', async ({
   page,
 }) => {
@@ -437,6 +471,7 @@ test.beforeEach(async ({ page, context }) => {
             : {}
     await route.fulfill({ json })
   })
+  await page.route('**/study/courses/*/questions*', (route) => route.fulfill({ json: [] }))
 })
 
 test('lesson diagrams preserve formula labels and IPA on desktop and mobile', async ({

@@ -313,4 +313,16 @@ export class StudyController {
   chat(@Param('courseId') courseId: string, @Body() dto: ChatDto, @CurrentUser() user: AuthUser) {
     return this.studyService.chat(courseId, dto, user)
   }
+
+  @Get('courses/:courseId/questions')
+  @ApiOperation({ summary: 'List questions the student has asked the AI in this course, newest first' })
+  listQuestions(@Param('courseId') courseId: string, @CurrentUser() user: AuthUser, @Query('topicId') topicId?: string) {
+    return this.studyService.listQuestions(courseId, user, topicId)
+  }
+
+  @Delete('questions/:id')
+  @ApiOperation({ summary: 'Delete one saved AI question and its answer' })
+  deleteQuestion(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.studyService.deleteQuestion(id, user)
+  }
 }

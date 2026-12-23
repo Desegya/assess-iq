@@ -25,6 +25,11 @@ function setup() {
           extractedText: 'Frequency is measured in hertz.',
         }),
     },
+    studyQuestion: {
+      create: vi.fn().mockResolvedValue({ id: 'question' }),
+      findMany: vi.fn().mockResolvedValue([]),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
   }
   const ai = { chat: vi.fn().mockResolvedValue('A shorter period means more cycles each second.') }
   const courses = {
@@ -48,6 +53,47 @@ function setup() {
     ),
   }
 }
+
+describe('question history', () => {
+  it('saves an answered question against the student and topic', async () => {
+    const { db, service } = setup()
+    const result = await service.chat('physics', { message: 'Why?', topicId: 'waves' }, user)
+    expect(result).toMatchObject({ questionId: 'question' })
+    expect(db.studyQuestion.create.mock.calls[0]![0].data).toMatchObject({
+      studentId: 'learner',
+      courseId: 'physics',
+      topicId: 'waves',
+      question: 'Why?',
+      answer: 'A shorter period means more cycles each second.',
+    })
+  })
+
+  it('still answers when saving fails, and does not save when the AI gave no answer', async () => {
+    const { db, ai, service } = setup()
+    db.studyQuestion.create.mockRejectedValueOnce(new Error('database unavailable'))
+    const answered = await service.chat('physics', { message: 'Why?' }, user)
+    expect(answered).toMatchObject({ source: 'general', questionId: null })
+    db.studyQuestion.create.mockClear()
+    ai.chat.mockRejectedValueOnce(new Error('AI unavailable'))
+    await service.chat('physics', { message: 'Why?' }, user)
+    expect(db.studyQuestion.create).not.toHaveBeenCalled()
+  })
+
+  it('lists and deletes only the signed-in student’s questions', async () => {
+    const { db, service } = setup()
+    await service.listQuestions('physics', user, 'waves')
+    expect(db.studyQuestion.findMany.mock.calls[0]![0].where).toEqual({
+      studentId: 'learner',
+      courseId: 'physics',
+      topicId: 'waves',
+    })
+    db.studyQuestion.deleteMany.mockResolvedValueOnce({ count: 0 })
+    await expect(service.deleteQuestion('someone-elses', user)).rejects.toThrow('not found')
+    expect(db.studyQuestion.deleteMany).toHaveBeenCalledWith({
+      where: { id: 'someone-elses', studentId: 'learner' },
+    })
+  })
+})
 
 describe('questions in the study screen', () => {
   it('uses the current stored lesson, topic, selected passage and follow-up history', async () => {

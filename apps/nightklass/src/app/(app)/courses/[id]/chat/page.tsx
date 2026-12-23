@@ -1,6 +1,7 @@
 'use client'
 
 import { MathText } from '@/components/product/MathText'
+import { QuestionHistory } from '@/components/product/QuestionHistory'
 import { useEffect, useRef, useState, use as usePromise } from 'react'
 import Link from 'next/link'
 import { Icon } from '@/components/product/Icon'
@@ -16,6 +17,7 @@ interface Message {
   role: 'user' | 'assistant'
   content: string
   source?: 'ai' | 'general' | 'fallback'
+  questionId?: string | null
 }
 
 const SUGGESTED_PROMPTS = [
@@ -44,6 +46,7 @@ export default function CourseChatPage({ params }: { params: Promise<{ id: strin
   }, [id])
 
   useEffect(() => {
+    if (!messages.length) return
     bottomRef.current?.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? 'instant'
@@ -63,7 +66,11 @@ export default function CourseChatPage({ params }: { params: Promise<{ id: strin
     setSending(true)
 
     try {
-      const result = await api.post<{ source: 'ai' | 'general' | 'fallback'; reply: string }>(
+      const result = await api.post<{
+        source: 'ai' | 'general' | 'fallback'
+        reply: string
+        questionId?: string | null
+      }>(
         `/study/courses/${id}/chat`,
         {
           message,
@@ -72,7 +79,12 @@ export default function CourseChatPage({ params }: { params: Promise<{ id: strin
       )
       setMessages((prev) => [
         ...prev,
-        { role: 'assistant', content: result.reply, source: result.source },
+        {
+          role: 'assistant',
+          content: result.reply,
+          source: result.source,
+          questionId: result.questionId,
+        },
       ])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to reach the study buddy')
@@ -95,6 +107,11 @@ export default function CourseChatPage({ params }: { params: Promise<{ id: strin
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto space-y-5 rounded-2xl border border-[#eae6ef] bg-white px-4 py-6 sm:px-6">
+        <QuestionHistory
+          courseId={id}
+          excludeIds={messages.flatMap((message) => message.questionId ?? [])}
+          open={messages.length === 0}
+        />
         {messages.length === 0 && (
           <div className="py-6 text-center">
             <StudyArtwork variant="chat" className="mx-auto mb-4" />

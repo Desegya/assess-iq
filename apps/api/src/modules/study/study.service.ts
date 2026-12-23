@@ -1291,12 +1291,50 @@ ${combinedText || '(None retrieved.)'}`
     const messages: ChatMessage[] = [...(dto.history ?? []), { role: 'user', content: dto.message }]
     try {
       const reply = await this.ai.chat(messages, systemContext, { userId: user.id, organizationId: user.organizationId ?? undefined, relatedEntityId: courseId })
-      return { source: hasMaterial ? ('ai' as const) : hasLesson ? ('lesson' as const) : ('general' as const), reply }
+      const source = hasMaterial ? ('ai' as const) : hasLesson ? ('lesson' as const) : ('general' as const)
+      return { source, reply, questionId: await this.saveQuestion(courseId, dto, user, source, reply) }
     } catch (err) {
       this.logger.warn(`AI chat unavailable for course ${courseId}: ${String(err)}`)
       if (!hasMaterial && !hasLesson) return { source: 'fallback' as const, reply: "AI isn't available right now. Your question has not been answered; please try again in a moment." }
       return { source: 'fallback' as const, reply: this.keywordSearchFallback(dto.message, [combinedText, studyContext].filter(Boolean).join('\n\n')) }
     }
+  }
+
+  /** The student already has their answer, so a failed save must never turn it into an error. */
+  private async saveQuestion(courseId: string, dto: ChatDto, user: AuthUser, source: string, answer: string) {
+    try {
+      const saved = await this.prisma.studyQuestion.create({
+        data: {
+          studentId: user.id, courseId, topicId: dto.topicId ?? null, question: dto.message,
+          selectedText: dto.selectedText?.trim() || null, answer, source,
+        },
+        select: { id: true },
+      })
+      return saved.id
+    } catch (err) {
+      this.logger.warn(`Study question not saved for course ${courseId}: ${String(err)}`)
+      return null
+    }
+  }
+
+  /** Newest first, and only ever the student's own questions, even in a shared course. */
+  async listQuestions(courseId: string, user: AuthUser, topicId?: string) {
+    await this.coursesService.findOne(courseId, user)
+    return this.prisma.studyQuestion.findMany({
+      where: { studentId: user.id, courseId, ...(topicId ? { topicId } : {}) },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true, question: true, selectedText: true, answer: true, source: true, createdAt: true,
+        topic: { select: { id: true, name: true } },
+      },
+    })
+  }
+
+  async deleteQuestion(id: string, user: AuthUser) {
+    const { count } = await this.prisma.studyQuestion.deleteMany({ where: { id, studentId: user.id } })
+    if (!count) throw new NotFoundException('Question not found')
+    return { message: 'Question deleted' }
   }
 
   private keywordSearchFallback(question: string, text: string): string {

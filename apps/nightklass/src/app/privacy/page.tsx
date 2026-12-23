@@ -72,8 +72,12 @@ export default function PrivacyPage() {
             answers, written answers, results, flashcards, study plans and the questions you report.
           </li>
           <li>
+            Questions you ask the AI study tutor and its answers, so you can read them again. You can
+            delete any of them.
+          </li>
+          <li>
             Technical records: sign-in times, active sessions and records of AI requests (which
-            feature, the model used, size and cost — not the content).
+            feature, the model used, size and cost).
           </li>
         </ul>
         <p>
