@@ -14,7 +14,9 @@ export const FEATURES = {
   chat: { label: 'Tutor messages', unit: 'messages', period: 'day' },
   studyPlans: { label: 'Study plan generation', unit: 'generations', period: 'day' },
   mocks: { label: 'New mock exams', unit: 'attempts', period: 'day' },
-  visuals: { label: 'New lesson visuals', unit: 'visuals', period: 'day' },
+  visuals: { label: 'New lesson pictures', unit: 'pictures', period: 'day' },
+  diagramsPerLesson: { label: 'Animated diagrams in a new lesson', unit: 'diagrams', period: 'capacity' },
+  explainers: { label: 'Explain visually', unit: 'explanations', period: 'day' },
   voiceChars: { label: 'Nigerian voice', unit: 'characters', period: 'month' },
 } as const
 export type Feature = keyof typeof FEATURES

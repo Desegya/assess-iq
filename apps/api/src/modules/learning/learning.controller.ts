@@ -1,6 +1,6 @@
 import { FeatureAccess } from '../entitlements/feature.interceptor'
 import { AiThrottle } from '../auth/throttle'
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common'
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { AuthUser } from '@assessiq/types'
@@ -59,6 +59,19 @@ export class LearningController {
   @ApiOperation({ summary: 'Get a specific lesson version' })
   getLessonVersion(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.lessons.getVersion(id, user)
+  }
+
+  @AiThrottle()
+  @Post('lessons/:id/sections/:index/explain')
+  @ApiOperation({ summary: 'Explain one part of a lesson with an animated diagram' })
+  explain(@Param('id') id: string, @Param('index', ParseIntPipe) index: number, @CurrentUser() user: AuthUser) {
+    return this.lessons.explain(id, index, user)
+  }
+
+  @Get('lessons/:id/visuals/:speechId/narration')
+  @ApiOperation({ summary: 'What is said at each step of an animated diagram' })
+  narration(@Param('id') id: string, @Param('speechId') speechId: string, @CurrentUser() user: AuthUser) {
+    return this.audio.narration(id, speechId, user)
   }
 
   @Post('lessons/:id/report')

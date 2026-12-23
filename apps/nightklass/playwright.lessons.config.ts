@@ -5,7 +5,7 @@ import base from './playwright.config'
 const { webServer: _databaseServers, ...settings } = base
 export default defineConfig({
   ...settings,
-  testMatch: 'lesson-visuals.spec.ts',
+  testMatch: ['lesson-visuals.spec.ts', 'animated-diagrams.spec.ts'],
   webServer: [
     {
       command: 'npm exec -- next dev -p 3102 -H 127.0.0.1',

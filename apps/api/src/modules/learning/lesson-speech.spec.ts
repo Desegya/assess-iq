@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { blockHash, buildSpeechScript, mathToSpeech, speakableText, speechEngine, toSentences } from './lesson-speech'
+import { blockHash, buildNarration, buildSpeechScript, mathToSpeech, speakableText, speechEngine, toSentences } from './lesson-speech'
 
 describe('lesson speech', () => {
+  it('narrates a diagram one step at a time, opening with its title and closing with what to notice', async () => {
+    const blocks = await buildNarration('visual-1', {
+      kind: 'process', sectionIndex: 0, title: 'Finding frequency', caption: 'Shorter waves are more frequent.', alt: 'x',
+      steps: [
+        { label: 'Time one wave', detail: 'Record $T$ in seconds [S1].' },
+        { label: 'Divide', detail: 'Turn it upside down.' },
+      ],
+    })
+    expect(blocks.map((b) => b.id)).toEqual(['visual-1-0', 'visual-1-1'])
+    expect(blocks[0]!.sentences[0]).toBe('Finding frequency.')
+    expect(blocks[0]!.sentences.join(' ')).not.toMatch(/\$|S1/)
+    expect(blocks[1]!.sentences.at(-1)).toBe('Shorter waves are more frequent.')
+  })
+
   it('reads formulas as words', async () => {
     const engine = await speechEngine()
     expect(engine).not.toBeNull()

@@ -24,6 +24,13 @@ export function courseLimitMessage(limit: number, tier: string) {
     : `The free plan covers ${courses}. Get Premium to add more. The courses you already have stay yours.`
 }
 
+export function explainerLimitMessage(limit: number, tier: string) {
+  if (limit === 0) return 'Visual explanations are not available on your plan.'
+  return tier === 'PREMIUM'
+    ? 'You’ve used today’s visual explanations. You’ll have more tomorrow.'
+    : 'You’ve used today’s free visual explanations. Get Premium for more, or come back tomorrow.'
+}
+
 @Injectable()
 export class EntitlementsService {
   private readonly logger = new Logger(EntitlementsService.name)
@@ -39,6 +46,8 @@ export class EntitlementsService {
     )
     // Enough to try real courses for free; a full semester load is a reason to go Premium.
     if (tier !== 'PREMIUM') limits.courses = FREE_COURSES
+    limits.diagramsPerLesson = tier === 'PREMIUM' ? 4 : 1
+    limits.explainers = tier === 'PREMIUM' ? 20 : 1
     limits.offlineCourses = tier === 'PREMIUM' ? null : 1
     limits.visuals =
       tier === 'PREMIUM' || (await this.settings.get<string>('premium.lessonVisuals')) === 'all'
@@ -104,7 +113,7 @@ export class EntitlementsService {
         feature,
         limit,
         used,
-        message: feature === 'courses' ? courseLimitMessage(limit, tier) : `${FEATURES[feature].label}: your plan allows ${limit} ${FEATURES[feature].unit}${FEATURES[feature].period === 'day' ? ' per UTC day' : ''}. Free capacity, wait for reset, or review Premium.`,
+        message: feature === 'courses' ? courseLimitMessage(limit, tier) : feature === 'explainers' ? explainerLimitMessage(limit, tier) : `${FEATURES[feature].label}: your plan allows ${limit} ${FEATURES[feature].unit}${FEATURES[feature].period === 'day' ? ' per UTC day' : ''}. Free capacity, wait for reset, or review Premium.`,
       })
   }
   async reserve(userId: string, feature: Feature, requestKey = randomUUID(), units = 1) {

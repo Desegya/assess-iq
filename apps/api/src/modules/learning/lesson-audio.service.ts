@@ -1,14 +1,15 @@
 import { EntitlementsService } from '../entitlements/entitlements.service'
 import { Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { Prisma } from '@assessiq/db'
-import { AuthUser } from '@assessiq/types'
+import { AuthUser, type LessonVisual } from '@assessiq/types'
 import { PrismaService } from '../prisma/prisma.service'
 import { RuntimeSettingsService } from '../operations/runtime-settings.service'
 import { StorageService } from '../storage/storage.service'
 import { isPremium } from '../billing/premium'
 import type { LessonContent } from '../ai/ai.service'
 import { LessonsService } from './lessons.service'
-import { blockHash, buildSpeechScript, type SpeechScript } from './lesson-speech'
+import { isDrawn } from './lesson-visuals'
+import { blockHash, buildNarration, buildSpeechScript, SCRIPT_VERSION, type SpeechBlock, type SpeechScript } from './lesson-speech'
 import { YarnGptClient, YarnGptError, type VoiceOutage } from './yarngpt.client'
 
 const PROVIDER = 'yarngpt'
@@ -70,6 +71,22 @@ export class LessonAudioService {
     return script
   }
 
+  /** Steps of one diagram: "visual-2" came with the lesson, "explainer-<id>" was asked for later. */
+  private async narrationBlocks(lessonId: string, speechId: string, user: AuthUser): Promise<SpeechBlock[]> {
+    const [, kind, key] = /^(visual|explainer)-([a-z0-9]+)$/.exec(speechId) ?? []
+    const lesson = await this.lessons.readableLesson(lessonId, user)
+    const visual =
+      kind === 'visual'
+        ? (lesson.content as { visuals?: LessonVisual[] }).visuals?.[Number(key)]
+        : kind === 'explainer'
+          ? ((await this.prisma.lessonExplainer.findFirst({ where: { id: key, lessonId } }))?.visual as unknown as
+              | LessonVisual
+              | undefined)
+          : undefined
+    if (!visual || !isDrawn(visual)) throw new NotFoundException('That diagram was not found')
+    return buildNarration(speechId, visual)
+  }
+
   private async allowance(userId: string) {
     const [premium, premiumChars, freeChars] = await Promise.all([
       isPremium(this.prisma, userId),
@@ -97,6 +114,16 @@ export class LessonAudioService {
   /** The words to read, plus whether the Nigerian voice can be used for them. */
   async overview(lessonId: string, user: AuthUser) {
     const script = await this.script(lessonId, user)
+    return this.describe(lessonId, script, user)
+  }
+
+  /** The same, for the steps of one animated diagram. */
+  async narration(lessonId: string, speechId: string, user: AuthUser) {
+    const blocks = await this.narrationBlocks(lessonId, speechId, user)
+    return this.describe(lessonId, { version: SCRIPT_VERSION, blocks }, user)
+  }
+
+  private async describe(lessonId: string, script: SpeechScript, user: AuthUser) {
     const voice = await this.settings.get<string>('voice.name')
     const hashes = script.blocks.map((b) => blockHash(b, voice))
     const [ready, allowance, blocked] = await Promise.all([
@@ -127,8 +154,11 @@ export class LessonAudioService {
    * part if it has not been voiced yet, spending the learner's allowance.
    */
   async blockAudio(lessonId: string, blockId: string, user: AuthUser, start: boolean): Promise<BlockAudio> {
-    const script = await this.script(lessonId, user)
-    const block = script.blocks.find((b) => b.id === blockId)
+    const step = /^((?:visual|explainer)-[a-z0-9]+)-\d+$/.exec(blockId)
+    const blocks = step
+      ? await this.narrationBlocks(lessonId, step[1]!, user)
+      : (await this.script(lessonId, user)).blocks
+    const block = blocks.find((b) => b.id === blockId)
     if (!block) throw new NotFoundException('That part of the lesson has nothing to read')
     const voice = await this.settings.get<string>('voice.name')
     const key = { lessonId, blockId, textHash: blockHash(block, voice), voice }

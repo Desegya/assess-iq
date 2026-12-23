@@ -1,5 +1,6 @@
 import { createHash } from 'crypto'
 import katex from 'katex'
+import type { LessonVisual } from '@assessiq/types'
 import type { LessonContent } from '../ai/ai.service'
 
 /**
@@ -199,6 +200,26 @@ export async function buildSpeechScript(content: LessonContent): Promise<SpeechS
   if (content.summary?.length) add('summary', 'Summary', ['Summary.', ...content.summary.map(say)])
 
   return { version: SCRIPT_VERSION, blocks }
+}
+
+/** One block per step, so the picture and the voice move together. */
+export async function buildNarration(speechId: string, visual: LessonVisual): Promise<SpeechBlock[]> {
+  const engine = await speechEngine()
+  const say = (t: string) => speakableText(t, engine)
+  return visual.steps.map((step, i) => ({
+    id: `${speechId}-${i}`,
+    title: step.label,
+    sentences: toSentences(
+      [
+        i === 0 ? say(visual.title) : '',
+        say(step.label),
+        say(step.detail),
+        i === visual.steps.length - 1 ? say(visual.caption) : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    ),
+  }))
 }
 
 /** Identifies the exact words of one block, so stored audio is reused only for identical text. */

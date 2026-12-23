@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useApi } from '@/hooks/use-api'
+import { claimSpeaker, onSpeakerClaimed, pickVoice } from '@/lib/phone-voice'
 
 interface Block {
   id: string
@@ -61,14 +62,6 @@ function readSaved(lessonId: string): Saved | null {
   } catch {
     return null
   }
-}
-
-/** The phone's best English voice, preferring a Nigerian one. */
-function pickVoice(): SpeechSynthesisVoice | null {
-  const voices = window.speechSynthesis.getVoices()
-  const english = voices.filter((v) => v.lang.toLowerCase().startsWith('en'))
-  const by = (lang: string) => english.find((v) => v.lang.replace('_', '-').toLowerCase() === lang)
-  return by('en-ng') ?? by('en-gb') ?? english.find((v) => v.localService) ?? english[0] ?? null
 }
 
 /**
@@ -193,6 +186,17 @@ export function LessonListener({
     setPlaying(false)
     highlight(null)
   }, [highlight, stopSound])
+
+  // Only one thing talks at a time: a diagram that starts playing pauses the lesson
+  useEffect(
+    () =>
+      onSpeakerClaimed('lesson', () => {
+        if (!speechRef.current) return
+        savePlace(true)
+        stop()
+      }),
+    [savePlace, stop],
+  )
 
   // New lesson version: forget the old script, offer the saved place
   useEffect(() => {
@@ -429,6 +433,7 @@ export function LessonListener({
   function start(i: number, voiceMode = mode, keepPlace = false) {
     const blocks = speechRef.current?.blocks
     if (!blocks?.length) return
+    claimSpeaker('lesson')
     stopSound()
     const token = run.current
     if (!keepPlace) {
@@ -454,6 +459,7 @@ export function LessonListener({
       return
     }
     if (audio.current && audio.current.src) {
+      claimSpeaker('lesson')
       setPlaying(true)
       void audio.current.play()
       return

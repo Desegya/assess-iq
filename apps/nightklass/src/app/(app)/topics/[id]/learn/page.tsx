@@ -16,6 +16,7 @@ import { StudyQuestions } from '@/components/product/StudyQuestions'
 import { SourceReader, type LessonSource } from '@/components/product/SourceReader'
 import type { LessonVisual as Visual } from '@assessiq/types'
 import { LessonVisual } from '@/components/product/LessonVisual'
+import { ExplainVisually } from '@/components/product/ExplainVisually'
 import { MathText } from '@/components/product/MathText'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
@@ -46,6 +47,8 @@ interface Lesson {
   version: number
   mode: Mode
   content: LessonContent
+  /** Diagrams asked for after the lesson was written */
+  explainers?: Visual[]
   createdAt: string
   sources: LessonSource[]
 }
@@ -461,6 +464,13 @@ export default function LearnPage({ params }: { params: Promise<{ id: string }> 
                       lessonId={lesson.id}
                     />
                   ))}
+                <ExplainVisually
+                  key={`${lesson.id}-explain-${i}`}
+                  lessonId={lesson.id}
+                  sectionIndex={i}
+                  heading={s.heading}
+                  saved={lesson.explainers?.find((e) => e.sectionIndex === i)}
+                />
               </Card>
             ))}
 

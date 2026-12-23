@@ -12,6 +12,9 @@ describe('readable lesson references', () => {
           sourceChunkIds: ['chunk', 'removed'],
         })),
       },
+      lessonExplainer: {
+        findMany: vi.fn(async () => [{ id: 'abc', sectionIndex: 1, visual: { kind: 'cycle', title: 'Water cycle' } }]),
+      },
       topic: { findUnique: vi.fn(async () => ({ courseId: 'course' })) },
       documentChunk: {
         findMany: vi.fn(async () => [
@@ -34,6 +37,9 @@ describe('readable lesson references', () => {
       visuals as never,
     )
     const lesson = await service.getVersion('lesson', { id: 'reader' } as never)
+    expect(lesson.explainers).toEqual([
+      { kind: 'cycle', title: 'Water cycle', sectionIndex: 1, speechId: 'explainer-abc' },
+    ])
     expect(lesson.sources).toEqual([
       {
         marker: 'S1',

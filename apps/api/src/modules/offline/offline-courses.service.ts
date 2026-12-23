@@ -84,7 +84,7 @@ export class OfflineCoursesService {
   async contents(courseId: string, user: AuthUser) {
     const course = await this.requireSaved(courseId, user)
     const lessons = await this.latestLessons(courseId)
-    const [flashcards, sessions, quizzes] = await Promise.all([
+    const [flashcards, sessions, quizzes, explainers] = await Promise.all([
       this.prisma.flashcard.findMany({
         where: { studentId: user.id, courseId },
         select: {
@@ -107,6 +107,11 @@ export class OfflineCoursesService {
         },
       }),
       this.quizzes(lessons, user),
+      // Diagrams asked for later; the lesson itself never changes, so they travel separately
+      this.prisma.lessonExplainer.findMany({
+        where: { lessonId: { in: lessons.map((l) => l.id) } },
+        select: { id: true, lessonId: true, sectionIndex: true, visual: true },
+      }),
     ])
 
     const items = lessons.map((lesson) => {
@@ -135,6 +140,7 @@ export class OfflineCoursesService {
       flashcards,
       sessions,
       quizzes,
+      explainers,
       generatedAt: new Date(),
     }
   }

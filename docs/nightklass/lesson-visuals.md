@@ -1,15 +1,25 @@
 # Lesson visuals
 
-New lessons can include up to two visuals beside the sections they explain. The tutor can return none when a topic does not benefit from them. Existing lesson versions do not change; regenerate to add visuals.
+New lessons can include animated diagrams, plus at most one picture, beside the sections they explain. The tutor can return none when a topic does not benefit from them. Existing lesson versions do not change; regenerate to add visuals, or use "Explain this visually" on a section.
 
-- Process diagrams use two to six ordered steps. Labels, formulas and IPA remain selectable text rendered by the existing notation component.
+## Animated diagrams (2026-12-23)
+
+- Kinds: `process`, `cycle`, `timeline`, `worked` (a solution line by line) and `graph` (a sketch on a 0-100 grid). The model returns data; the page draws and animates it, so no video files are made or downloaded.
+- "Watch it explained" shows one step at a time while it is read aloud: the Nigerian voice when the learner has allowance left, otherwise the phone's voice, otherwise silent at reading pace. Narration uses the same stored clips and monthly allowance as lesson read-aloud, one clip per step, so replays cost nothing.
+- "Explain this visually" draws one section on request. The result is saved in `lesson_explainers`, one per section, and shown to everyone who can open that lesson. Asking again returns the saved one free. A failed attempt does not use the allowance.
+- A second AI check compares every diagram with its section. Anything it does not approve, or cannot check, is left out. This is an AI check, not a guarantee.
+- Limits (editable under admin plans): `diagramsPerLesson` 1 free / 4 Premium, `explainers` 1 free / 20 Premium a day. `visuals` now counts pictures only. Setting `premium.lessonVisuals` to `off` stops diagrams in new lessons too; set `explainers` to 0 to stop requested ones.
+
+## Pictures and shared rules
+
+- Diagrams use two to six steps. Labels, formulas and IPA remain selectable text rendered by the existing notation component.
 - At most one visual per lesson can be a raster illustration. It depicts a concept or scene without embedded labels or formulas. The caption carries exact notation. Quantitative graphs, exact anatomy, phonetic anatomy, geometry and chemical structures are excluded from raster generation.
 - A separate vision review checks an illustration against its section and intended caption. Rejected images are omitted. This is an AI check, not a guarantee of factual accuracy; the existing lesson report/regenerate flow remains available.
 - Notes remain self-contained when media is unavailable. Disabled image generation, exhausted quota, a timeout, a failed review or an upload failure do not discard the notes or process diagrams.
 
 ## Access and rollout
 
-`LESSON_VISUALS_ACCESS` defaults to `premium`: only learners with an active Premium pass (see the billing module) can generate new visuals. Use `all` to open generation to everyone, `off` to stop new visual generation, or `allowlist` with comma-separated `LESSON_VISUALS_ALLOWED_USER_IDS` for a restricted rollout. Unknown values deny access. Previously saved visuals remain readable by authorized lesson readers.
+`LESSON_VISUALS_ACCESS` defaults to `premium`: only learners with an active Premium pass (see the billing module) can generate new pictures. Use `all` to open generation to everyone, `off` to stop new visual generation, or `allowlist` with comma-separated `LESSON_VISUALS_ALLOWED_USER_IDS` for a restricted rollout. Unknown values deny access. Previously saved visuals remain readable by authorized lesson readers.
 
 `LESSON_ILLUSTRATIONS_ENABLED=false` disables paid raster calls while keeping process diagrams. Illustrations use the existing `OPENAI_API_KEY`; the account must have access to the configured image model. No database migration is needed: media metadata lives in lesson JSON and files use existing private local/R2 storage.
 

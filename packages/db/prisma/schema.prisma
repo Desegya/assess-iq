@@ -523,9 +523,26 @@ model TopicLesson {
   topic             Topic      @relation(fields: [topicId], references: [id], onDelete: Cascade)
   reports           ContentReport[]
   audioClips        LessonAudioClip[]
+  explainers        LessonExplainer[]
 
   @@unique([topicId, version])
   @@map("topic_lessons")
+}
+
+/// An animated diagram a learner asked for on one part of a lesson. Kept apart from the lesson
+/// because a lesson version never changes once written.
+model LessonExplainer {
+  id           String      @id @default(cuid())
+  lessonId     String
+  sectionIndex Int
+  visual       Json
+  createdById  String
+  createdAt    DateTime    @default(now())
+
+  lesson       TopicLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, sectionIndex])
+  @@map("lesson_explainers")
 }
 
 model ContentReport {
