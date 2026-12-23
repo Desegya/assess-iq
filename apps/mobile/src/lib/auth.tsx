@@ -7,6 +7,7 @@ import { refreshOld } from './download'
 import { box, closeBox, openBox } from './offline'
 import { planReminders } from './reminders'
 import type { Tokens, User } from './session'
+import type { SocialProof } from './social'
 import { clearCache } from './use-load'
 
 type Signed = Tokens & { user: User & { role?: string } }
@@ -14,6 +15,11 @@ interface Auth {
   /** Undefined while the saved session is being read. */
   user: User | null | undefined
   signIn: (email: string, password: string) => Promise<void>
+  /** Google or Apple. Throws an ApiError with a `code` when the server needs more first. */
+  signInSocial: (
+    proof: SocialProof,
+    extra?: { agreed?: boolean; password?: string },
+  ) => Promise<void>
   signUp: (name: string, email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
 }
@@ -71,6 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn: async (email, password) =>
         begin(
           await publicPost<Signed>('/auth/login', { email: email.trim(), password, client: 'app' }),
+        ),
+      signInSocial: async (proof, { agreed, password } = {}) =>
+        begin(
+          await publicPost<Signed>('/auth/social', {
+            ...proof,
+            client: 'app',
+            ...(agreed && { privacyNoticeVersion: PRIVACY_NOTICE_VERSION }),
+            ...(password && { password }),
+          }),
         ),
       signUp: async (name, email, password) =>
         begin(

@@ -4,12 +4,14 @@ import Constants from 'expo-constants'
 import { router } from 'expo-router'
 import { openBrowserAsync } from 'expo-web-browser'
 import { Button, Card, Choice, Field, Notice, Screen, T } from '@/components/ui'
-import { api, messageOf, sendWork } from '@/lib/api'
+import { api, messageOf, sendWork, publicPost } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
+import { SocialButtons } from '@/components/SocialButtons'
 import { PickDate } from '@/components/PickDate'
 import { SITE_URL } from '@/lib/config'
 import { box, useOffline } from '@/lib/offline'
 import { reminderSetting, setReminder, type Reminder } from '@/lib/reminders'
+import { canUse, type SocialProvider } from '@/lib/social'
 import { useTheme } from '@/lib/theme'
 import type { Profile } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
@@ -21,6 +23,10 @@ export default function Account() {
   const [refused, setRefused] = useState(false)
   const { look, setLook } = useTheme()
   const profile = useLoad<Profile>('/users/me/profile').data
+  const me = useLoad<{ hasPassword: boolean; signInWith: SocialProvider[] }>('/auth/me').data
+  const noPassword = me?.hasPassword === false
+  const providers = me?.signInWith?.filter((p) => canUse[p]) ?? []
+  const [mailed, setMailed] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -58,11 +64,23 @@ export default function Account() {
       ],
     )
   }
-  async function remove() {
+  async function linkByEmail() {
     setBusy(true)
     setError('')
     try {
-      await api.del('/users/me', { password, confirmation: 'DELETE MY ACCOUNT' })
+      await publicPost('/auth/forgot-password', { email: user!.email })
+      setMailed(true)
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function remove(proof: { password: string } | { social: object }) {
+    setBusy(true)
+    setError('')
+    try {
+      await api.del('/users/me', { ...proof, confirmation: 'DELETE MY ACCOUNT' })
       await signOut()
     } catch (err) {
       setError(messageOf(err))
@@ -139,23 +157,57 @@ export default function Account() {
             This removes your courses, lessons, quizzes and progress for good, on the website too.
             It can’t be undone.
           </T>
-          <Field
-            label="Your password"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoCapitalize="none"
-            autoComplete="current-password"
-          />
+          {noPassword ? (
+            providers.length ? (
+              <>
+                <T kind="small">
+                  Sign in once more to prove it’s you. Your account is deleted as soon as you do.
+                </T>
+                <SocialButtons
+                  only={providers}
+                  onProof={({ provider, idToken }) => remove({ social: { provider, idToken } })}
+                />
+              </>
+            ) : mailed ? (
+              <Notice tone="good">
+                We’ve emailed you a link to set a password. Set it, sign in with it, then come back
+                here.
+              </Notice>
+            ) : (
+              <>
+                <T kind="small">
+                  You sign in with an account this phone can’t check. Set a password first, so we
+                  know it’s you.
+                </T>
+                <Button
+                  label="Email me a link"
+                  kind="secondary"
+                  busy={busy}
+                  onPress={() => void linkByEmail()}
+                />
+              </>
+            )
+          ) : (
+            <Field
+              label="Your password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete="current-password"
+            />
+          )}
           {!!error && <Notice>{error}</Notice>}
           <View style={{ gap: 8 }}>
-            <Button
-              label="Delete my account"
-              kind="danger"
-              disabled={!password}
-              busy={busy}
-              onPress={() => void remove()}
-            />
+            {!noPassword && (
+              <Button
+                label="Delete my account"
+                kind="danger"
+                disabled={!password}
+                busy={busy}
+                onPress={() => void remove({ password })}
+              />
+            )}
             <Button
               label="Keep my account"
               kind="quiet"

@@ -92,7 +92,7 @@ Built in stage 1:
 - The download limit sits with the other plan limits in admin. It starts at 1 for free and unlimited for Premium.
 - Oldest supported app builds are set in admin Operations.
 
-Still to come in later stages: Google and Apple sign-in, and store purchases.
+Still to come: store purchases.
 
 ## Privacy and shared phones
 
@@ -180,7 +180,9 @@ only, not yet on Android or a real phone.
   reminder that says what is due; keeping Nigerian voice audio offline for Premium.
 - **Left out for now:** changing GPA offline. Grades can be read offline, and changed when online.
 - **To check on real phones:** listening with the screen locked is not supported yet.
-- **Waiting on sign-in keys:** stage 2.
+- **Built, stage 2, waiting on keys:** Google and Apple sign-in on the API, the website and the app,
+  beside email and password. The keys needed are listed in `apps/mobile/README.md`. Not yet tried with
+  a real Google or Apple account.
 
 ## How we will know it works
 

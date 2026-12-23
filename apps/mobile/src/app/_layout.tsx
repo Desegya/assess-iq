@@ -113,6 +113,7 @@ function Screens() {
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
           <Stack.Screen name="sign-in" options={{ title: '' }} />
           <Stack.Screen name="sign-up" options={{ title: '' }} />
+          <Stack.Screen name="finish-sign-in" options={{ title: '' }} />
           <Stack.Screen name="forgot-password" options={{ title: '' }} />
         </Stack.Protected>
       </Stack>

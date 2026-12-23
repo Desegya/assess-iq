@@ -23,6 +23,9 @@ export class ApiError extends Error {
   readonly status: number
   /** Seconds the server asked us to wait, when it is busy. */
   readonly retryAfter: number | null
+  /** Set when the server needs something more, e.g. PASSWORD_REQUIRED, with the account's email. */
+  code?: string
+  email?: string
   constructor(message: string, status: number, retryAfter: number | null = null) {
     super(message)
     this.name = 'ApiError'
@@ -37,10 +40,18 @@ export class ApiError extends Error {
 
 /** Turns a failed reply into a sentence a student can act on. */
 export async function readError(res: Response) {
-  const body = (await res.json().catch(() => null)) as { message?: string | string[] } | null
+  const body = (await res.json().catch(() => null)) as {
+    message?: string | string[]
+    code?: string
+    email?: string
+  } | null
   const message = Array.isArray(body?.message) ? body.message.join('. ') : body?.message
   const retryAfter = Number(res.headers.get('retry-after')) || null
-  if (message) return new ApiError(message, res.status, retryAfter)
+  if (message)
+    return Object.assign(new ApiError(message, res.status, retryAfter), {
+      code: body?.code,
+      email: body?.email,
+    })
   return new ApiError(
     res.status >= 500
       ? 'NightKlass is having trouble. Try again in a moment.'

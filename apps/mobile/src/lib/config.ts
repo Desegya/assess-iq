@@ -1,6 +1,9 @@
 /** Set EXPO_PUBLIC_API_URL to use a local server while developing. */
 export const API_URL =
   process.env.EXPO_PUBLIC_API_URL ?? 'https://assessiq-api-production.up.railway.app/api/v1'
+/** From Google Cloud. Blank turns Google sign-in off. The app's build settings are in eas.json. */
+export const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? ''
+export const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? ''
 export const SITE_URL = 'https://nightklass.com'
 /** Must match PRIVACY_NOTICE_VERSION in the API's register-student.dto.ts. */
 export const PRIVACY_NOTICE_VERSION = '2026-10-23'
