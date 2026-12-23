@@ -158,7 +158,7 @@ Each stage ends with something that can be tried on real Android and iPhone devi
 5. **Online study:** lessons, quizzes, flashcards, Ask AI, weak areas, GPA.
 6. **Offline reading:** downloads, updates, storage and log out.
 7. **Offline study:** sync, reminders, downloaded quizzes and audio.
-8. **WAEC/JAMB** practice and mocks, online.
+8. **WAEC/JAMB** practice and mocks, online. Built 2026-12-23.
 9. **Store purchases** through Apple and Google, tested with their sandboxes so no real money moves.
 10. **Student test group:** cheap Android phones, iPhones, poor networks, full storage.
 11. **Release** on the Play Store and App Store.

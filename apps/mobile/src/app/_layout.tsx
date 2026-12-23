@@ -93,6 +93,15 @@ function Screens() {
             name="topics/[id]/options"
             options={{ title: 'This lesson', presentation: 'modal', headerLeft: Close }}
           />
+          <Stack.Screen name="exams/index" options={{ title: 'WAEC and JAMB' }} />
+          <Stack.Screen
+            name="exams/edit"
+            options={{ title: 'My exam', presentation: 'modal', headerLeft: Close }}
+          />
+          <Stack.Screen name="exams/dates" options={{ title: 'Exam dates' }} />
+          <Stack.Screen name="exams/subject" options={{ title: '' }} />
+          <Stack.Screen name="exams/mocks" options={{ title: 'Timed mocks' }} />
+          <Stack.Screen name="exams/mock/[id]" options={{ title: '' }} />
           <Stack.Screen name="gpa" options={{ title: 'My grades' }} />
           <Stack.Screen name="topics/[id]/quiz" options={{ title: 'Quiz' }} />
           <Stack.Screen

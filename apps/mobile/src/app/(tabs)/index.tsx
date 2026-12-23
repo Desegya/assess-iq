@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { CourseCard } from '@/components/CourseCard'
+import { ExamCard, NoExam } from '@/components/ExamCard'
 import {
   Badge,
   Button,
@@ -16,7 +17,15 @@ import {
 import { timeZone } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useColors } from '@/lib/theme'
-import type { Course, Flashcard, Profile, Progress, StudySession, WeakTopic } from '@/lib/types'
+import type {
+  Course,
+  ExamGoal,
+  Flashcard,
+  Profile,
+  Progress,
+  StudySession,
+  WeakTopic,
+} from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
 
 function greeting(hour: number) {
@@ -36,6 +45,9 @@ export default function Home() {
   const due = useLoad<Flashcard[]>('/study/flashcards/due')
   const weak = useLoad<WeakTopic[]>('/study/topics/weak')
 
+  const exams = profile.data?.studyPathway === 'EXAM_PREPARATION'
+  const goals = useLoad<ExamGoal[]>(exams ? '/exam-preparation/goals' : null)
+
   const name = user?.name.split(' ')[0] ?? 'there'
   const left =
     today.data?.filter((s) => s.status === 'NOT_STARTED' || s.status === 'IN_PROGRESS') ?? []
@@ -45,7 +57,7 @@ export default function Home() {
   const needsProfile = profile.data && !profile.data.profileCompletedAt
   const refreshAll = () => {
     void courses.refresh()
-    for (const part of [profile, progress, today, due, weak]) void part.reload()
+    for (const part of [profile, progress, today, due, weak, goals]) void part.reload()
   }
 
   return (
@@ -81,7 +93,10 @@ export default function Home() {
         </Card>
       )}
 
-      {courses.data?.length === 0 && (
+      {exams && goals.data?.length === 0 && <NoExam />}
+      {exams && goals.data?.map((goal) => <ExamCard key={goal.id} goal={goal} subjects={false} />)}
+
+      {courses.data?.length === 0 && profile.data && !exams && (
         <Empty
           icon="book"
           title="Build your semester"
@@ -167,7 +182,7 @@ export default function Home() {
           </View>
 
           <View style={styles.between}>
-            <T kind="heading">Your courses</T>
+            <T kind="heading">{exams ? 'Your subjects' : 'Your courses'}</T>
             <T
               kind="label"
               tone="accent"
@@ -181,7 +196,7 @@ export default function Home() {
           {courses.data.slice(0, 3).map((course) => (
             <CourseCard key={course.id} course={course} progress={byCourse.get(course.id)} />
           ))}
-          {profile.data?.studyPathway !== 'EXAM_PREPARATION' && (
+          {!exams && (
             <Button
               label="My grades and GPA"
               icon="stats-chart-outline"
@@ -190,11 +205,6 @@ export default function Home() {
             />
           )}
         </>
-      )}
-      {profile.data?.studyPathway === 'EXAM_PREPARATION' && (
-        <Notice tone="warn">
-          WAEC and JAMB mocks are on the website for now. They’re coming to the app.
-        </Notice>
       )}
     </Screen>
   )

@@ -78,6 +78,18 @@ export function tidyAudio() {
   }
 }
 
+/** Small notes kept with this student's saved study, so signing out clears them too. */
+export const jotter = {
+  getItem: (key: string) => (folder ? diskIn(folder).read(jotFile(key)) : null),
+  setItem: (key: string, text: string) => {
+    if (folder) diskIn(folder).write(jotFile(key), text)
+  },
+  removeItem: (key: string) => {
+    if (folder) diskIn(folder).remove(jotFile(key))
+  },
+}
+const jotFile = (key: string) => `jot-${encodeURIComponent(key)}.json`
+
 /** Closing keeps the files, for a session that ended by itself. Wiping is for signing out. */
 export function closeBox(wipe: boolean) {
   if (wipe && folder?.exists) folder.delete()
