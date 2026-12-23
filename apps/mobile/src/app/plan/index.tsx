@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { router, useFocusEffect } from 'expo-router'
+import { router } from 'expo-router'
+import { useOnFocus } from '@/lib/use-focus'
 import { Badge, Bar, Button, Card, Empty, Icon, Loading, Notice, Screen, T } from '@/components/ui'
 import { api, messageOf, record } from '@/lib/api'
 import { addDays, formatDay, formatMinutes, relativeDay, weekOf } from '@/lib/study-week'
@@ -66,7 +67,7 @@ export default function StudyPlan() {
       if (mine === turn.current) setError(messageOf(err))
     }
   }, [])
-  useFocusEffect(
+  useOnFocus(
     useCallback(() => {
       void load()
       return () => void turn.current++

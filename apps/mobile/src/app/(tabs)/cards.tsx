@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react'
 import { AccessibilityInfo, Pressable, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
-import { router, useFocusEffect } from 'expo-router'
+import { router } from 'expo-router'
+import { useOnFocus } from '@/lib/use-focus'
 import { Rich } from '@/components/Rich'
 import { Bar, Button, Card, Empty, Loading, Notice, Screen, T } from '@/components/ui'
 import { api, messageOf, record } from '@/lib/api'
@@ -39,7 +40,7 @@ export default function Cards() {
       setError(messageOf(err))
     }
   }, [])
-  useFocusEffect(
+  useOnFocus(
     useCallback(() => {
       void load()
     }, [load]),

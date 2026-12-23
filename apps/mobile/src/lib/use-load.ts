@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { useFocusEffect } from 'expo-router'
+import { useOnFocus } from './use-focus'
 import { api, messageOf } from './api'
 import { box } from './offline'
 
@@ -42,7 +42,7 @@ export function useLoad<T>(path: string | null) {
     }
   }, [path])
 
-  useFocusEffect(
+  useOnFocus(
     useCallback(() => {
       void load()
       return () => void latest.current++

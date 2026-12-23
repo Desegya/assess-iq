@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { getNetworkStateAsync, NetworkStateType } from 'expo-network'
-import { router, useFocusEffect } from 'expo-router'
+import { router } from 'expo-router'
+import { useOnFocus } from '@/lib/use-focus'
 import { api, messageOf } from '@/lib/api'
 import {
   download,
@@ -25,7 +26,7 @@ export function CourseDownload({ courseId, title }: { courseId: string; title: s
   const pack = box?.packs[courseId]
   const progress = saving[courseId]
 
-  useFocusEffect(
+  useOnFocus(
     useCallback(() => {
       refreshCourse(courseId).catch(() => undefined)
     }, [courseId]),

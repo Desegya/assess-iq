@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router'
+import { router, Stack, useLocalSearchParams } from 'expo-router'
+import { useOnFocus } from '@/lib/use-focus'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import LessonDom from '@/components/dom/LessonDom'
 import { LessonPlayer } from '@/components/LessonPlayer'
@@ -88,7 +89,7 @@ function Reader({ topic, lesson }: { topic: LessonResponse['topic']; lesson: Les
 
   useEffect(() => () => void narrator.hush(), [narrator])
   // Opening a quiz or question should not leave a voice talking underneath
-  useFocusEffect(
+  useOnFocus(
     useCallback(
       () => () => {
         setListening(false)
