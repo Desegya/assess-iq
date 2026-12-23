@@ -136,6 +136,8 @@ const KEPT = [
   /^\/gpa$/,
   /^\/study\/timetables\/current$/,
   PLAN,
+  /^\/exam-preparation\/(access|goals)$/,
+  /^\/exam-preparation\/goals\/[^/]+\/(calendar|subjects\/[^/]+\/coverage)$/,
 ]
 const fileFor = (path: string) => `last-${encodeURIComponent(path)}.json`
 

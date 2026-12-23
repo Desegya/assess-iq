@@ -25,7 +25,7 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55440/nightklass_exam_test
 EXPO_PUBLIC_API_URL=http://127.0.0.1:3101/api/v1 npm start
 ```
 
-Sign in as `ada@example.test` / `Study-night-42`.
+Sign in as `ada@example.test` (university) or `chidi@example.test` (WAEC and JAMB). Both use `Study-night-42`.
 
 ## How it fits together
 

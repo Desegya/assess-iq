@@ -55,7 +55,11 @@ export interface AutosaveOptions {
   /** Called when the server says the attempt is over (submitted elsewhere or time expired). */
   onEnded: (server: ServerAttempt, unsaved: number) => void
   /** Called after a conflict reload so the UI can show merged answers. */
-  onMerged?: (state: { answers: Record<string, string>; flags: string[]; selected: string[] }) => void
+  onMerged?: (state: {
+    answers: Record<string, string>
+    flags: string[]
+    selected: string[]
+  }) => void
   storage?: KeyValueStore | null
   debounceMs?: number
   maxWaitMs?: number
@@ -83,7 +87,10 @@ export class MockAutosave {
   private failures = 0
   private ended = false
   private disposed = false
-  private readonly o: Required<Pick<AutosaveOptions, 'debounceMs' | 'maxWaitMs' | 'setTimer' | 'clearTimer'>> & AutosaveOptions
+  private readonly o: Required<
+    Pick<AutosaveOptions, 'debounceMs' | 'maxWaitMs' | 'setTimer' | 'clearTimer'>
+  > &
+    AutosaveOptions
   private readonly backupKey: string
 
   constructor(options: AutosaveOptions) {
@@ -169,7 +176,10 @@ export class MockAutosave {
     this.emit({ kind: 'unsaved', unsaved: this.unsavedCount() })
     if (!this.firstChangeAt) this.firstChangeAt = Date.now()
     // Debounce typing, but never hold changes longer than maxWaitMs.
-    const wait = Math.max(0, Math.min(this.o.debounceMs, this.firstChangeAt + this.o.maxWaitMs - Date.now()))
+    const wait = Math.max(
+      0,
+      Math.min(this.o.debounceMs, this.firstChangeAt + this.o.maxWaitMs - Date.now()),
+    )
     this.schedule(wait)
   }
 
@@ -225,7 +235,11 @@ export class MockAutosave {
       return false
     }
     // Unexpected rejection (e.g. validation): keep the answers and tell the learner.
-    this.emit({ kind: 'error', unsaved: this.unsavedCount(), message: err.message ?? 'Could not save' })
+    this.emit({
+      kind: 'error',
+      unsaved: this.unsavedCount(),
+      message: err.message ?? 'Could not save',
+    })
     return false
   }
 
@@ -245,7 +259,9 @@ export class MockAutosave {
       return false
     }
     // Keep our unsaved edits; everything else follows the server.
-    const pending = Object.keys(this.local).filter((k) => (this.local[k] ?? '') !== (this.confirmed[k] ?? ''))
+    const pending = Object.keys(this.local).filter(
+      (k) => (this.local[k] ?? '') !== (this.confirmed[k] ?? ''),
+    )
     const flagsDirty = !sameSet(this.flags, this.confirmedFlags)
     const selectionDirty = !sameSet(this.selected, this.confirmedSelected)
     this.version = server.version
@@ -257,7 +273,11 @@ export class MockAutosave {
     if (!flagsDirty) this.flags = [...server.flags]
     this.confirmedSelected = [...(server.selectedQuestions ?? [])]
     if (!selectionDirty) this.selected = [...this.confirmedSelected]
-    this.o.onMerged?.({ answers: this.answers, flags: this.currentFlags, selected: this.currentSelected })
+    this.o.onMerged?.({
+      answers: this.answers,
+      flags: this.currentFlags,
+      selected: this.currentSelected,
+    })
     if (!this.unsavedCount()) {
       this.clearBackup()
       this.emit({ kind: 'saved', at: new Date() })
@@ -287,8 +307,12 @@ export class MockAutosave {
   private writeBackup() {
     try {
       const answers: Record<string, string> = {}
-      for (const k of Object.keys(this.local)) if ((this.local[k] ?? '') !== (this.confirmed[k] ?? '')) answers[k] = this.local[k] ?? ''
-      this.o.storage?.setItem(this.backupKey, JSON.stringify({ answers, flags: this.flags, selected: this.selected, at: Date.now() }))
+      for (const k of Object.keys(this.local))
+        if ((this.local[k] ?? '') !== (this.confirmed[k] ?? '')) answers[k] = this.local[k] ?? ''
+      this.o.storage?.setItem(
+        this.backupKey,
+        JSON.stringify({ answers, flags: this.flags, selected: this.selected, at: Date.now() }),
+      )
     } catch {
       // Storage can be unavailable (private mode, quota); the server copy still applies.
     }
@@ -306,10 +330,17 @@ export class MockAutosave {
     try {
       const raw = this.o.storage?.getItem(this.backupKey)
       if (!raw) return
-      const backup = JSON.parse(raw) as { answers?: Record<string, string>; flags?: string[]; selected?: string[] }
-      for (const [k, v] of Object.entries(backup.answers ?? {})) if (typeof v === 'string') this.local[k] = v
-      if (Array.isArray(backup.flags)) this.flags = backup.flags.filter((f) => typeof f === 'string')
-      if (Array.isArray(backup.selected)) this.selected = backup.selected.filter((f) => typeof f === 'string')
+      const backup = JSON.parse(raw) as {
+        answers?: Record<string, string>
+        flags?: string[]
+        selected?: string[]
+      }
+      for (const [k, v] of Object.entries(backup.answers ?? {}))
+        if (typeof v === 'string') this.local[k] = v
+      if (Array.isArray(backup.flags))
+        this.flags = backup.flags.filter((f) => typeof f === 'string')
+      if (Array.isArray(backup.selected))
+        this.selected = backup.selected.filter((f) => typeof f === 'string')
     } catch {
       this.clearBackup()
     }
@@ -337,7 +368,9 @@ export function describeSaveStatus(status: SaveStatus | null): string {
         ? `Offline: ${plural(status.unsaved)} kept on this device. Retrying in ${status.inSeconds}s.`
         : `Server busy: ${plural(status.unsaved)} not saved yet. Retrying in ${status.inSeconds}s.`
     case 'ended':
-      return status.unsaved ? `This mock has ended. ${plural(status.unsaved)} after your last save could not be recorded.` : 'This mock has ended.'
+      return status.unsaved
+        ? `This mock has ended. ${plural(status.unsaved)} after your last save could not be recorded.`
+        : 'This mock has ended.'
     case 'error':
       return `Not saved: ${status.message}. Your answers are kept on this page.`
   }

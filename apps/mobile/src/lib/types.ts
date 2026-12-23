@@ -263,3 +263,167 @@ export interface AskedQuestion {
   createdAt: string
   topic: Named | null
 }
+export type ExamFamily = 'JAMB' | 'WAEC'
+export interface ExamGoal {
+  id: string
+  exam: ExamFamily
+  year: number
+  series: string
+  subjects: { subjectKey: string; name: string; courseId: string }[]
+}
+export interface ExamDates {
+  calendar: {
+    title: string
+    startDate: string
+    endDate: string | null
+    daysUntilStart: number
+    fileUrl: string | null
+    sourceNote: string
+  } | null
+  papers: {
+    subject: string
+    paperCode: string
+    title: string
+    date: string
+    startTime?: string
+    endTime?: string
+    notes?: string
+  }[]
+  deadlines: { courseId: string; subject: string; date: string | null }[]
+  note: string
+}
+export interface ExamObjective {
+  id: string
+  code: string
+  title: string
+  description: string
+  reviewedQuestions: number
+  topicId: string | null
+  studied: boolean
+  /** Null until enough different questions have been answered to mean something. */
+  practiceAccuracy: number | null
+  evidence?: { distinctQuestions: number }
+}
+export interface ExamCoverage {
+  syllabus: {
+    title: string
+    provenance: string
+    sourceUrl: string | null
+    sourceNote: string
+  } | null
+  objectives: ExamObjective[]
+  summary: { total: number; studied: number }
+  note: string
+}
+export interface ExamNotes {
+  id: string
+  title: string
+  topic: string
+  body: string
+  sourceNote: string
+}
+export interface ExamPractice {
+  topicId: string
+  actualCount: number
+  requestedCount: number
+  questions: QuizQuestion[]
+}
+/** What a mock leaves out, so nobody mistakes it for the full paper. */
+export interface ExamFormat {
+  summary: string
+  notIncluded: string[]
+}
+export interface MockAvailability {
+  ready: boolean
+  format: ExamFormat
+  template: { title: string; instructions: string; durationMinutes: number } | null
+  subjects: { name: string; available: number; required: number | null }[]
+  active: { id: string } | null
+}
+export interface WaecPaper {
+  id: string
+  title: string
+  subject: string
+  paperCode: string
+  instructions: string
+  durationMinutes: number
+  ready: boolean
+  format: ExamFormat
+  active: { id: string } | null
+  coverage: { title: string; available: number; required: number }[]
+}
+export interface MockSection {
+  id: string
+  title: string
+  count: number
+  choose: number
+  marks: number
+}
+export interface MockQuestion {
+  id: string
+  subjectKey: string
+  subject: string
+  topic: string
+  questionText: string
+  options: { key: string; text: string }[]
+  questionType?: QuestionType
+  sectionId?: string
+  marks?: number
+  correctAnswer?: string
+  explanation?: string
+}
+export interface MockAttempt {
+  id: string
+  /** IN_PROGRESS, SUBMITTED while written answers are marked, then GRADED */
+  status: string
+  version: number
+  answers: Record<string, string>
+  flags: string[]
+  selectedQuestions: string[]
+  expiresAt: string
+  serverTime: string
+  submissionReason: string | null
+  questions: MockQuestion[]
+  specification: {
+    title: string
+    instructions: string
+    durationMinutes: number
+    sections?: MockSection[]
+    format?: ExamFormat
+  }
+  result: {
+    scoringNote: string
+    /** JAMB, out of 400 */
+    practiceScore?: number
+    subjects?: {
+      subjectKey: string
+      subject: string
+      correct: number
+      total: number
+      unanswered: number
+      practiceScore: number
+    }[]
+    /** WAEC */
+    exam?: string
+    percentage?: number | null
+    pending?: boolean
+    gradingFailed?: boolean
+    earnedMarks?: number
+    maxMarks?: number
+    ungradedMarks?: number
+    results?: {
+      questionId: string
+      score: number | null
+      maxScore: number
+      feedback: string | null
+      missingPoints: string[]
+    }[]
+  } | null
+}
+export interface MockSummary {
+  id: string
+  goalId: string
+  status: string
+  startedAt: string
+  result: { practiceScore?: number; percentage?: number | null } | null
+}
