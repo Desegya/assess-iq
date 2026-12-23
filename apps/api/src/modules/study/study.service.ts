@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { CoursesService } from '../courses/courses.service'
 import { TopicsService } from '../topics/topics.service'
 import { RetrievalService } from '../learning/retrieval.service'
+import { taughtText } from '../learning/lesson-content'
 import { describeCourse, SEMESTER_LABEL } from '../courses/describe-course'
 import { allocateSlots, buildPlan, type PlanTopic } from './plan-builder'
 import { loadPlanTopics } from './plan-topics'
@@ -518,6 +519,16 @@ export class StudyService {
 
   // ─── Self-quizzes ─────────────────────────────────────────────────────────
 
+  /** What the topic's current lesson teaches, or '' when there is no lesson yet. */
+  private async latestLessonText(topicId: string) {
+    const lesson = await this.prisma.topicLesson.findFirst({
+      where: { topicId },
+      orderBy: { version: 'desc' },
+      select: { content: true },
+    })
+    return lesson ? taughtText(lesson.content) : ''
+  }
+
   async generateQuiz(topicId: string, dto: GenerateQuizDto, user: AuthUser) {
     const topic = await this.prisma.topic.findUnique({
       where: { id: topicId },
@@ -527,22 +538,23 @@ export class StudyService {
     await this.coursesService.findOne(topic.courseId, user) // access check
     const types = dto.types?.length ? dto.types : [QuestionType.MCQ, QuestionType.TRUE_FALSE]
 
-    // Ground in the passages of the student's material most relevant to this topic, if there are any
     const course = await this.prisma.course.findUniqueOrThrow({ where: { id: topic.courseId } })
+    // Once there is a lesson, test only what it taught. Otherwise ground in the student's most relevant material.
+    const lesson = await this.latestLessonText(topicId)
     const query = [topic.name, topic.description, ...topic.subTopics.map(t => t.name)].filter(Boolean).join('. ')
-    const passages = await this.retrieval.retrieve(topic.courseId, query, user, {
+    const passages = lesson ? [] : await this.retrieval.retrieve(topic.courseId, query, user, {
       k: 8,
       topicIds: [topic.id, ...topic.subTopics.map(t => t.id)],
     })
     const doc = passages[0] ? { id: passages[0].documentId } : null
-    const sourceText = passages.length
+    const sourceText = lesson || (passages.length
       ? passages.map(p => p.text).join('\n\n')
       : `${describeCourse(course)}\nTopic: ${topic.name}${topic.description ? ` — ${topic.description}` : ''}${
           topic.subTopics.length ? `\nSubtopics: ${topic.subTopics.map(t => t.name).join('; ')}` : ''
-        }`
+        }`)
 
-    // Try AI generation first; fall back to a local question bank (objective questions only) if AI is
-    // unavailable or fails, so this never hard-blocks a student.
+    // Without a lesson, a failed AI call falls back to a local question bank (objective questions only).
+    // With one, that bank would ask about things never taught and drag down the student's score, so say so instead.
     let raw: RawGeneratedQuestion[]
     let isAiGenerated = true
     try {
@@ -554,17 +566,19 @@ export class StudyService {
         userId: user.id,
         organizationId: user.organizationId ?? undefined,
         documentId: doc?.id ?? topic.id,
-        groundedInMaterial: !!doc,
+        groundedInMaterial: !!doc || !!lesson,
+        taughtLesson: !!lesson,
         courseContext: describeCourse(course),
       })
       raw = raw.filter(q => types.includes(q.type as QuestionType) && q.questionText && q.correctAnswer)
       if (raw.length === 0) throw new Error('No usable questions returned')
     } catch (err) {
       this.logger.warn(
-        `AI quiz generation failed for topic ${topicId}, using fallback question bank: ${
+        `AI quiz generation failed for topic ${topicId}${lesson ? '' : ', using fallback question bank'}: ${
           err instanceof Error ? err.message : String(err)
         }`,
       )
+      if (lesson) throw new BadRequestException("Couldn't write a quiz from your lesson right now. Please try again in a moment.")
       isAiGenerated = false
       const searchTerms = topic.name.toLowerCase().split(/\s+/)
       const scored = QUESTION_BANK.filter(q => q.type === 'MCQ' || q.type === 'TRUE_FALSE')
@@ -858,16 +872,17 @@ export class StudyService {
     if (!topic) throw new NotFoundException('Topic not found')
     await this.coursesService.findOne(topic.courseId, user) // access check
 
-    // Ground in the passages of the student's material most relevant to this topic, if there are any
     const course = await this.prisma.course.findUniqueOrThrow({ where: { id: topic.courseId } })
-    const passages = await this.retrieval.retrieve(topic.courseId, `${topic.name}. ${topic.description ?? ''}`, user, {
+    // Cards should revise the lesson the student studied; without one, use their most relevant material
+    const lesson = await this.latestLessonText(topicId)
+    const passages = lesson ? [] : await this.retrieval.retrieve(topic.courseId, `${topic.name}. ${topic.description ?? ''}`, user, {
       k: 8,
       topicIds: [topic.id],
     })
     const doc = passages[0] ? { id: passages[0].documentId } : null
-    const sourceText = passages.length
+    const sourceText = lesson || (passages.length
       ? passages.map(p => p.text).join('\n\n')
-      : `${describeCourse(course)}\nTopic: ${topic.name}${topic.description ? ` — ${topic.description}` : ''}`
+      : `${describeCourse(course)}\nTopic: ${topic.name}${topic.description ? ` — ${topic.description}` : ''}`)
 
     let raw: RawFlashcard[]
     try {
@@ -877,14 +892,15 @@ export class StudyService {
         userId: user.id,
         organizationId: user.organizationId ?? undefined,
         documentId: doc?.id ?? topic.id,
-        groundedInMaterial: !!doc,
+        groundedInMaterial: !!doc || !!lesson,
       })
     } catch (err) {
       this.logger.warn(
-        `AI flashcard generation failed for topic ${topicId}, using fallback question bank: ${
+        `AI flashcard generation failed for topic ${topicId}${lesson ? '' : ', using fallback question bank'}: ${
           err instanceof Error ? err.message : String(err)
         }`,
       )
+      if (lesson) throw new BadRequestException("Couldn't make flashcards from your lesson right now. Please try again in a moment.")
       const searchTerms = topic.name.toLowerCase().split(/\s+/)
       const scored = QUESTION_BANK.map(q => ({ q, score: scoreQuestion(q, searchTerms) }))
         .sort((a, b) => b.score - a.score || Math.random() - 0.5)

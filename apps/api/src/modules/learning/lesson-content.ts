@@ -41,3 +41,26 @@ export function sanitizeLesson(raw: LessonContent, allowedIds: Set<string>): Les
     ),
   }
 }
+
+/**
+ * Everything a lesson actually teaches, as plain text, so quizzes and flashcards can be held to it.
+ * Practice questions and drawing ideas are left out: they ask, they do not teach.
+ */
+export function taughtText(content: unknown): string {
+  const lesson = (content ?? {}) as Partial<LessonContent>
+  const list = <T>(value: T[] | undefined) => (Array.isArray(value) ? value : [])
+  return [
+    lesson.introduction,
+    ...list(lesson.sections).map((s) => `## ${s.heading}\n${s.body}`),
+    ...list(lesson.keyTerms).map((k) => `${k.term}: ${k.definition}`),
+    ...list(lesson.workedExamples).map((e) =>
+      [`Worked example: ${e.title}`, e.problem, ...list(e.steps), `Answer: ${e.answer}`].join('\n'),
+    ),
+    ...list(lesson.applications),
+    ...list(lesson.summary),
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+    .replace(/\s*\[S\d+\]/g, '')
+    .trim()
+}
