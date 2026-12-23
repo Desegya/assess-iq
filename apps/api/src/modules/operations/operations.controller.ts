@@ -3,6 +3,7 @@ import { AuthUser } from '@assessiq/types'
 import { CurrentUser } from '../auth/decorators/current-user.decorator'
 import { NightklassAdminGuard } from '../admin/admin.guard'
 import { AiQuotaService } from '../ai/ai-quota.service'
+import { LessonAudioService } from '../learning/lesson-audio.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { RuntimeSettingsService } from './runtime-settings.service'
 import { CohortMemberDto, RuntimeSettingDto } from './operations.dto'
@@ -18,6 +19,7 @@ export class OperationsController {
     private readonly prisma: PrismaService,
     private readonly settings: RuntimeSettingsService,
     private readonly quota: AiQuotaService,
+    private readonly voice: LessonAudioService,
   ) {}
 
   @Get('settings') listSettings() {
@@ -59,6 +61,7 @@ export class OperationsController {
       },
       queues: { writtenMarking: gradingQueued, generation: generationQueued },
       ai: await this.quota.usageSummary(),
+      voice: await this.voice.health(),
       settings: await this.settings.list(),
     }
   }

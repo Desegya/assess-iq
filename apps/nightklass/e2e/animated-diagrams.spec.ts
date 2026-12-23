@@ -102,7 +102,7 @@ test.beforeEach(async ({ page, context }) => {
         getVoices: () => [], resume() {}, addEventListener() {}, speaking: false, pending: false,
         cancel: () => clearTimeout(timer),
         speak(u: SpeechSynthesisUtterance) {
-          said.push(u.text)
+          if (u.text.trim()) said.push(u.text)
           u.onstart?.({} as never)
           timer = setTimeout(() => u.onend?.({} as never), 250)
         },
@@ -125,7 +125,7 @@ test.beforeEach(async ({ page, context }) => {
                 : path.endsWith('/narration')
                   ? {
                       blocks: water.steps.map((s, i) => ({ id: `visual-0-${i}`, sentences: [`${s.label}.`, s.detail] })),
-                      voice: { available: false, premium: false, remainingChars: 0, readyBlocks: [] },
+                      voice: { available: false, premium: false, readyBlocks: [] },
                     }
                   : {},
     })
@@ -160,7 +160,7 @@ test('the Nigerian voice is used when available and the phone takes over if it s
     route.fulfill({
       json: {
         blocks: water.steps.map((s, i) => ({ id: `visual-0-${i}`, sentences: [s.detail] })),
-        voice: { available: true, premium: false, remainingChars: 900, readyBlocks: [] },
+        voice: { available: true, premium: false, readyBlocks: [] },
       },
     }),
   )

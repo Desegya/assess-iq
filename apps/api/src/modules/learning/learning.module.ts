@@ -9,12 +9,14 @@ import { StorageModule } from '../storage/storage.module'
 import { LessonVisualsService } from './lesson-visuals.service'
 import { LessonIllustrationsService } from './lesson-illustrations.service'
 import { LessonAudioService } from './lesson-audio.service'
+import { LessonRecorderService } from './lesson-recorder.service'
+import { LessonScriptService } from './lesson-script.service'
 import { YarnGptClient } from './yarngpt.client'
 
 @Module({
   imports: [AiModule, CoursesModule, StorageModule],
   controllers: [LearningController],
-  providers: [RetrievalService, LessonsService, ResourcesService, LessonVisualsService, LessonIllustrationsService, LessonAudioService, YarnGptClient],
-  exports: [RetrievalService, LessonVisualsService],
+  providers: [RetrievalService, LessonsService, ResourcesService, LessonVisualsService, LessonIllustrationsService, LessonAudioService, LessonScriptService, LessonRecorderService, YarnGptClient],
+  exports: [RetrievalService, LessonVisualsService, LessonAudioService],
 })
 export class LearningModule {}

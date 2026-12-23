@@ -16,6 +16,8 @@ export interface SpeechBlock {
   id: string
   title: string
   sentences: string[]
+  /** The part of the page to highlight, when it is not the id: long parts are read in pieces */
+  onPage?: string
 }
 export interface SpeechScript {
   version: string
@@ -170,6 +172,35 @@ export function toSentences(text: string): string[] {
   return out
 }
 
+// Recordings are made piece by piece. A short first piece means sound starts soon; longer ones
+// after it keep the number of requests to the voice service down.
+const FIRST_PIECE = 500
+const PIECE = 1500
+
+/** Splits long blocks between sentences. The first piece keeps the block's own id. */
+export function inPieces(blocks: SpeechBlock[]): SpeechBlock[] {
+  return blocks.flatMap((block, at) => {
+    const pieces: string[][] = [[]]
+    let size = 0
+    for (const sentence of block.sentences) {
+      const most = at === 0 && pieces.length === 1 ? FIRST_PIECE : PIECE
+      if (size && size + sentence.length > most) {
+        pieces.push([])
+        size = 0
+      }
+      pieces.at(-1)!.push(sentence)
+      size += sentence.length + 1
+    }
+    if (pieces.length === 1) return [block]
+    return pieces.map((sentences, i) => ({
+      id: i ? `${block.id}-p${i + 1}` : block.id,
+      title: `${block.title} (${i + 1} of ${pieces.length})`,
+      sentences,
+      onPage: block.id,
+    }))
+  })
+}
+
 // ─── Lesson ─────────────────────────────────────────────────────────────────
 
 export async function buildSpeechScript(content: LessonContent): Promise<SpeechScript> {
@@ -199,7 +230,7 @@ export async function buildSpeechScript(content: LessonContent): Promise<SpeechS
   if (content.applications?.length) add('practice', 'In practice', ['In practice.', ...content.applications.map(say)])
   if (content.summary?.length) add('summary', 'Summary', ['Summary.', ...content.summary.map(say)])
 
-  return { version: SCRIPT_VERSION, blocks }
+  return { version: SCRIPT_VERSION, blocks: inPieces(blocks) }
 }
 
 /** One block per step, so the picture and the voice move together. */

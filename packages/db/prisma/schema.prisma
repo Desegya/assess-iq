@@ -1561,6 +1561,14 @@ model LessonAudioClip {
   chars         Int
   error         String?
   requestedById String
+  // Queue: most recently wanted first, then lesson order
+  position      Int               @default(0)
+  wantedAt      DateTime          @default(now())
+  nextAttemptAt DateTime          @default(now())
+  attempts      Int               @default(0)
+  // Sent as the idempotency key, so a repeated request is billed once
+  jobKey        String?
+  jobStartedAt  DateTime?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   lesson        TopicLesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
@@ -1568,6 +1576,7 @@ model LessonAudioClip {
   @@unique([lessonId, blockId, textHash, voice])
   @@index([requestedById, createdAt])
   @@index([createdAt])
+  @@index([status, nextAttemptAt])
   @@map("lesson_audio_clips")
 }
 

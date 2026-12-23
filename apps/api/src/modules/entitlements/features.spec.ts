@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FEATURES, validateLimits, windowStart } from './features'
+import { FEATURES, type Limits, storedLimits, validateLimits, windowStart } from './features'
 import { parseSetting } from '../operations/runtime-settings'
 import { productionEnvironmentProblems } from '../../environment'
 const limits = () => ({
@@ -15,6 +15,15 @@ describe('feature and purchase policy validation', () => {
     incomplete.constructor = 3
     expect(() => validateLimits(incomplete)).toThrow()
   })
+  it('still honours passes sold when the voice was counted in characters', () => {
+    const now = { ...limits(), voiceLessons: 4 } as Limits
+    const sold = (voiceChars: number | null) => {
+      const { voiceLessons: _, ...rest } = limits() as Record<string, unknown>
+      return storedLimits({ ...rest, voiceChars }, now).voiceLessons
+    }
+    expect([sold(15_000), sold(0), sold(null)]).toEqual([4, 0, null])
+    expect(storedLimits({ voiceLessons: 9 }, now).voiceLessons).toBe(9)
+  })
   it('rejects negative, fractional and technically unsupported upload limits', () => {
     expect(() => validateLimits({ ...limits(), courses: 1.5 })).toThrow()
     expect(() => validateLimits({ ...limits(), courses: -1 })).toThrow()
@@ -25,7 +34,7 @@ describe('feature and purchase policy validation', () => {
     expect(windowStart('lessons', new Date('2026-12-31T23:59:59Z')).toISOString()).toBe(
       '2026-12-31T00:00:00.000Z',
     )
-    expect(windowStart('voiceChars', new Date('2026-12-31T23:59:59Z')).toISOString()).toBe(
+    expect(windowStart('voiceLessons', new Date('2026-12-31T23:59:59Z')).toISOString()).toBe(
       '2026-12-01T00:00:00.000Z',
     )
   })
