@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 const user = {
   id: 'visual-learner',
@@ -131,7 +131,9 @@ test('questions stay alongside the lesson, retain drafts on failure, and support
   await expect(page).toHaveURL(/\/topics\/feedback-topic\/learn$/)
 })
 
-test('earlier questions return on the topic and course chat, and can be deleted', async ({ page }) => {
+test('earlier questions return on the topic and course chat, and can be deleted', async ({
+  page,
+}) => {
   let saved = [
     {
       id: 'saved-1',
@@ -163,6 +165,85 @@ test('earlier questions return on the topic and course chat, and can be deleted'
   await page.screenshot({ path: test.info().outputPath('history-course.png') })
   await page.getByRole('button', { name: 'Delete question: Why do waves not move matter?' }).click()
   await expect(page.getByText('Why do waves not move matter?')).toHaveCount(0)
+})
+
+test('a highlighted passage stays visible while typing and can be swapped or removed', async ({
+  page,
+}) => {
+  const sent: any[] = []
+  await page.route('**/study/courses/course/chat', (route) => {
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ json: { source: 'lesson', reply: 'It moves energy.' } })
+  })
+  const highlight = (section: number, end: number) =>
+    page.locator(`#lesson-${section}-wave-property-${section} p`).evaluate((target, end) => {
+      const range = document.createRange()
+      range.setStart(target.firstChild!, 0)
+      range.setEnd(target.firstChild!, end)
+      window.getSelection()!.removeAllRanges()
+      window.getSelection()!.addRange(range)
+    }, end)
+  const painted = () =>
+    page.evaluate(() => [...((CSS as any).highlights.get('study-quote') ?? [])].map(String).join())
+  await openFeedbackLesson(page)
+  await highlight(1, 22)
+  await page.getByRole('button', { name: 'Ask about this topic', exact: true }).click()
+  const panel = page.getByRole('complementary', { name: 'Ask while you study', exact: true })
+  const passage = panel.getByRole('group', { name: 'Passage you are asking about' })
+  const input = panel.getByRole('textbox', { name: 'Your question', exact: true })
+  await input.click()
+  await input.fill('What does this mean?')
+  await expect(passage).toContainText('A wave carries energy.')
+  await expect(passage).toBeInViewport()
+  expect(await painted()).toBe('A wave carries energy.')
+  await page.screenshot({ path: test.info().outputPath('passage.png') })
+  await highlight(2, 6)
+  await expect(passage).toHaveText(/Asking about\s*A wave×?$/)
+  await input.click()
+  expect(await painted()).toBe('A wave')
+  await panel.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(panel.getByRole('log')).toContainText('It moves energy.')
+  expect(sent[0].selectedText).toBe('A wave')
+  await panel.getByRole('button', { name: 'Remove passage' }).click()
+  await expect(passage).toHaveCount(0)
+  expect(await painted()).toBe('')
+  await input.fill('And in general?')
+  await panel.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(input).toHaveValue('')
+  expect(sent[1].selectedText).toBeUndefined()
+})
+
+test('Enter sends a question and Shift+Enter adds a line, except on touch keyboards', async ({
+  page,
+  isMobile,
+}) => {
+  const sent: string[] = []
+  await page.route('**/study/courses/course/chat', (route) => {
+    sent.push(route.request().postDataJSON().message)
+    return route.fulfill({ json: { source: 'lesson', reply: 'Here is an answer.' } })
+  })
+  async function check(input: Locator) {
+    sent.length = 0
+    await input.press('Enter')
+    await input.fill('First line')
+    await input.press('Shift+Enter')
+    await input.pressSequentially('second line')
+    await expect(input).toHaveValue('First line\nsecond line')
+    expect(sent).toEqual([])
+    await input.press('Enter')
+    if (isMobile) {
+      await expect(input).toHaveValue('First line\nsecond line\n')
+      expect(sent).toEqual([])
+    } else {
+      await expect(input).toHaveValue('')
+      expect(sent).toEqual(['First line\nsecond line'])
+    }
+  }
+  await openFeedbackLesson(page)
+  await page.getByRole('button', { name: 'Ask about this topic', exact: true }).click()
+  await check(page.getByRole('textbox', { name: 'Your question', exact: true }))
+  await page.goto('/courses/course/chat')
+  await check(page.getByRole('textbox', { name: 'Ask a question about your course' }))
 })
 
 test('questions about cited notes open inside the reference reader without closing the material', async ({

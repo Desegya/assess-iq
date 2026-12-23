@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useApi } from '@/hooks/use-api'
+import { submitOnEnter } from '@/lib/submit-on-enter'
 import { MathText } from './MathText'
 import { ChatMarkdown } from './ChatMarkdown'
 import { QuestionHistory } from './QuestionHistory'
@@ -56,24 +57,31 @@ export function StudyQuestions({
   const conversation = useRef<HTMLDivElement>(null)
   const errorRef = useRef<HTMLParagraphElement>(null)
   const selection = useRef('')
+  const quoteRange = useRef<Range | null>(null)
   const length = Array.from(input.trim()).length
 
   function captureSelection() {
     const selected = window.getSelection()
     const root = contextRef.current
-    selection.current =
-      selected?.anchorNode &&
+    const inside =
+      selected?.rangeCount &&
+      selected.anchorNode &&
       selected.focusNode &&
       root?.contains(selected.anchorNode) &&
       root.contains(selected.focusNode) &&
       !panel.current?.contains(selected.anchorNode)
-        ? Array.from(selected.toString().trim()).slice(0, 2000).join('')
-        : ''
+    selection.current = inside ? Array.from(selected.toString().trim()).slice(0, 2000).join('') : ''
+    if (selection.current) quoteRange.current = selected!.getRangeAt(0).cloneRange()
+  }
+  function removeQuote() {
+    quoteRange.current = null
+    setQuote('')
+    question.current?.focus({ preventScroll: true })
   }
   function show() {
     if (!sending) {
       if (selection.current) setQuote(selection.current)
-      else if (!messages.length)
+      else if (!messages.length && !quote)
         setQuote(
           Array.from(defaultPassage ?? '')
             .slice(0, 2000)
@@ -103,6 +111,26 @@ export function StudyQuestions({
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
   }, [open])
+  // While the panel is open, highlighting another passage swaps it in.
+  useEffect(() => {
+    if (!open || sending) return
+    function pick() {
+      captureSelection()
+      if (selection.current) setQuote(selection.current)
+    }
+    document.addEventListener('selectionchange', pick)
+    return () => document.removeEventListener('selectionchange', pick)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, sending])
+  // Browsers drop the selection once the question box is focused, so paint the passage ourselves.
+  // Without highlight support the passage above the question box still shows what is included.
+  useEffect(() => {
+    if (!open || !quote || !quoteRange.current || !('highlights' in CSS)) return
+    CSS.highlights.set('study-quote', new Highlight(quoteRange.current))
+    return () => {
+      CSS.highlights.delete('study-quote')
+    }
+  }, [open, quote])
   useEffect(() => {
     if (open && (messages.length || sending) && conversation.current)
       conversation.current.scrollTop = conversation.current.scrollHeight
@@ -240,8 +268,8 @@ export function StudyQuestions({
             {messages.length === 0 && (
               <p className="text-slate-500">
                 Ask about a confusing idea, request a simpler explanation, or work through an
-                example. Highlight a passage before opening this panel to include up to 2,000
-                characters of it.
+                example. Highlight any passage in the text, before or after opening this panel, to
+                ask about it.
               </p>
             )}
             <QuestionHistory
@@ -250,22 +278,6 @@ export function StudyQuestions({
               excludeIds={messages.flatMap((message) => message.questionId ?? [])}
               open={messages.length === 0}
             />
-            {quote && (
-              <details className="rounded-xl bg-violet-50 p-3 text-xs text-violet-900">
-                <summary className="cursor-pointer font-semibold">
-                  Passage included with your question
-                </summary>
-                <p className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap">{quote}</p>
-                <button
-                  type="button"
-                  disabled={sending}
-                  onClick={() => setQuote('')}
-                  className="mt-2 underline"
-                >
-                  Remove passage
-                </button>
-              </details>
-            )}
             {messages.map((message, index) => (
               <div
                 key={index}
@@ -293,6 +305,27 @@ export function StudyQuestions({
             )}
           </div>
           <form onSubmit={send} className="shrink-0 space-y-2 border-t border-slate-200 p-4">
+            {quote && (
+              <div
+                role="group"
+                aria-label="Passage you are asking about"
+                className="flex items-start gap-2 rounded-xl border-l-4 border-violet-400 bg-violet-50 py-1 pl-3 text-xs text-violet-900"
+              >
+                <div className="min-w-0 flex-1 py-1.5">
+                  <p className="font-semibold">Asking about</p>
+                  <p className="mt-0.5 line-clamp-2">{quote}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={removeQuote}
+                  aria-label="Remove passage"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg hover:bg-violet-100"
+                >
+                  ×
+                </button>
+              </div>
+            )}
             <label className="block text-sm font-medium text-slate-700">
               Your question
               <textarea
@@ -304,6 +337,8 @@ export function StudyQuestions({
                   setInput(event.target.value)
                   setError(null)
                 }}
+                onKeyDown={submitOnEnter}
+                enterKeyHint="enter"
                 aria-describedby={`${panelId}-limit`}
                 aria-invalid={length > 2000}
                 className="input-base mt-1 resize-none"
@@ -315,8 +350,16 @@ export function StudyQuestions({
                 id={`${panelId}-limit`}
                 className={`text-xs ${length > 2000 ? 'text-red-700' : 'text-slate-500'}`}
               >
-                {length.toLocaleString()} / 2,000 characters
-                {length > 2000 ? ' — shorten your question' : ''}
+                {length > 1500 ? (
+                  <>
+                    {length.toLocaleString()} / 2,000 characters
+                    {length > 2000 ? ' — shorten your question' : ''}
+                  </>
+                ) : (
+                  <span className="hidden [@media(pointer:fine)]:inline">
+                    Shift + Enter for a new line
+                  </span>
+                )}
               </p>
               <button
                 type="submit"

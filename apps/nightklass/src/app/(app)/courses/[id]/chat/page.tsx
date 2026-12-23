@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { Icon } from '@/components/product/Icon'
 import { StudyArtwork } from '@/components/product/StudyArtwork'
 import { useApi } from '@/hooks/use-api'
+import { submitOnEnter } from '@/lib/submit-on-enter'
 
 interface Course {
   id: string
@@ -151,7 +152,7 @@ export default function CourseChatPage({ params }: { params: Promise<{ id: strin
                   From general knowledge, not your notes
                 </p>
               )}
-              <p className="break-words leading-relaxed">
+              <p className="whitespace-pre-wrap break-words leading-relaxed">
                 <MathText>{m.content}</MathText>
               </p>
             </div>
@@ -170,14 +171,17 @@ export default function CourseChatPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
-      <form onSubmit={handleSend} className="mt-4 flex items-center gap-2 rounded-2xl bg-white">
-        <input
+      <form onSubmit={handleSend} className="mt-4 flex items-end gap-2 rounded-2xl bg-white">
+        <textarea
+          rows={1}
+          maxLength={2000}
+          onKeyDown={submitOnEnter}
           aria-label="Ask a question about your course"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about your course material…"
           disabled={sending}
-          className="input-base flex-1"
+          className="input-base max-h-40 flex-1 resize-none [field-sizing:content]"
         />
         <button
           type="submit"

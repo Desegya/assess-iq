@@ -257,6 +257,12 @@
   bottom: calc(1rem + env(safe-area-inset-bottom));
 }
 
+/* The passage a student is asking about, kept visible while they type */
+::highlight(study-quote) {
+  background-color: #dcc8ff;
+  color: #241f2e;
+}
+
 /* Read aloud: the part being read */
 .nk-product [data-speech-block] {
   transition:
