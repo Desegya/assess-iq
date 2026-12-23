@@ -52,6 +52,8 @@ The values below describe configurable dimensions, not chosen commercial limits.
 | Written-answer feedback | Access and marking allowance | Submitted/accepted grading work; retry does not consume another unit |
 | Downloadable study packs | Access if/when implemented | New export generation, with resource authorization |
 
+**Course limit (2026-12-23).** Until an owner publishes a Free plan, free learners can add 3 personal courses and Premium is unlimited (`FREE_COURSES` in `entitlements.service.ts`). A published plan always wins, so a Free plan published earlier with a blank course limit stays unlimited until it is changed in admin. Courses beyond the limit are never removed; the learner just cannot add another. WAEC/JAMB subjects have their own limit.
+
 Account deletion, personal-data export, access to billing history and payment support are account functions, not paid capabilities. Existing saved learning content should remain readable after downgrade under the initial proposed policy.
 
 ## Admin experience

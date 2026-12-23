@@ -14,6 +14,16 @@ import { activePassWhere } from '../billing/premium'
 import { FEATURES, Feature, Limits, storedLimits, validateLimits, windowStart } from './features'
 
 type DB = Prisma.TransactionClient
+/** Starting value only: the owner changes it under admin plans. Courses already added always stay. */
+export const FREE_COURSES = 3
+
+export function courseLimitMessage(limit: number, tier: string) {
+  const courses = `${limit} course${limit === 1 ? '' : 's'}`
+  return tier === 'PREMIUM'
+    ? `Your pass covers ${courses}. Remove one you no longer need to add another.`
+    : `The free plan covers ${courses}. Get Premium to add more. The courses you already have stay yours.`
+}
+
 @Injectable()
 export class EntitlementsService {
   private readonly logger = new Logger(EntitlementsService.name)
@@ -27,6 +37,8 @@ export class EntitlementsService {
     limits.voiceChars = await this.settings.get<number>(
       tier === 'PREMIUM' ? 'voice.premiumMonthlyChars' : 'voice.freeMonthlyChars',
     )
+    // Enough to try real courses for free; a full semester load is a reason to go Premium.
+    if (tier !== 'PREMIUM') limits.courses = FREE_COURSES
     limits.offlineCourses = tier === 'PREMIUM' ? null : 1
     limits.visuals =
       tier === 'PREMIUM' || (await this.settings.get<string>('premium.lessonVisuals')) === 'all'
@@ -84,7 +96,7 @@ export class EntitlementsService {
     )
   }
   async check(db: DB, userId: string, feature: Feature, used: number, units = 1) {
-    const { limits } = await this.resolve(userId, db)
+    const { limits, tier } = await this.resolve(userId, db)
     const limit = limits[feature]
     if (limit !== null && used + units > limit)
       throw new ForbiddenException({
@@ -92,7 +104,7 @@ export class EntitlementsService {
         feature,
         limit,
         used,
-        message: `${FEATURES[feature].label}: your plan allows ${limit} ${FEATURES[feature].unit}${FEATURES[feature].period === 'day' ? ' per UTC day' : ''}. Free capacity, wait for reset, or review Premium.`,
+        message: feature === 'courses' ? courseLimitMessage(limit, tier) : `${FEATURES[feature].label}: your plan allows ${limit} ${FEATURES[feature].unit}${FEATURES[feature].period === 'day' ? ' per UTC day' : ''}. Free capacity, wait for reset, or review Premium.`,
       })
   }
   async reserve(userId: string, feature: Feature, requestKey = randomUUID(), units = 1) {

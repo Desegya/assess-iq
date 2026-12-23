@@ -395,6 +395,19 @@ test('owner publishes policies, grants selected free features, and concurrent co
   assert.equal((await call('/billing/access', L.token)).body.limits.courses, free.limits.courses)
 })
 
+test('a free learner adds three courses, keeps them, and is pointed to Premium for more', async () => {
+  const L = await learner('free-courses')
+  for (const title of ['One', 'Two', 'Three']) expectStatus(await call('/courses', L.token, { title }), 201)
+  const refused = await call('/courses', L.token, { title: 'Four' })
+  expectStatus(refused, 403)
+  assert.equal(refused.body.message.includes('Get Premium to add more'), true)
+  const plans = await call('/billing/plans', L.token)
+  assert.equal(plans.body.freeBenefits.courses, 3)
+  assert.equal(plans.body.benefits.courses, null)
+  assert.equal(plans.body.aiMultiplier, 4)
+  assert.equal((await call('/billing/access', L.token)).body.used.courses, 3)
+})
+
 test('feature allowances reserve atomically, deduplicate requests, and release definite failures', async () => {
   const A = await learner('quota-owner')
   await prisma.nightklassAdmin.create({ data: { userId: A.id, role: 'OWNER' } })

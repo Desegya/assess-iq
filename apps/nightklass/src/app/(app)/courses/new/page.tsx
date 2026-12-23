@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Icon } from '@/components/product/Icon'
 import { PageHeader } from '@/components/product/PageHeader'
 import { CourseSetupGuide } from '@/components/courses/CourseSetupGuide'
+import { CourseAllowanceNote, useCourseAllowance } from '@/components/premium/CourseAllowance'
 import { HelpTip } from '@/components/product/HelpTip'
 import { nextStudyDate } from '@/lib/study-date'
 import { useApi } from '@/hooks/use-api'
@@ -64,6 +65,8 @@ export default function NewCoursePage() {
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const allowance = useCourseAllowance()
+  const full = allowance?.left === 0
 
   useEffect(() => {
     api
@@ -94,6 +97,7 @@ export default function NewCoursePage() {
     }))
   }
 
+  const tooMany = !!allowance && selected.size > allowance.left
   const hasProfile = !!profile?.profileCompletedAt
 
   useEffect(() => {
@@ -102,13 +106,18 @@ export default function NewCoursePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, hasProfile])
 
+  // Tick everything the learner has room for, so nobody has to untick half a semester first
+  useEffect(() => {
+    if (suggestions)
+      setSelected(new Set(suggestions.map((_, i) => i).slice(0, allowance?.left ?? undefined)))
+  }, [suggestions, allowance])
+
   async function loadSuggestions() {
     setError(null)
     setSuggesting(true)
     try {
       const result = await api.post<{ courses: SuggestedCourse[] }>('/study/course-suggestions', {})
       setSuggestions(result.courses)
-      setSelected(new Set(result.courses.map((_, i) => i)))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to suggest courses')
     } finally {
@@ -211,6 +220,7 @@ export default function NewCoursePage() {
           eyebrow="Build your semester"
           icon="book"
         />
+        <CourseAllowanceNote allowance={allowance} />
         <CourseSetupGuide defaultOpen onUseExample={useExample} />
         <div className="grid gap-4 md:grid-cols-3">
           {PATHS.map((p) => (
@@ -275,6 +285,10 @@ export default function NewCoursePage() {
               you&apos;re not taking.
             </p>
 
+            <div className="mt-4">
+              <CourseAllowanceNote allowance={allowance} />
+            </div>
+
             {error && (
               <div
                 role="alert"
@@ -328,13 +342,18 @@ export default function NewCoursePage() {
               {suggestions && suggestions.length > 0 && (
                 <button
                   onClick={handleAddSuggestions}
-                  disabled={loading || selected.size === 0}
+                  disabled={loading || selected.size === 0 || tooMany}
                   className="btn-primary"
                 >
                   {loading
                     ? 'Adding courses…'
                     : `Add ${selected.size} course${selected.size === 1 ? '' : 's'}`}
                 </button>
+              )}
+              {tooMany && !full && (
+                <p role="status" className="w-full text-sm text-amber-700">
+                  Pick {allowance!.left} at most, or get Premium to add them all.
+                </p>
               )}
               <button
                 type="button"
@@ -376,6 +395,7 @@ export default function NewCoursePage() {
       <h1 className="font-heading text-2xl font-bold text-slate-900 mt-2 mb-6">
         {path === 'outline' ? 'Upload a course outline' : 'Add a course'}
       </h1>
+      <CourseAllowanceNote allowance={allowance} />
       <CourseSetupGuide onUseExample={useExample} />
       <form onSubmit={handleSubmit} className="card p-6 sm:p-8 space-y-5">
         {error && (
@@ -569,7 +589,7 @@ export default function NewCoursePage() {
             Your other courses stay in My Courses.
           </p>
         </div>
-        <button type="submit" disabled={loading} className="btn-primary w-full">
+        <button type="submit" disabled={loading || full} className="btn-primary w-full">
           {loading
             ? path === 'outline'
               ? 'Creating & reading your outline…'

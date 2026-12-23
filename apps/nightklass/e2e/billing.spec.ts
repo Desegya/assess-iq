@@ -154,8 +154,9 @@ for (const free of [false, true])
       }),
     )
     await page.goto('/premium')
+    await page.getByText('Have a discount code?', { exact: true }).click()
     await page.getByLabel('Discount code (optional)', { exact: true }).fill('STUDY')
-    await page.getByRole('button', { name: 'Review ₦1,500 pass', exact: true }).click()
+    await page.getByRole('button', { name: 'Get the monthly pass', exact: true }).click()
     const review = page.getByRole('region', { name: 'Review purchase', exact: true })
     await expect(review).toContainText('30 days of Premium')
     await expect(review).toContainText('Discount:')
@@ -295,4 +296,98 @@ test('owner re-verifies a payment with an audit reason', async ({ page }) => {
     path: 'monetization/payments/nk_recover/verify',
     body: { reason: 'Learner reported a missing pass' },
   })
+})
+
+const fullPlans = {
+  paymentsEnabled: true,
+  salesPaused: false,
+  benefits: { courses: null, voiceChars: 15000, visuals: null, uploadBytes: 20971520, offlineCourses: null },
+  freeBenefits: { courses: 3, voiceChars: 1500, visuals: 0, uploadBytes: 20971520, offlineCourses: 1 },
+  aiMultiplier: 4,
+  plans: [
+    { id: 'MONTH', name: 'Monthly pass', priceNgn: 1500, days: 30 },
+    { id: 'SEMESTER', name: 'Semester pass', priceNgn: 5000, days: 120 },
+  ],
+}
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000 - 60_000).toISOString()
+
+async function premiumPage(page: Page, days: number | null, access: Record<string, unknown> = {}) {
+  await page.route('**/billing/plans', (route) => route.fulfill({ json: fullPlans }))
+  await page.route('**/billing/me', (route) =>
+    route.fulfill({
+      json: { premium: days !== null, premiumUntil: days === null ? null : inDays(days), payments: [] },
+    }),
+  )
+  await page.route('**/billing/access', (route) =>
+    route.fulfill({
+      json: {
+        tier: days === null ? 'FREE' : 'PREMIUM',
+        catalogue,
+        limits: days === null ? fullPlans.freeBenefits : fullPlans.benefits,
+        used: { courses: 2, voiceChars: 5000 },
+        ...access,
+      },
+    }),
+  )
+}
+const fits = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+
+for (const view of ['light', 'dark', 'phone'] as const)
+  test(`free learners see what Premium adds and both passes (${view})`, async ({ page }, testInfo) => {
+    if (view === 'phone') await page.setViewportSize({ width: 375, height: 800 })
+    if (view === 'dark') await page.addInitScript(() => localStorage.setItem('nightklass:theme', 'dark'))
+    await premiumPage(page, null)
+    await page.goto('/premium')
+    await expect(page.getByRole('region', { name: 'Semester pass' })).toContainText('save 17%')
+    await expect(page.getByRole('region', { name: 'Semester pass' })).toContainText('₦42 a day')
+    const row = page.getByRole('row', { name: /Courses you can add/ })
+    await expect(row).toContainText('3')
+    await expect(row).toContainText('Unlimited')
+    await expect(page.getByRole('row', { name: /Nigerian voice/ })).toContainText('About 15 minutes a month')
+    // The phone app does not exist yet, so nothing may be sold on it
+    await expect(page.getByRole('main')).not.toContainText('saved on the phone')
+    expect(await fits(page)).toBe(true)
+    await page.screenshot({ path: `test-results/premium-free-${view}-${testInfo.project.name}.png`, fullPage: true })
+  })
+
+for (const [days, view] of [[80, 'light'], [5, 'dark'], [5, 'phone']] as const)
+  test(`members see what they have with ${days} days left (${view})`, async ({ page }, testInfo) => {
+    if (view === 'phone') await page.setViewportSize({ width: 375, height: 800 })
+    if (view === 'dark') await page.addInitScript(() => localStorage.setItem('nightklass:theme', 'dark'))
+    await premiumPage(page, days)
+    await page.goto('/premium')
+    await expect(page.getByText(`${days}`, { exact: true })).toBeVisible()
+    await expect(page.getByText('About 10 minutes left this month')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Add more days' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Add more days' })).toHaveCount(days <= 14 ? 1 : 0)
+    expect(await fits(page)).toBe(true)
+    await page.screenshot({ path: `test-results/premium-member-${days}-${view}-${testInfo.project.name}.png`, fullPage: true })
+  })
+
+test('a full free plan explains the course limit before the form is filled in', async ({ page }) => {
+  await premiumPage(page, null, { used: { courses: 3 } })
+  await page.goto('/courses/new?path=manual')
+  const notice = page.getByRole('region', { name: 'Course limit' })
+  await expect(notice).toContainText('You’ve used your 3 free courses')
+  await expect(notice.getByRole('link', { name: 'See Premium' })).toHaveAttribute('href', '/premium')
+  await expect(page.getByRole('button', { name: 'Create course', exact: true })).toBeDisabled()
+  await page.screenshot({ path: 'test-results/course-limit.png', fullPage: true })
+})
+
+test('suggested courses are ticked only up to the free limit', async ({ page }) => {
+  await premiumPage(page, null)
+  await page.route('**/users/me/profile', (route) =>
+    route.fulfill({
+      json: { studyPathway: 'TERTIARY', profileCompletedAt: '2026-01-01T00:00:00Z', currentLevel: 100 },
+    }),
+  )
+  await page.route('**/study/course-suggestions', (route) =>
+    route.fulfill({ json: { courses: ['Biology', 'Physics', 'Chemistry'].map((title) => ({ title })) } }),
+  )
+  await page.goto('/courses/new?path=programme')
+  await expect(page.getByRole('button', { name: 'Add 1 course', exact: true })).toBeEnabled()
+  await page.getByRole('checkbox', { name: 'Physics' }).check()
+  await expect(page.getByRole('button', { name: 'Add 2 courses', exact: true })).toBeDisabled()
+  await expect(page.getByText('Pick 1 at most')).toBeVisible()
 })
