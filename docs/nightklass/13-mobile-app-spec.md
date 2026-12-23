@@ -1,6 +1,6 @@
 # NightKlass mobile app: version 1 spec
 
-Status: agreed scope, 23 December 2026. Stage 1 (API groundwork) is built; the app itself is not started.
+Status: agreed scope, 23 December 2026. Stages 1 and 3 are built, with parts of 4 and 5. See [Progress](#progress).
 
 ## Goal
 
@@ -162,6 +162,18 @@ Each stage ends with something that can be tried on real Android and iPhone devi
 9. **Store purchases** through Apple and Google, tested with their sandboxes so no real money moves.
 10. **Student test group:** cheap Android phones, iPhones, poor networks, full storage.
 11. **Release** on the Play Store and App Store.
+
+### Progress
+
+The app is in `apps/mobile`; its README explains how to run it. Checked so far on an iPhone simulator
+only, not yet on Android or a real phone.
+
+- **Built:** email accounts, password reset and account deletion; study profile; home, courses, today,
+  weak spots and flashcards; lessons with formulas and narrated diagrams; quizzes with a next step;
+  Ask AI; adding courses and topics by suggestion or pasted outline; dark mode.
+- **Left in stage 4:** note, document and camera uploads, editing topics, study plans.
+- **Left in stage 5:** reading a whole lesson aloud, lesson versions and reports, question history, GPA.
+- **Waiting on sign-in keys:** stage 2.
 
 ## How we will know it works
 
