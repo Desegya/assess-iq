@@ -50,7 +50,9 @@ test('a lost reply is retried with the same request ID, even after a restart', a
   let online = false
   const t = setup((url) => {
     if (!online) throw new TypeError('Network request failed')
-    return url === '/auth/refresh' ? json({ accessToken: 'a2', refreshToken: 'r2' }) : json({ ok: true })
+    return url === '/auth/refresh'
+      ? json({ accessToken: 'a2', refreshToken: 'r2' })
+      : json({ ok: true })
   })
   await t.make().start(user, saved)
   await assert.rejects(t.make().request('/a'), { status: 0 })

@@ -1,5 +1,12 @@
 import { useRef, useState } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native'
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  TextInput,
+  View,
+  type ScrollViewInstance,
+} from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Rich } from '@/components/Rich'
@@ -11,7 +18,13 @@ interface Message {
   role: 'user' | 'assistant'
   content: string
 }
-type Params = { courseId: string; topicId?: string; lessonId?: string; about?: string; quote?: string }
+type Params = {
+  courseId: string
+  topicId?: string
+  lessonId?: string
+  about?: string
+  quote?: string
+}
 
 export default function Ask() {
   const { courseId, topicId, lessonId, about, quote: opened } = useLocalSearchParams<Params>()
@@ -38,9 +51,15 @@ export default function Ask() {
         ...(topicId && { topicId }),
         ...(lessonId && { lessonId }),
         ...(quote && { selectedText: quote }),
-        history: before.slice(-20).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) })),
+        history: before
+          .slice(-20)
+          .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) })),
       })
-      setMessages([...before, { role: 'user', content: message }, { role: 'assistant', content: reply }])
+      setMessages([
+        ...before,
+        { role: 'user', content: message },
+        { role: 'assistant', content: reply },
+      ])
     } catch (err) {
       // Give the question back so it need not be typed again
       setMessages(before)
@@ -67,19 +86,36 @@ export default function Ask() {
         {!messages.length && (
           <>
             <T kind="title">What’s not clear?</T>
-            <T tone="muted">{about ? `Ask anything about ${about}.` : 'Ask anything about this course.'}</T>
+            <T tone="muted">
+              {about ? `Ask anything about ${about}.` : 'Ask anything about this course.'}
+            </T>
           </>
         )}
         {messages.map((m, i) =>
           m.role === 'user' ? (
             <View
               key={i}
-              style={{ alignSelf: 'flex-end', maxWidth: '88%', backgroundColor: c.button, borderRadius: 18, padding: 14 }}
+              style={{
+                alignSelf: 'flex-end',
+                maxWidth: '88%',
+                backgroundColor: c.button,
+                borderRadius: 18,
+                padding: 14,
+              }}
             >
               <T tone="onButton">{m.content}</T>
             </View>
           ) : (
-            <View key={i} style={{ backgroundColor: c.surface, borderColor: c.line, borderWidth: 1, borderRadius: 18, padding: 16 }}>
+            <View
+              key={i}
+              style={{
+                backgroundColor: c.surface,
+                borderColor: c.line,
+                borderWidth: 1,
+                borderRadius: 18,
+                padding: 16,
+              }}
+            >
               <Rich>{m.content}</Rich>
             </View>
           ),
@@ -98,7 +134,16 @@ export default function Ask() {
         }}
       >
         {!!quote && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.tint, borderRadius: 12, paddingLeft: 12 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              backgroundColor: c.tint,
+              borderRadius: 12,
+              paddingLeft: 12,
+            }}
+          >
             <T kind="small" tone="muted" numberOfLines={2} style={{ flex: 1, paddingVertical: 8 }}>
               “{quote}”
             </T>

@@ -14,10 +14,17 @@ export default function Welcome() {
   const c = useColors()
   const inset = useSafeAreaInsets()
   return (
-    <View style={[styles.page, { backgroundColor: c.page, paddingTop: inset.top + 24, paddingBottom: inset.bottom + 20 }]}>
+    <View
+      style={[
+        styles.page,
+        { backgroundColor: c.page, paddingTop: inset.top + 24, paddingBottom: inset.bottom + 20 },
+      ]}
+    >
       <View style={styles.brand}>
         <Image
-          source={c.dark ? require('@/assets/brand/mark-light.png') : require('@/assets/brand/mark.png')}
+          source={
+            c.dark ? require('@/assets/brand/mark-light.png') : require('@/assets/brand/mark.png')
+          }
           style={{ width: 34, height: 34 }}
           accessibilityIgnoresInvertColors
         />
@@ -42,7 +49,11 @@ export default function Welcome() {
       </View>
       <View style={{ gap: 10 }}>
         <Button label="Create a free account" onPress={() => router.push('/sign-up')} />
-        <Button label="I already have an account" kind="secondary" onPress={() => router.push('/sign-in')} />
+        <Button
+          label="I already have an account"
+          kind="secondary"
+          onPress={() => router.push('/sign-in')}
+        />
       </View>
     </View>
   )

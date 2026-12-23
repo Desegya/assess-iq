@@ -8,11 +8,13 @@ export const clearCache = () => cache.clear()
 
 /** Loads on every visit to the screen, so work done elsewhere shows up. */
 export function useLoad<T>(path: string | null) {
-  const [state, setState] = useState<{ path: string | null; data: T | null; error: string | null }>(() => ({
-    path,
-    data: path ? ((cache.get(path) as T) ?? null) : null,
-    error: null,
-  }))
+  const [state, setState] = useState<{ path: string | null; data: T | null; error: string | null }>(
+    () => ({
+      path,
+      data: path ? ((cache.get(path) as T) ?? null) : null,
+      error: null,
+    }),
+  )
   const [refreshing, setRefreshing] = useState(false)
   const latest = useRef(0)
 
@@ -52,5 +54,12 @@ export function useLoad<T>(path: string | null) {
     [path],
   )
   const current = state.path === path
-  return { data: current ? state.data : null, error: current ? state.error : null, reload: load, refresh, refreshing, setData }
+  return {
+    data: current ? state.data : null,
+    error: current ? state.error : null,
+    reload: load,
+    refresh,
+    refreshing,
+    setData,
+  }
 }

@@ -72,7 +72,12 @@ export default function SignUp() {
         returnKeyType="go"
         onSubmitEditing={() => void submit()}
       />
-      <Button label="Create my account" onPress={() => void submit()} disabled={!ready} busy={busy} />
+      <Button
+        label="Create my account"
+        onPress={() => void submit()}
+        disabled={!ready}
+        busy={busy}
+      />
       <T kind="small" tone="muted" center>
         By creating an account you agree to the{' '}
         <T

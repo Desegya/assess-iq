@@ -52,7 +52,8 @@ export default function NewCourse() {
       const { courses } = await api.post<{ courses: Suggestion[] }>('/study/course-suggestions')
       setSuggestions(courses)
       setPicked([])
-      if (!courses.length) throw new Error('No suggestions this time. Type the course name instead.')
+      if (!courses.length)
+        throw new Error('No suggestions this time. Type the course name instead.')
     })
   const addPicked = () =>
     run('many', async () => {
@@ -78,7 +79,11 @@ export default function NewCourse() {
       footer={
         suggestions?.length ? (
           <Button
-            label={picked.length ? `Add ${picked.length} course${picked.length === 1 ? '' : 's'}` : 'Choose your courses'}
+            label={
+              picked.length
+                ? `Add ${picked.length} course${picked.length === 1 ? '' : 's'}`
+                : 'Choose your courses'
+            }
             disabled={!picked.length}
             busy={busy === 'many'}
             onPress={() => void addPicked()}
@@ -99,7 +104,12 @@ export default function NewCourse() {
             maxLength={100}
             returnKeyType="done"
           />
-          <Button label="Add course" onPress={() => void add()} disabled={name.trim().length < 2} busy={busy === 'add'} />
+          <Button
+            label="Add course"
+            onPress={() => void add()}
+            disabled={name.trim().length < 2}
+            busy={busy === 'add'}
+          />
           <Card tint style={{ marginTop: 12 }}>
             <T kind="strong">Not sure what to add?</T>
             <T kind="small" tone="muted">
@@ -119,7 +129,9 @@ export default function NewCourse() {
       )}
       {!!suggestions?.length && (
         <>
-          <T tone="muted">Tick the ones you’re taking. Check them against your department’s list.</T>
+          <T tone="muted">
+            Tick the ones you’re taking. Check them against your department’s list.
+          </T>
           {suggestions.map((s, i) => {
             const on = picked.includes(i)
             return (

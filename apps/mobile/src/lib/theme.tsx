@@ -57,7 +57,11 @@ export const font = {
 
 export type Look = 'system' | 'light' | 'dark'
 const KEY = 'nightklass.look'
-const ThemeContext = createContext<{ colors: Colors; look: Look; setLook: (look: Look) => void } | null>(null)
+const ThemeContext = createContext<{
+  colors: Colors
+  look: Look
+  setLook: (look: Look) => void
+} | null>(null)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const phone = useColorScheme()

@@ -36,7 +36,9 @@ export async function readError(res: Response) {
   const message = Array.isArray(body?.message) ? body.message.join('. ') : body?.message
   if (message) return new ApiError(message, res.status)
   return new ApiError(
-    res.status >= 500 ? 'NightKlass is having trouble. Try again in a moment.' : 'Something went wrong. Try again.',
+    res.status >= 500
+      ? 'NightKlass is having trouble. Try again in a moment.'
+      : 'Something went wrong. Try again.',
     res.status,
   )
 }

@@ -15,7 +15,7 @@ export default function Weak() {
       {!weak.data && !weak.error && <Loading />}
       {weak.data?.length === 0 && (
         <Empty
-          icon="fitness"
+          icon="locate"
           title="Nothing weak right now"
           body="Topics you score low on in quizzes show up here, so you know what to revise."
         />
@@ -27,7 +27,9 @@ export default function Weak() {
             <T kind="heading" style={{ flex: 1 }}>
               {w.topic.name}
             </T>
-            {w.quizAverage !== null && <Badge label={`${Math.round(w.quizAverage)}% in quizzes`} tone="bad" />}
+            {w.quizAverage !== null && (
+              <Badge label={`${Math.round(w.quizAverage)}% in quizzes`} tone="bad" />
+            )}
           </View>
           {titles.has(w.topic.courseId) && (
             <T kind="small" tone="muted">
@@ -46,7 +48,9 @@ export default function Weak() {
               kind="secondary"
               style={{ flex: 1 }}
               accessibilityLabel={`Quiz me on ${w.topic.name}`}
-              onPress={() => router.push({ pathname: '/topics/[id]/quiz', params: { id: w.topic.id } })}
+              onPress={() =>
+                router.push({ pathname: '/topics/[id]/quiz', params: { id: w.topic.id } })
+              }
             />
           </View>
         </Card>

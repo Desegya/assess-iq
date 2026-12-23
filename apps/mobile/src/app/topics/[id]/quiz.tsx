@@ -3,8 +3,21 @@ import { Alert, Pressable, useWindowDimensions, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { router, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router'
 import QuestionDom from '@/components/dom/QuestionDom'
+import { FullWidth } from '@/components/FullWidth'
 import { Rich } from '@/components/Rich'
-import { Badge, Bar, Button, Card, Choice, Field, Icon, Loading, Notice, Screen, T } from '@/components/ui'
+import {
+  Badge,
+  Bar,
+  Button,
+  Card,
+  Choice,
+  Field,
+  Icon,
+  Loading,
+  Notice,
+  Screen,
+  T,
+} from '@/components/ui'
 import { api, messageOf, timeZone } from '@/lib/api'
 import { hasMath, plain } from '@/lib/text'
 import { useColors } from '@/lib/theme'
@@ -25,7 +38,9 @@ const written = (type: QuestionType) => type === 'SHORT_ANSWER' || type === 'THE
 
 export default function Quiz() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const history = useLoad<{ recommendedDifficulty: Difficulty }>(`/study/topics/${id}/quiz/history`).data
+  const history = useLoad<{ recommendedDifficulty: Difficulty }>(
+    `/study/topics/${id}/quiz/history`,
+  ).data
   const [chosen, setLevel] = useState<Difficulty | null>(null)
   const [format, setFormat] = useState('objective')
   const [count, setCount] = useState(5)
@@ -102,7 +117,11 @@ export default function Quiz() {
   return (
     <Screen
       footer={
-        <Button label={busy ? 'Writing your questions…' : 'Start the quiz'} busy={busy} onPress={() => void start()} />
+        <Button
+          label={busy ? 'Writing your questions…' : 'Start the quiz'}
+          busy={busy}
+          onPress={() => void start()}
+        />
       }
     >
       <T kind="display">See what you know.</T>
@@ -156,17 +175,28 @@ function Taking({
   )
   function finish() {
     if (!blank) return submit()
-    Alert.alert(`${blank} question${blank === 1 ? ' is' : 's are'} blank`, 'Blank answers score zero.', [
-      { text: 'Go back', style: 'cancel' },
-      { text: 'Submit anyway', onPress: submit },
-    ])
+    Alert.alert(
+      `${blank} question${blank === 1 ? ' is' : 's are'} blank`,
+      'Blank answers score zero.',
+      [
+        { text: 'Go back', style: 'cancel' },
+        { text: 'Submit anyway', onPress: submit },
+      ],
+    )
   }
 
   return (
     <Screen
       footer={
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          {index > 0 && <Button label="Back" kind="secondary" disabled={busy} onPress={() => setIndex(index - 1)} />}
+          {index > 0 && (
+            <Button
+              label="Back"
+              kind="secondary"
+              disabled={busy}
+              onPress={() => setIndex(index - 1)}
+            />
+          )}
           <Button
             label={last ? (busy ? 'Marking…' : 'Submit') : 'Next'}
             style={{ flex: 1 }}
@@ -185,16 +215,24 @@ function Taking({
       </View>
       {!!error && <Notice>{error}</Notice>}
       {drawn && !written(q.questionType) ? (
-        <QuestionDom
-          key={q.id}
-          text={q.questionText}
-          options={options}
-          selected={given ?? null}
-          colors={c}
-          scale={Math.min(2, fontScale) * 0.95}
-          select={async (key) => answer(q.id, key)}
-          dom={{ matchContents: true, scrollEnabled: false, style: { backgroundColor: 'transparent' } }}
-        />
+        <FullWidth key={q.id}>
+          {(width) => (
+            <QuestionDom
+              width={width}
+              text={q.questionText}
+              options={options}
+              selected={given ?? null}
+              colors={c}
+              scale={Math.min(2, fontScale) * 0.95}
+              select={async (key) => answer(q.id, key)}
+              dom={{
+                matchContents: true,
+                scrollEnabled: false,
+                style: { backgroundColor: 'transparent' },
+              }}
+            />
+          )}
+        </FullWidth>
       ) : (
         <>
           {drawn ? (
@@ -291,7 +329,10 @@ function Results({
     setCards('busy')
     setCardError('')
     try {
-      setCards((await api.post<{ created: number }>(`/study/quiz-attempts/${result.attemptId}/flashcards`)).created)
+      setCards(
+        (await api.post<{ created: number }>(`/study/quiz-attempts/${result.attemptId}/flashcards`))
+          .created,
+      )
     } catch (err) {
       setCards('idle')
       setCardError(messageOf(err))
@@ -302,7 +343,11 @@ function Results({
     <Screen>
       <View style={{ alignItems: 'center', gap: 6, paddingVertical: 12 }}>
         {score !== null && (
-          <T kind="display" tone={score >= 70 ? 'good' : score >= 50 ? 'accent' : 'bad'} style={{ fontSize: 68, lineHeight: 74 }}>
+          <T
+            kind="display"
+            tone={score >= 70 ? 'good' : score >= 50 ? 'accent' : 'bad'}
+            style={{ fontSize: 68, lineHeight: 74 }}
+          >
             {score}%
           </T>
         )}
@@ -317,7 +362,8 @@ function Results({
         </T>
         {result.gradingFailed && (
           <T kind="small" tone="muted" center>
-            We couldn’t mark every written answer this time. Compare yours with the model answers below.
+            We couldn’t mark every written answer this time. Compare yours with the model answers
+            below.
           </T>
         )}
         {result.planMessage && (
@@ -332,7 +378,9 @@ function Results({
         <>
           {typeof cards === 'number' ? (
             <Notice tone="good">
-              {cards ? `${cards} card${cards === 1 ? '' : 's'} made. Find them under Cards.` : 'You already have cards for these.'}
+              {cards
+                ? `${cards} card${cards === 1 ? '' : 's'} made. Find them under Cards.`
+                : 'You already have cards for these.'}
             </Notice>
           ) : (
             <Button
@@ -346,7 +394,13 @@ function Results({
           {!!cardError && <Notice>{cardError}</Notice>}
         </>
       )}
-      <Button label="Try another quiz" icon="refresh" kind="secondary" busy={busy} onPress={again} />
+      <Button
+        label="Try another quiz"
+        icon="refresh"
+        kind="secondary"
+        busy={busy}
+        onPress={again}
+      />
 
       <T kind="heading" style={{ marginTop: 8 }}>
         Your answers
@@ -354,10 +408,17 @@ function Results({
       {questions.map((q, i) => {
         const mark = marks.get(q.id)
         const shown = open === q.id
-        const right = mark?.isCorrect ?? (mark?.score != null && mark.maxScore ? mark.score >= mark.maxScore * 0.7 : null)
-        const text = (key?: string | null) => q.options?.find((o) => o.key === key)?.text ?? key ?? ''
+        const right =
+          mark?.isCorrect ??
+          (mark?.score != null && mark.maxScore ? mark.score >= mark.maxScore * 0.7 : null)
+        const text = (key?: string | null) =>
+          q.options?.find((o) => o.key === key)?.text ?? key ?? ''
         return (
-          <Card key={q.id} onPress={() => setOpen(shown ? null : q.id)} accessibilityLabel={`Question ${i + 1}, ${right ? 'right' : 'needs work'}. ${plain(q.questionText)}`}>
+          <Card
+            key={q.id}
+            onPress={() => setOpen(shown ? null : q.id)}
+            accessibilityLabel={`Question ${i + 1}, ${right ? 'right' : 'needs work'}. ${plain(q.questionText)}`}
+          >
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
               <Mark right={right} />
               <T kind="strong" numberOfLines={shown ? undefined : 2} style={{ flex: 1 }}>
@@ -373,11 +434,15 @@ function Results({
                 )}
                 <Part label="You said">{text(answers[q.id]) || 'Nothing'}</Part>
                 {!right && mark?.correctAnswer && (
-                  <Part label={written(q.questionType) ? 'Model answer' : 'Right answer'}>{text(mark.correctAnswer)}</Part>
+                  <Part label={written(q.questionType) ? 'Model answer' : 'Right answer'}>
+                    {text(mark.correctAnswer)}
+                  </Part>
                 )}
                 {mark?.feedback && <Part label="Feedback">{mark.feedback}</Part>}
                 {!!mark?.missingPoints?.length && (
-                  <Part label="You left out">{mark.missingPoints.map((p) => `- ${p}`).join('\n')}</Part>
+                  <Part label="You left out">
+                    {mark.missingPoints.map((p) => `- ${p}`).join('\n')}
+                  </Part>
                 )}
                 {mark?.explanation && <Part label="Why">{mark.explanation}</Part>}
               </View>
@@ -394,7 +459,11 @@ function Mark({ right }: { right: boolean | null }) {
   return right === null ? (
     <Icon name="help-circle" color={c.muted} size={22} />
   ) : (
-    <Icon name={right ? 'checkmark-circle' : 'close-circle'} color={right ? c.good : c.bad} size={22} />
+    <Icon
+      name={right ? 'checkmark-circle' : 'close-circle'}
+      color={right ? c.good : c.bad}
+      size={22}
+    />
   )
 }
 function Part({ label, children }: { label: string; children: string }) {
@@ -418,7 +487,8 @@ function WhatsNext({ topicId, weak }: { topicId: string; weak: boolean }) {
   const advice = weak
     ? {
         title: 'Go over this lesson once more',
-        reason: 'A second read now, while the questions are fresh, is the quickest way to fix the gaps.',
+        reason:
+          'A second read now, while the questions are fresh, is the quickest way to fix the gaps.',
         label: 'Reread the lesson',
         go: () => openTopic(topicId),
       }
@@ -435,7 +505,9 @@ function WhatsNext({ topicId, weak }: { topicId: string; weak: boolean }) {
         }
       : {
           title: data ? `You’ve studied every topic in ${data.course.title}` : 'Keep going',
-          reason: data ? 'Keep it fresh with a few flashcards.' : 'See what else is on your plan today.',
+          reason: data
+            ? 'Keep it fresh with a few flashcards.'
+            : 'See what else is on your plan today.',
           label: data ? 'Go to my cards' : 'Open today’s plan',
           go: () => router.dismissTo(data ? '/cards' : '/today'),
         }
@@ -461,7 +533,13 @@ function WhatsNext({ topicId, weak }: { topicId: string; weak: boolean }) {
       <Button label={advice.label} icon="arrow-forward" onPress={advice.go} />
       {!weak && (data?.session || done === 'yes') && (
         <Button
-          label={done === 'yes' ? 'Today’s session is done' : done === 'failed' ? 'That didn’t save. Try again' : 'Mark today’s session done'}
+          label={
+            done === 'yes'
+              ? 'Today’s session is done'
+              : done === 'failed'
+                ? 'That didn’t save. Try again'
+                : 'Mark today’s session done'
+          }
           icon="checkmark"
           kind="secondary"
           busy={done === 'busy'}

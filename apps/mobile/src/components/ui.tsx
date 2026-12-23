@@ -21,7 +21,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { font, useColors, type Colors } from '@/lib/theme'
 
 export type IconName = ComponentProps<typeof Ionicons>['name']
-export function Icon({ name, size = 20, color }: { name: IconName; size?: number; color?: string }) {
+export function Icon({
+  name,
+  size = 20,
+  color,
+}: {
+  name: IconName
+  size?: number
+  color?: string
+}) {
   const c = useColors()
   return <Ionicons name={name} size={size} color={color ?? c.accent} />
 }
@@ -87,7 +95,9 @@ export function Screen({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         refreshControl={
-          refresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.accent} /> : undefined
+          refresh ? (
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.accent} />
+          ) : undefined
         }
       >
         {children}
@@ -96,7 +106,11 @@ export function Screen({
         <View
           style={[
             styles.footer,
-            { borderTopColor: c.line, backgroundColor: c.surface, paddingBottom: Math.max(12, inset.bottom) },
+            {
+              borderTopColor: c.line,
+              backgroundColor: c.surface,
+              paddingBottom: Math.max(12, inset.bottom),
+            },
           ]}
         >
           {footer}
@@ -138,13 +152,21 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         kind === 'primary' && { backgroundColor: c.button },
-        kind === 'secondary' && { backgroundColor: c.surface, borderWidth: 1, borderColor: c.lineStrong },
+        kind === 'secondary' && {
+          backgroundColor: c.surface,
+          borderWidth: 1,
+          borderColor: c.lineStrong,
+        },
         kind === 'danger' && { backgroundColor: c.badSoft },
         (pressed || (disabled && !busy)) && { opacity: 0.55 },
         style,
       ]}
     >
-      {busy ? <ActivityIndicator color={color} /> : icon && <Ionicons name={icon} size={18} color={color} />}
+      {busy ? (
+        <ActivityIndicator color={color} />
+      ) : (
+        icon && <Ionicons name={icon} size={18} color={color} />
+      )}
       <Text style={[TEXT.strong, { color, flexShrink: 1, textAlign: 'center' }]}>{label}</Text>
     </Pressable>
   )
@@ -213,7 +235,11 @@ export function Field({
           }}
           style={[
             styles.input,
-            { color: c.ink, backgroundColor: c.surface, borderColor: focused ? c.accent : c.lineStrong },
+            {
+              color: c.ink,
+              backgroundColor: c.surface,
+              borderColor: focused ? c.accent : c.lineStrong,
+            },
             props.multiline && { minHeight: 120, textAlignVertical: 'top', paddingTop: 13 },
             secureTextEntry && { paddingRight: 68 },
             style,
@@ -267,7 +293,10 @@ export function Choice<V extends string | number>({
               onPress={() => onChange(option.value)}
               style={[
                 styles.chip,
-                { backgroundColor: on ? c.button : c.surface, borderColor: on ? c.button : c.lineStrong },
+                {
+                  backgroundColor: on ? c.button : c.surface,
+                  borderColor: on ? c.button : c.lineStrong,
+                },
               ]}
             >
               <T kind="label" tone={on ? 'onButton' : 'ink'}>
@@ -281,9 +310,21 @@ export function Choice<V extends string | number>({
   )
 }
 
-export function Notice({ children, tone = 'bad', retry }: { children: ReactNode; tone?: 'bad' | 'good' | 'warn'; retry?: () => void }) {
+export function Notice({
+  children,
+  tone = 'bad',
+  retry,
+}: {
+  children: ReactNode
+  tone?: 'bad' | 'good' | 'warn'
+  retry?: () => void
+}) {
   const c = useColors()
-  const soft: Record<typeof tone, keyof Colors> = { bad: 'badSoft', good: 'goodSoft', warn: 'warnSoft' }
+  const soft: Record<typeof tone, keyof Colors> = {
+    bad: 'badSoft',
+    good: 'goodSoft',
+    warn: 'warnSoft',
+  }
   return (
     <View
       accessibilityRole={tone === 'bad' ? 'alert' : undefined}
@@ -309,15 +350,32 @@ export function Bar({ percent }: { percent: number }) {
   return (
     <View style={[styles.bar, { backgroundColor: c.tintStrong }]}>
       <View
-        style={{ width: `${Math.max(0, Math.min(100, percent))}%`, height: '100%', borderRadius: 4, backgroundColor: c.button }}
+        style={{
+          width: `${Math.max(0, Math.min(100, percent))}%`,
+          height: '100%',
+          borderRadius: 4,
+          backgroundColor: c.button,
+        }}
       />
     </View>
   )
 }
 
-export function Badge({ label, tone = 'accent' }: { label: string; tone?: 'accent' | 'good' | 'warn' | 'bad' | 'muted' }) {
+export function Badge({
+  label,
+  tone = 'accent',
+}: {
+  label: string
+  tone?: 'accent' | 'good' | 'warn' | 'bad' | 'muted'
+}) {
   const c = useColors()
-  const back = { accent: c.tint, good: c.goodSoft, warn: c.warnSoft, bad: c.badSoft, muted: c.soft }[tone]
+  const back = {
+    accent: c.tint,
+    good: c.goodSoft,
+    warn: c.warnSoft,
+    bad: c.badSoft,
+    muted: c.soft,
+  }[tone]
   return (
     <View style={[styles.badge, { backgroundColor: back }]}>
       <T kind="label" tone={tone} style={{ fontSize: 12, lineHeight: 16 }}>
@@ -330,7 +388,12 @@ export function Badge({ label, tone = 'accent' }: { label: string; tone?: 'accen
 export function Loading({ rows = 3 }: { rows?: number }) {
   const c = useColors()
   return (
-    <View accessible accessibilityLabel="Loading" accessibilityRole="progressbar" style={{ gap: 12 }}>
+    <View
+      accessible
+      accessibilityLabel="Loading"
+      accessibilityRole="progressbar"
+      style={{ gap: 12 }}
+    >
       {Array.from({ length: rows }, (_, i) => (
         <View key={i} style={{ height: 96, borderRadius: 20, backgroundColor: c.soft }} />
       ))}
@@ -338,7 +401,17 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   )
 }
 
-export function Empty({ icon, title, body, action }: { icon: IconName; title: string; body: string; action?: ReactNode }) {
+export function Empty({
+  icon,
+  title,
+  body,
+  action,
+}: {
+  icon: IconName
+  title: string
+  body: string
+  action?: ReactNode
+}) {
   const c = useColors()
   return (
     <Card tint style={{ alignItems: 'center', paddingVertical: 32, gap: 10 }}>
@@ -379,11 +452,30 @@ const styles = StyleSheet.create({
     fontFamily: font.regular,
     fontSize: 16,
   },
-  reveal: { position: 'absolute', right: 0, top: 0, bottom: 0, paddingHorizontal: 16, justifyContent: 'center' },
+  reveal: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+  },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, borderRadius: 12, borderWidth: 1, paddingHorizontal: 15, justifyContent: 'center' },
+  chip: {
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 15,
+    justifyContent: 'center',
+  },
   notice: { borderRadius: 14, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center' },
   bar: { height: 7, borderRadius: 4, overflow: 'hidden' },
   badge: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  round: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  round: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 })

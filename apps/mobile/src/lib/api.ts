@@ -45,4 +45,5 @@ export async function publicPost<T>(path: string, body: unknown): Promise<T> {
 export const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong. Try again.'
 
-export const timeZone = () => encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos')
+export const timeZone = () =>
+  encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos')

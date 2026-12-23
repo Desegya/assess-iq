@@ -3,7 +3,13 @@ import { router } from 'expo-router'
 import type { Course, Progress } from '@/lib/types'
 import { Bar, Card, Icon, T } from './ui'
 
-export function CourseCard({ course, progress }: { course: Course; progress?: Progress['courses'][number] }) {
+export function CourseCard({
+  course,
+  progress,
+}: {
+  course: Course
+  progress?: Progress['courses'][number]
+}) {
   const total = progress?.topicsTotal ?? 0
   return (
     <Card

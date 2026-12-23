@@ -32,18 +32,22 @@ export default function CourseScreen() {
   }
 
   function remove() {
-    Alert.alert(`Delete ${data?.title}?`, 'Its topics, lessons, quizzes and cards go with it. This can’t be undone.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () =>
-          api.del(`/courses/${id}`).then(
-            () => router.back(),
-            (err) => setError(messageOf(err)),
-          ),
-      },
-    ])
+    Alert.alert(
+      `Delete ${data?.title}?`,
+      'Its topics, lessons, quizzes and cards go with it. This can’t be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () =>
+            api.del(`/courses/${id}`).then(
+              () => router.back(),
+              (err) => setError(messageOf(err)),
+            ),
+        },
+      ],
+    )
   }
 
   return (
@@ -59,7 +63,13 @@ export default function CourseScreen() {
           title: data?.courseCode ?? '',
           headerRight: () =>
             data ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Delete course" onPress={remove} hitSlop={10} style={{ padding: 6 }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Delete course"
+                onPress={remove}
+                hitSlop={10}
+                style={{ padding: 6 }}
+              >
                 <Icon name="trash-outline" size={21} />
               </Pressable>
             ) : null,
@@ -74,7 +84,14 @@ export default function CourseScreen() {
           <T kind="display">{data.title}</T>
           {main.length > 0 && readiness.data && (
             <Card tint>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 12,
+                }}
+              >
                 <T kind="strong" style={{ flex: 1 }}>
                   Exam readiness
                 </T>
@@ -92,7 +109,13 @@ export default function CourseScreen() {
             </Card>
           )}
           {main.length > 0 && !adding && (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
               <T kind="heading">Topics</T>
               <Pressable
                 accessibilityRole="button"
@@ -119,7 +142,15 @@ export default function CourseScreen() {
             />
           )}
           {main.length > 0 && (
-            <View style={{ borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, overflow: 'hidden' }}>
+            <View
+              style={{
+                borderRadius: 20,
+                borderWidth: 1,
+                borderColor: c.line,
+                backgroundColor: c.surface,
+                overflow: 'hidden',
+              }}
+            >
               {main.map((topic, i) => (
                 <TopicRow
                   key={topic.id}
@@ -136,7 +167,9 @@ export default function CourseScreen() {
               label="Ask about this course"
               icon="chatbubble-ellipses-outline"
               kind="secondary"
-              onPress={() => router.push({ pathname: '/ask', params: { courseId: id, about: data.title } })}
+              onPress={() =>
+                router.push({ pathname: '/ask', params: { courseId: id, about: data.title } })
+              }
             />
           )}
         </>
@@ -207,7 +240,11 @@ function AddTopics({
   const c = useColors()
   const [way, setWay] = useState<'choose' | 'paste'>('choose')
   const [text, setText] = useState('')
-  const [proposed, setProposed] = useState<{ source: TopicSource; topics: Proposal[]; rough: boolean } | null>(null)
+  const [proposed, setProposed] = useState<{
+    source: TopicSource
+    topics: Proposal[]
+    rough: boolean
+  } | null>(null)
   const [skipped, setSkipped] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -226,8 +263,12 @@ function AddTopics({
   }
   const propose = (path: string, body: unknown, source: TopicSource) =>
     run(async () => {
-      const { proposals, source: from } = await api.post<{ source: string; proposals: Proposal[] }>(`/study/courses/${courseId}/${path}`, body)
-      if (!proposals.length) throw new Error('No topics found. Try again, or paste more of the outline.')
+      const { proposals, source: from } = await api.post<{ source: string; proposals: Proposal[] }>(
+        `/study/courses/${courseId}/${path}`,
+        body,
+      )
+      if (!proposals.length)
+        throw new Error('No topics found. Try again, or paste more of the outline.')
       setSkipped([])
       setProposed({ source, topics: proposals.slice(0, 40), rough: from === 'fallback' })
     })
@@ -238,7 +279,9 @@ function AddTopics({
         topics: kept.map((t) => ({
           name: t.name.slice(0, 200),
           ...(t.description && { description: t.description }),
-          ...(t.subtopics?.length && { subtopics: t.subtopics.slice(0, 20).map((name) => ({ name: name.slice(0, 200) })) }),
+          ...(t.subtopics?.length && {
+            subtopics: t.subtopics.slice(0, 20).map((name) => ({ name: name.slice(0, 200) })),
+          }),
         })),
       })
       onAdded()
@@ -252,7 +295,10 @@ function AddTopics({
           Tap a topic to leave it out.
         </T>
         {proposed.rough && (
-          <Notice tone="warn">AI couldn’t read this outline just now, so we split it roughly. Start again for a better list.</Notice>
+          <Notice tone="warn">
+            AI couldn’t read this outline just now, so we split it roughly. Start again for a better
+            list.
+          </Notice>
         )}
         {proposed.topics.map((topic, i) => {
           const on = !skipped.includes(i)
@@ -283,20 +329,32 @@ function AddTopics({
           busy={busy}
           onPress={() => void save()}
         />
-        <Button label="Start again" kind="quiet" disabled={busy} onPress={() => setProposed(null)} />
+        <Button
+          label="Start again"
+          kind="quiet"
+          disabled={busy}
+          onPress={() => setProposed(null)}
+        />
       </Card>
     )
 
   return (
     <Card tint style={{ gap: 12 }}>
-      <T kind={first ? 'title' : 'heading'}>{first ? 'What does this course cover?' : 'Add topics'}</T>
+      <T kind={first ? 'title' : 'heading'}>
+        {first ? 'What does this course cover?' : 'Add topics'}
+      </T>
       {!!error && <Notice>{error}</Notice>}
       {way === 'choose' ? (
         <>
           <T kind="small" tone="muted">
             Use your lecturer’s outline if you have it. If not, we’ll suggest the usual topics.
           </T>
-          <Button label="Paste my outline" icon="clipboard-outline" disabled={busy} onPress={() => setWay('paste')} />
+          <Button
+            label="Paste my outline"
+            icon="clipboard-outline"
+            disabled={busy}
+            onPress={() => setWay('paste')}
+          />
           <Button
             label={busy ? 'Working out the topics…' : 'Suggest topics for me'}
             icon="sparkles-outline"
@@ -325,7 +383,9 @@ function AddTopics({
           <Button label="Back" kind="quiet" disabled={busy} onPress={() => setWay('choose')} />
         </>
       )}
-      {!first && way === 'choose' && <Button label="Cancel" kind="quiet" disabled={busy} onPress={onCancel} />}
+      {!first && way === 'choose' && (
+        <Button label="Cancel" kind="quiet" disabled={busy} onPress={onCancel} />
+      )}
     </Card>
   )
 }

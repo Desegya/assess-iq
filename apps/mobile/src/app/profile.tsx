@@ -26,7 +26,9 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const [exam, setExam] = useState(profile.studyPathway === 'EXAM_PREPARATION')
   const [stage, setStage] = useState(profile.secondaryStage)
   const [type, setType] = useState(
-    profile.institutionType && profile.institutionType !== 'SECONDARY_SCHOOL' ? profile.institutionType : 'UNIVERSITY',
+    profile.institutionType && profile.institutionType !== 'SECONDARY_SCHOOL'
+      ? profile.institutionType
+      : 'UNIVERSITY',
   )
   const [institution, setInstitution] = useState(profile.institution ?? '')
   const [programme, setProgramme] = useState(profile.programme ?? '')
@@ -44,7 +46,11 @@ function ProfileForm({ profile }: { profile: Profile }) {
         country: profile.country ?? 'Nigeria',
         ...(institution.trim() && { institution: institution.trim() }),
         ...(exam
-          ? { studyPathway: 'EXAM_PREPARATION', secondaryStage: stage, institutionType: 'SECONDARY_SCHOOL' }
+          ? {
+              studyPathway: 'EXAM_PREPARATION',
+              secondaryStage: stage,
+              institutionType: 'SECONDARY_SCHOOL',
+            }
           : {
               studyPathway: 'TERTIARY',
               institutionType: type,
@@ -93,7 +99,10 @@ function ProfileForm({ profile }: { profile: Profile }) {
             label="Level"
             value={level}
             onChange={setLevel}
-            options={[100, 200, 300, 400, 500, 600].map((value) => ({ value, label: String(value) }))}
+            options={[100, 200, 300, 400, 500, 600].map((value) => ({
+              value,
+              label: String(value),
+            }))}
           />
           <Choice
             label="Semester"
@@ -117,7 +126,13 @@ function ProfileForm({ profile }: { profile: Profile }) {
           />
         </>
       )}
-      <Field label="School (optional)" value={institution} onChangeText={setInstitution} autoCapitalize="words" maxLength={120} />
+      <Field
+        label="School (optional)"
+        value={institution}
+        onChangeText={setInstitution}
+        autoCapitalize="words"
+        maxLength={120}
+      />
       {!!error && <Notice>{error}</Notice>}
       <Button label="Save" onPress={() => void save()} disabled={!ready} busy={busy} />
       <Button

@@ -1,7 +1,18 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { router } from 'expo-router'
-import { Badge, Bar, Button, Card, Choice, Empty, Loading, Notice, Screen, T } from '@/components/ui'
+import {
+  Badge,
+  Bar,
+  Button,
+  Card,
+  Choice,
+  Empty,
+  Loading,
+  Notice,
+  Screen,
+  T,
+} from '@/components/ui'
 import { api, messageOf, timeZone } from '@/lib/api'
 import type { StudySession } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
@@ -24,7 +35,9 @@ export default function Today() {
   const [error, setError] = useState('')
   const sessions = today.data ?? []
   const done = sessions.filter((s) => s.status === 'COMPLETED').length
-  const minutes = sessions.filter((s) => s.status !== 'COMPLETED').reduce((sum, s) => sum + s.estimatedMinutes, 0)
+  const minutes = sessions
+    .filter((s) => s.status !== 'COMPLETED')
+    .reduce((sum, s) => sum + s.estimatedMinutes, 0)
 
   async function complete(id: string) {
     setBusy(true)
@@ -63,7 +76,9 @@ export default function Today() {
       {sessions.length > 0 && (
         <Card tint>
           <T kind="strong">
-            {done === sessions.length ? 'All done. Well done!' : `${done} of ${sessions.length} done`}
+            {done === sessions.length
+              ? 'All done. Well done!'
+              : `${done} of ${sessions.length} done`}
           </T>
           <Bar percent={(done / sessions.length) * 100} />
           {minutes > 0 && (
@@ -82,11 +97,22 @@ export default function Today() {
         const complete_ = s.status === 'COMPLETED'
         return (
           <Card key={s.id} style={complete_ && { opacity: 0.65 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
               <T kind="label" tone="muted" style={{ flexShrink: 1 }}>
-                {s.startTime && s.endTime ? `${s.startTime}–${s.endTime}` : 'Anytime'} · {s.estimatedMinutes} min
+                {s.startTime && s.endTime ? `${s.startTime}–${s.endTime}` : 'Anytime'} ·{' '}
+                {s.estimatedMinutes} min
               </T>
-              <Badge label={complete_ ? 'Done' : KIND[s.kind]} tone={complete_ ? 'good' : 'accent'} />
+              <Badge
+                label={complete_ ? 'Done' : KIND[s.kind]}
+                tone={complete_ ? 'good' : 'accent'}
+              />
             </View>
             <T kind="heading">{s.topic?.name ?? 'Course study'}</T>
             <T kind="small" tone="muted">
@@ -119,10 +145,20 @@ export default function Today() {
             )}
             {finishing === s.id && !complete_ && (
               <View style={{ gap: 12, marginTop: 6 }}>
-                <Choice label="How well did you get it? (optional)" value={feeling} options={FEELINGS} onChange={setFeeling} />
+                <Choice
+                  label="How well did you get it? (optional)"
+                  value={feeling}
+                  options={FEELINGS}
+                  onChange={setFeeling}
+                />
                 {!!error && <Notice>{error}</Notice>}
                 <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Button label="Save" style={{ flex: 1 }} busy={busy} onPress={() => void complete(s.id)} />
+                  <Button
+                    label="Save"
+                    style={{ flex: 1 }}
+                    busy={busy}
+                    onPress={() => void complete(s.id)}
+                  />
                   <Button label="Cancel" kind="quiet" onPress={() => setFinishing(null)} />
                 </View>
               </View>

@@ -28,7 +28,8 @@ export default function ForgotPassword() {
       <Screen>
         <T kind="display">Check your email.</T>
         <T tone="muted">
-          If {email.trim()} has an account, a link to set a new password is on its way. It works for 30 minutes.
+          If {email.trim()} has an account, a link to set a new password is on its way. It works for
+          30 minutes.
         </T>
         <Button label="Back to sign in" onPress={() => router.back()} />
       </Screen>

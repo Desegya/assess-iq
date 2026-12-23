@@ -37,7 +37,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       // "app" asks for a session long enough to survive weeks without internet
       signIn: async (email, password) =>
-        begin(await publicPost<Signed>('/auth/login', { email: email.trim(), password, client: 'app' })),
+        begin(
+          await publicPost<Signed>('/auth/login', { email: email.trim(), password, client: 'app' }),
+        ),
       signUp: async (name, email, password) =>
         begin(
           await publicPost<Signed>('/auth/register-student', {

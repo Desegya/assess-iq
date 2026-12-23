@@ -22,7 +22,9 @@ export default function Account() {
   const summary =
     profile?.studyPathway === 'EXAM_PREPARATION'
       ? 'WAEC and JAMB preparation'
-      : [profile?.programme, profile?.currentLevel && `${profile.currentLevel} level`].filter(Boolean).join(' · ')
+      : [profile?.programme, profile?.currentLevel && `${profile.currentLevel} level`]
+          .filter(Boolean)
+          .join(' · ')
 
   async function remove() {
     setBusy(true)
@@ -62,7 +64,11 @@ export default function Account() {
           ]}
         />
       </Card>
-      <Button label="Privacy notice" kind="secondary" onPress={() => void openBrowserAsync(`${SITE_URL}/privacy`)} />
+      <Button
+        label="Privacy notice"
+        kind="secondary"
+        onPress={() => void openBrowserAsync(`${SITE_URL}/privacy`)}
+      />
       <Button
         label="Sign out"
         kind="secondary"
@@ -77,7 +83,8 @@ export default function Account() {
         <Card style={{ gap: 14 }}>
           <T kind="heading">Delete your account?</T>
           <T kind="small" tone="muted">
-            This removes your courses, lessons, quizzes and progress for good, on the website too. It can’t be undone.
+            This removes your courses, lessons, quizzes and progress for good, on the website too.
+            It can’t be undone.
           </T>
           <Field
             label="Your password"
@@ -89,8 +96,19 @@ export default function Account() {
           />
           {!!error && <Notice>{error}</Notice>}
           <View style={{ gap: 8 }}>
-            <Button label="Delete my account" kind="danger" disabled={!password} busy={busy} onPress={() => void remove()} />
-            <Button label="Keep my account" kind="quiet" disabled={busy} onPress={() => setDeleting(false)} />
+            <Button
+              label="Delete my account"
+              kind="danger"
+              disabled={!password}
+              busy={busy}
+              onPress={() => void remove()}
+            />
+            <Button
+              label="Keep my account"
+              kind="quiet"
+              disabled={busy}
+              onPress={() => setDeleting(false)}
+            />
           </View>
         </Card>
       ) : (

@@ -28,7 +28,9 @@ export default function LessonScreen() {
     setWriting(true)
     setFailed('')
     try {
-      await api.post(`/learning/topics/${id}/lesson/generate`, { mode: data?.hasMaterial ? mode : 'AI' })
+      await api.post(`/learning/topics/${id}/lesson/generate`, {
+        mode: data?.hasMaterial ? mode : 'AI',
+      })
       await reload()
     } catch (err) {
       setFailed(messageOf(err))
@@ -46,7 +48,9 @@ export default function LessonScreen() {
       {data && (
         <>
           <T kind="display">{data.topic.name}</T>
-          {data.topic.subtopics.length > 0 && <T tone="muted">{data.topic.subtopics.join(' · ')}</T>}
+          {data.topic.subtopics.length > 0 && (
+            <T tone="muted">{data.topic.subtopics.join(' · ')}</T>
+          )}
           <Card tint style={{ gap: 14 }}>
             <T kind="title">{writing ? 'Writing your lesson…' : 'Ready when you are.'}</T>
             <T tone="muted">
@@ -54,9 +58,16 @@ export default function LessonScreen() {
                 ? 'This can take a minute or two. Keep this screen open.'
                 : 'You’ll get clear explanations, diagrams, worked examples and likely exam questions.'}
             </T>
-            {data.hasMaterial && !writing && <Choice label="Build it from" value={mode} options={MODES} onChange={setMode} />}
+            {data.hasMaterial && !writing && (
+              <Choice label="Build it from" value={mode} options={MODES} onChange={setMode} />
+            )}
             {!!failed && <Notice>{failed}</Notice>}
-            <Button label={writing ? 'Writing…' : 'Write my lesson'} icon="sparkles-outline" busy={writing} onPress={() => void write()} />
+            <Button
+              label={writing ? 'Writing…' : 'Write my lesson'}
+              icon="sparkles-outline"
+              busy={writing}
+              onPress={() => void write()}
+            />
           </Card>
         </>
       )}
@@ -80,12 +91,17 @@ function Reader({ topic, lesson }: { topic: LessonResponse['topic']; lesson: Les
     () => ({
       explain: async (section: number) => {
         try {
-          return { visual: await api.post<LessonVisual>(`/learning/lessons/${lesson.id}/sections/${section}/explain`) }
+          return {
+            visual: await api.post<LessonVisual>(
+              `/learning/lessons/${lesson.id}/sections/${section}/explain`,
+            ),
+          }
         } catch (err) {
           return { error: messageOf(err) }
         }
       },
-      say: (speechId: string | null, index: number, text: string) => narrator.say(speechId, index, text),
+      say: (speechId: string | null, index: number, text: string) =>
+        narrator.say(speechId, index, text),
       hush: () => narrator.hush(),
       highlighted: async (text: string) => {
         // Tapping Ask clears the highlight in some web views, so the last one is kept briefly

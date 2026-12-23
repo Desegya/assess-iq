@@ -1,7 +1,14 @@
 import { useEffect } from 'react'
-import { useFonts, Geist_400Regular, Geist_500Medium, Geist_600SemiBold } from '@expo-google-fonts/geist'
+import {
+  useFonts,
+  Geist_400Regular,
+  Geist_500Medium,
+  Geist_600SemiBold,
+} from '@expo-google-fonts/geist'
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif'
-import { Stack } from 'expo-router'
+import { LogBox, Pressable } from 'react-native'
+import { router, Stack } from 'expo-router'
+import { Icon } from '@/components/ui'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import * as SystemUI from 'expo-system-ui'
@@ -9,6 +16,8 @@ import { AuthProvider, useAuth } from '@/lib/auth'
 import { font, ThemeProvider, useColors } from '@/lib/theme'
 
 void SplashScreen.preventAutoHideAsync()
+// Expo sends a web view its content twice; the early copy can arrive before the view exists
+LogBox.ignoreLogs(["Unable to find the 'DomWebView' view"])
 
 export default function RootLayout() {
   const [loaded, failed] = useFonts({
@@ -53,13 +62,22 @@ function Screens() {
       >
         <Stack.Protected guard={!!user} redirectTo="welcome">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="profile" options={{ title: 'What you study' }} />
-          <Stack.Screen name="account" options={{ title: 'Account' }} />
-          <Stack.Screen name="courses/new" options={{ title: 'Add a course', presentation: 'modal' }} />
+          <Stack.Screen
+            name="profile"
+            options={{ title: 'What you study', presentation: 'modal', headerLeft: Close }}
+          />
+          <Stack.Screen name="account" options={{ title: 'Account', presentation: 'card' }} />
+          <Stack.Screen
+            name="courses/new"
+            options={{ title: 'Add a course', presentation: 'modal', headerLeft: Close }}
+          />
           <Stack.Screen name="courses/[id]" options={{ title: '' }} />
           <Stack.Screen name="topics/[id]/index" options={{ title: '' }} />
           <Stack.Screen name="topics/[id]/quiz" options={{ title: 'Quiz' }} />
-          <Stack.Screen name="ask" options={{ title: 'Ask a question', presentation: 'modal' }} />
+          <Stack.Screen
+            name="ask"
+            options={{ title: 'Ask a question', presentation: 'modal', headerLeft: Close }}
+          />
         </Stack.Protected>
         <Stack.Protected guard={!user} redirectTo="(tabs)">
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
@@ -69,5 +87,19 @@ function Screens() {
         </Stack.Protected>
       </Stack>
     </>
+  )
+}
+
+function Close() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Close"
+      hitSlop={10}
+      onPress={() => router.back()}
+      style={{ padding: 6 }}
+    >
+      <Icon name="close" size={24} />
+    </Pressable>
   )
 }

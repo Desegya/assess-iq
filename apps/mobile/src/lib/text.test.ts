@@ -13,7 +13,14 @@ test('turns bracket formulas into dollar formulas', () => {
 })
 test('writes plain titles', () => {
   assert.equal(plain('**Find** $\\frac{a}{b}$'), 'Find a/b')
+  assert.equal(plain('What is $K_m$ in $V_{max}$ or $x^2$?'), 'What is Km in Vmax or x²?')
+  assert.equal(plain('Use the file_name here'), 'Use the file_name here')
 })
 test('splits bold and code', () => {
-  assert.deepEqual(spans('a **b** `c`'), [{ text: 'a ' }, { text: 'b', bold: true }, { text: ' ' }, { text: 'c', code: true }])
+  assert.deepEqual(spans('a **b** `c`'), [
+    { text: 'a ' },
+    { text: 'b', bold: true },
+    { text: ' ' },
+    { text: 'c', code: true },
+  ])
 })

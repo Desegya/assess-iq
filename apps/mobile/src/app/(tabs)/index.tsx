@@ -1,7 +1,18 @@
 import { Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { CourseCard } from '@/components/CourseCard'
-import { Badge, Button, Card, Empty, Icon, Loading, Notice, Screen, T, type IconName } from '@/components/ui'
+import {
+  Badge,
+  Button,
+  Card,
+  Empty,
+  Icon,
+  Loading,
+  Notice,
+  Screen,
+  T,
+  type IconName,
+} from '@/components/ui'
 import { timeZone } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useColors } from '@/lib/theme'
@@ -26,7 +37,8 @@ export default function Home() {
   const weak = useLoad<WeakTopic[]>('/study/topics/weak')
 
   const name = user?.name.split(' ')[0] ?? 'there'
-  const left = today.data?.filter((s) => s.status === 'NOT_STARTED' || s.status === 'IN_PROGRESS') ?? []
+  const left =
+    today.data?.filter((s) => s.status === 'NOT_STARTED' || s.status === 'IN_PROGRESS') ?? []
   const next = left[0]
   const streak = progress.data?.currentStreak ?? 0
   const byCourse = new Map(progress.data?.courses.map((p) => [p.courseId, p]))
@@ -74,7 +86,9 @@ export default function Home() {
           icon="book"
           title="Build your semester"
           body="Add one course to begin. You don’t need notes or a syllabus."
-          action={<Button label="Add a course" icon="add" onPress={() => router.push('/courses/new')} />}
+          action={
+            <Button label="Add a course" icon="add" onPress={() => router.push('/courses/new')} />
+          }
         />
       )}
 
@@ -108,7 +122,12 @@ export default function Home() {
                 <Icon name="arrow-forward" size={18} color="#5b32ac" />
               </Pressable>
               {left.length > 1 && (
-                <T kind="small" tone="onButton" style={{ opacity: 0.85 }} onPress={() => router.push('/today')}>
+                <T
+                  kind="small"
+                  tone="onButton"
+                  style={{ opacity: 0.85 }}
+                  onPress={() => router.push('/today')}
+                >
                   {left.length - 1} more on your plan today
                 </T>
               )}
@@ -133,13 +152,29 @@ export default function Home() {
           </Card>
 
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Stat icon="albums" value={due.data?.length} label="cards due" onPress={() => router.push('/cards')} />
-            <Stat icon="fitness" value={weak.data?.length} label="weak spots" onPress={() => router.push('/weak')} />
+            <Stat
+              icon="albums"
+              value={due.data?.length}
+              label={due.data?.length === 1 ? 'card due' : 'cards due'}
+              onPress={() => router.push('/cards')}
+            />
+            <Stat
+              icon="locate"
+              value={weak.data?.length}
+              label={weak.data?.length === 1 ? 'weak spot' : 'weak spots'}
+              onPress={() => router.push('/weak')}
+            />
           </View>
 
           <View style={styles.between}>
             <T kind="heading">Your courses</T>
-            <T kind="label" tone="accent" accessibilityRole="link" onPress={() => router.push('/courses')} suppressHighlighting>
+            <T
+              kind="label"
+              tone="accent"
+              accessibilityRole="link"
+              onPress={() => router.push('/courses')}
+              suppressHighlighting
+            >
               See all
             </T>
           </View>
@@ -149,7 +184,9 @@ export default function Home() {
         </>
       )}
       {profile.data?.studyPathway === 'EXAM_PREPARATION' && (
-        <Notice tone="warn">WAEC and JAMB mocks are on the website for now. They’re coming to the app.</Notice>
+        <Notice tone="warn">
+          WAEC and JAMB mocks are on the website for now. They’re coming to the app.
+        </Notice>
       )}
     </Screen>
   )
@@ -188,9 +225,23 @@ function Week({ days }: { days: Progress['last30Days'] }) {
   )
 }
 
-function Stat({ icon, value, label, onPress }: { icon: IconName; value?: number; label: string; onPress: () => void }) {
+function Stat({
+  icon,
+  value,
+  label,
+  onPress,
+}: {
+  icon: IconName
+  value?: number
+  label: string
+  onPress: () => void
+}) {
   return (
-    <Card onPress={onPress} accessibilityLabel={`${value ?? 0} ${label}`} style={{ flex: 1, gap: 4 }}>
+    <Card
+      onPress={onPress}
+      accessibilityLabel={`${value ?? 0} ${label}`}
+      style={{ flex: 1, gap: 4 }}
+    >
       <Icon name={icon} size={20} />
       <T kind="title">{value ?? '–'}</T>
       <T kind="small" tone="muted">
@@ -202,7 +253,13 @@ function Stat({ icon, value, label, onPress }: { icon: IconName; value?: number;
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  avatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   hero: { borderRadius: 24, padding: 22, gap: 8 },
   heroButton: {
     marginTop: 8,

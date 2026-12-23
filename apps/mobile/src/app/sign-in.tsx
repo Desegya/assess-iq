@@ -57,7 +57,11 @@ export default function SignIn() {
         onSubmitEditing={() => void submit()}
       />
       <Button label="Sign in" onPress={() => void submit()} disabled={!ready} busy={busy} />
-      <Button label="Forgot your password?" kind="quiet" onPress={() => router.push('/forgot-password')} />
+      <Button
+        label="Forgot your password?"
+        kind="quiet"
+        onPress={() => router.push('/forgot-password')}
+      />
     </Screen>
   )
 }

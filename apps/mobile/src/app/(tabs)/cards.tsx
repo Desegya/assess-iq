@@ -8,7 +8,12 @@ import { api, messageOf } from '@/lib/api'
 import { useColors, type Colors } from '@/lib/theme'
 import type { Flashcard } from '@/lib/types'
 
-const RATINGS: { value: string; label: string; back: keyof Colors; tone: 'bad' | 'warn' | 'good' | 'accent' }[] = [
+const RATINGS: {
+  value: string
+  label: string
+  back: keyof Colors
+  tone: 'bad' | 'warn' | 'good' | 'accent'
+}[] = [
   { value: 'again', label: 'Again', back: 'badSoft', tone: 'bad' },
   { value: 'hard', label: 'Hard', back: 'warnSoft', tone: 'warn' },
   { value: 'good', label: 'Good', back: 'goodSoft', tone: 'good' },
@@ -71,7 +76,13 @@ export default function Cards() {
               ? `You went through ${index} card${index === 1 ? '' : 's'}. They’ll come back just before you forget them.`
               : 'After a quiz, turn the questions you missed into cards. They’ll show up here when it’s time to revise.'
           }
-          action={<Button label="Go to my courses" kind="secondary" onPress={() => router.push('/courses')} />}
+          action={
+            <Button
+              label="Go to my courses"
+              kind="secondary"
+              onPress={() => router.push('/courses')}
+            />
+          }
         />
       )}
       {card && cards && (

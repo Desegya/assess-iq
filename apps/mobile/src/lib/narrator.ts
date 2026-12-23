@@ -54,7 +54,9 @@ export class Narrator {
       const path = `/learning/lessons/${this.lessonId}/speech/${block.id}/audio`
       found = (async () => {
         const until = Date.now() + VOICE_WAIT_MS
-        let result = data.voice.readyBlocks.includes(block.id) ? await api.get<Clip>(path) : await api.post<Clip>(path)
+        let result = data.voice.readyBlocks.includes(block.id)
+          ? await api.get<Clip>(path)
+          : await api.post<Clip>(path)
         while (result.status === 'pending' && Date.now() < until) {
           await sleep(POLL_MS)
           result = await api.get<Clip>(path)
