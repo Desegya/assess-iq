@@ -62,15 +62,34 @@ export default function Today() {
       }}
       refreshing={today.refreshing}
     >
-      <T kind="display">Today</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <T kind="display" style={{ flex: 1 }}>
+          Today
+        </T>
+        <Button
+          label="Study plan"
+          icon="calendar-outline"
+          kind="secondary"
+          onPress={() => router.push('/plan')}
+        />
+      </View>
       {today.error && <Notice retry={() => void today.reload()}>{today.error}</Notice>}
       {!today.data && !today.error && <Loading />}
       {today.data?.length === 0 && (
         <Empty
           icon="calendar"
           title="Nothing planned today"
-          body="Pick any topic from your courses. You can build a study plan on the NightKlass website."
-          action={<Button label="Go to my courses" onPress={() => router.push('/courses')} />}
+          body="Pick any topic from your courses, or let us share your week across them."
+          action={
+            <View style={{ gap: 10 }}>
+              <Button label="See my study plan" onPress={() => router.push('/plan')} />
+              <Button
+                label="Go to my courses"
+                kind="secondary"
+                onPress={() => router.push('/courses')}
+              />
+            </View>
+          }
         />
       )}
       {sessions.length > 0 && (
@@ -90,7 +109,7 @@ export default function Today() {
       )}
       {!!overdue.data?.length && (
         <Notice tone="warn">
-          {`${overdue.data.length} unfinished from earlier days. You can replan ${overdue.data.length === 1 ? 'it' : 'them'} on the website.`}
+          {`${overdue.data.length} unfinished from earlier days. Open your study plan to move ${overdue.data.length === 1 ? 'it' : 'them'} to later days.`}
         </Notice>
       )}
       {sessions.map((s) => {

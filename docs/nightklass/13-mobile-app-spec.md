@@ -170,8 +170,8 @@ only, not yet on Android or a real phone.
 
 - **Built:** email accounts, password reset and account deletion; study profile; home, courses, today,
   weak spots and flashcards; lessons with formulas and narrated diagrams; quizzes with a next step;
-  Ask AI; adding courses and topics by suggestion or pasted outline; dark mode.
-- **Left in stage 4:** note, document and camera uploads, editing topics, study plans.
+  Ask AI; adding courses and topics by suggestion, pasted outline, photo or file; notes uploads matched
+  to topics; editing courses and topics; study plans; dark mode. This completes stage 4.
 - **Left in stage 5:** reading a whole lesson aloud, lesson versions and reports, question history, GPA.
 - **Waiting on sign-in keys:** stage 2.
 
