@@ -21,6 +21,16 @@ import { activePassWhere, addPass, lockPasses } from './premium'
 
 export type Plan = 'MONTH' | 'SEMESTER'
 
+/**
+ * How many times more AI help a pass gives per day, rounded down, or null when it is not clearly more.
+ * Both a cost and a request limit apply, so only the smaller increase can be promised.
+ */
+export function aiMultiplier([premiumUsd, freeUsd, premiumRequests, freeRequests]: [number, number, number, number]) {
+  if (!(freeUsd > 0) || !(freeRequests > 0)) return null
+  const times = Math.floor(Math.min(premiumUsd / freeUsd, premiumRequests / freeRequests))
+  return times >= 2 ? times : null
+}
+
 @Injectable()
 export class BillingService {
   private readonly logger = new Logger(BillingService.name)
@@ -43,9 +53,19 @@ export class BillingService {
       this.settings.get<number>('billing.semesterDays'),
       this.settings.get<boolean>('billing.salesPaused'),
     ])
-    const premium = await this.entitlements.policy('PREMIUM')
+    const [premium, free, ...ai] = await Promise.all([
+      this.entitlements.policy('PREMIUM'),
+      this.entitlements.policy('FREE'),
+      this.settings.get<number>('ai.premiumDailyBudgetUsd'),
+      this.settings.get<number>('ai.userDailyBudgetUsd'),
+      this.settings.get<number>('ai.premiumDailyRequests'),
+      this.settings.get<number>('ai.userDailyRequests'),
+    ])
     return {
       benefits: premium.limits,
+      // What a learner has without a pass, so the difference shown is always the real one
+      freeBenefits: free.limits,
+      aiMultiplier: aiMultiplier(ai as [number, number, number, number]),
       salesPaused: paused,
       paymentsEnabled: this.paystack.isConfigured() && !paused,
       plans: [
