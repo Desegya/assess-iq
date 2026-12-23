@@ -46,7 +46,8 @@ const NAV_SECTIONS = [
     items: [
       { href: '/dashboard', label: 'Home', icon: ICONS.home },
       { href: '/courses', label: 'My Courses', icon: ICONS.courses },
-      { href: '/exam-preparation', label: 'WAEC / JAMB', icon: ICONS.courses },
+      // Shown only to learners on the exam pathway; university students never see it
+      { href: '/exam-preparation', label: 'My Subjects', icon: ICONS.courses },
       { href: '/today', label: 'Today', icon: ICONS.today },
     ],
   },
@@ -109,12 +110,11 @@ function AppShell({ children }: { children: React.ReactNode }) {
 
   const navSections = NAV_SECTIONS.map((section) => ({
     ...section,
-    items: section.items
-      .filter((item) => !examLearner || (item.href !== '/gpa' && item.href !== '/courses'))
-      .map((item) => ({
-        ...item,
-        label: examLearner && item.href === '/exam-preparation' ? 'My Subjects' : item.label,
-      })),
+    items: section.items.filter((item) =>
+      examLearner
+        ? item.href !== '/gpa' && item.href !== '/courses'
+        : item.href !== '/exam-preparation',
+    ),
   }))
   const mobileNav = MOBILE_NAV.map((item) =>
     examLearner && item.href === '/courses'

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ExamLearnerNote } from '@/components/exams/ExamLearnerNote'
 import { PageHeader } from '@/components/product/PageHeader'
 
 const steps = [
@@ -61,10 +62,7 @@ export default function GuidePage() {
           would keep the old topics and lessons. Deletion asks you to confirm because it removes
           study content.
         </p>
-        <p className="text-sm leading-relaxed text-slate-600">
-          For WAEC/JAMB, use Edit subjects on your exam goal to change the subject selection first.
-          Its study workspace can then be deleted from My Courses.
-        </p>
+        <ExamLearnerNote />
       </section>
     </div>
   )

@@ -106,15 +106,10 @@ export default function OnboardingPage() {
       <p className="text-slate-500 text-sm mt-1 mb-6">
         {isEdit
           ? 'Update your academic stage and learning preferences.'
-          : 'Choose your learning path so Nightklass can help you get started.'}
+          : 'Tell us what you study so Nightklass can help you get started.'}
       </p>
 
       {loadingProfile ? <p role="status">Loading your profile…</p> : profileError ? <p role="alert">{profileError}</p> : <>
-      <fieldset className="mb-6 grid gap-3 sm:grid-cols-2" disabled={saving}>
-        <legend className="mb-2 text-sm font-medium">What are you studying for?</legend>
-        <button type="button" aria-pressed={pathway === 'TERTIARY'} onClick={() => setPathway('TERTIARY')} className={`rounded-xl border p-4 text-left ${pathway === 'TERTIARY' ? 'border-violet-500 bg-violet-50' : 'bg-white'}`}>University / tertiary study</button>
-        <button type="button" aria-pressed={pathway === 'EXAM_PREPARATION'} onClick={() => setPathway('EXAM_PREPARATION')} className={`rounded-xl border p-4 text-left ${pathway === 'EXAM_PREPARATION' ? 'border-violet-500 bg-violet-50' : 'bg-white'}`}>WAEC / JAMB preparation</button>
-      </fieldset>
       {pathway === 'EXAM_PREPARATION' ? <ExamProfileForm profile={loadedProfile} /> : <>
       <div className="mb-6 flex items-center gap-4 rounded-2xl border border-[#e9def8] bg-[#f7f2ff] px-5 py-4">
         <StudyArtwork className="hidden !w-28 shrink-0 sm:block" />
@@ -325,6 +320,17 @@ export default function OnboardingPage() {
         </button>
       </form>
       </>}
+      <p className="mt-5 text-center text-sm text-slate-500">
+        {pathway === 'TERTIARY' ? 'Still in secondary school?' : 'Already in university or another tertiary school?'}{' '}
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => setPathway(pathway === 'TERTIARY' ? 'EXAM_PREPARATION' : 'TERTIARY')}
+          className="min-h-11 font-semibold text-violet-700 hover:underline"
+        >
+          {pathway === 'TERTIARY' ? 'Prepare for WAEC or JAMB' : 'Set up your semester'}
+        </button>
+      </p>
       </>}
     </div>
   )
