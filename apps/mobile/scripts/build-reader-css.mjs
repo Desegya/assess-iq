@@ -6,7 +6,15 @@ import { fileURLToPath } from 'node:url'
 
 const require = createRequire(import.meta.url)
 const katex = dirname(require.resolve('katex/dist/katex.min.css'))
-const data = (file, type) => `url(data:font/${type};base64,${readFileSync(file).toString('base64')})`
+// Formulas drawn by one version and styled by another come out overlapping
+const drawnBy = createRequire(require.resolve('rehype-katex'))
+if (dirname(drawnBy.resolve('katex/dist/katex.min.css')) !== katex)
+  throw new Error(
+    'Two versions of katex are installed. Match the one in package.json to rehype-katex.',
+  )
+
+const data = (file, type) =>
+  `url(data:font/${type};base64,${readFileSync(file).toString('base64')})`
 
 // Every phone we support reads woff2, so the older formats are dropped
 const katexCss = readFileSync(join(katex, 'katex.min.css'), 'utf8').replace(
@@ -30,7 +38,12 @@ const css = [
   katexCss,
   face('Geist', 400, '@expo-google-fonts/geist', 'Geist_400Regular'),
   face('Geist', 600, '@expo-google-fonts/geist', 'Geist_600SemiBold'),
-  face('Instrument Serif', 400, '@expo-google-fonts/instrument-serif', 'InstrumentSerif_400Regular'),
+  face(
+    'Instrument Serif',
+    400,
+    '@expo-google-fonts/instrument-serif',
+    'InstrumentSerif_400Regular',
+  ),
 ].join('\n')
 const out = join(
   dirname(fileURLToPath(import.meta.url)),

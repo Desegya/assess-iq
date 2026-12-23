@@ -34,19 +34,28 @@ export function Page({
   colors,
   scale = 1,
   css = '',
+  width,
   children,
 }: {
   colors: Colors
   scale?: number
   css?: string
+  /** For views sized to their contents; see FullWidth. */
+  width?: number
   children: React.ReactNode
 }) {
   const vars = useMemo(
-    () => ({ ...Object.fromEntries(Object.entries(colors).map(([k, v]) => [`--${k}`, String(v)])), '--scale': scale }),
+    () => ({
+      ...Object.fromEntries(Object.entries(colors).map(([k, v]) => [`--${k}`, String(v)])),
+      '--scale': scale,
+    }),
     [colors, scale],
   )
   return (
-    <div className="nk" style={{ ...vars, colorScheme: colors.dark ? 'dark' : 'light' } as React.CSSProperties}>
+    <div
+      className="nk"
+      style={{ ...vars, width, colorScheme: colors.dark ? 'dark' : 'light' } as React.CSSProperties}
+    >
       <style dangerouslySetInnerHTML={{ __html: READER_CSS + BASE + css }} />
       {children}
     </div>

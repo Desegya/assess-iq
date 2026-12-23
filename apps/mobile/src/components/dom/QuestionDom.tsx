@@ -20,6 +20,7 @@ export default function QuestionDom({
   selected,
   colors,
   scale,
+  width,
   select,
 }: {
   text: string
@@ -27,11 +28,12 @@ export default function QuestionDom({
   selected: string | null
   colors: Colors
   scale: number
+  width: number
   select: (key: string) => Promise<void>
   dom?: DOMProps
 }) {
   return (
-    <Page colors={colors} scale={scale} css={CSS}>
+    <Page colors={colors} scale={scale} width={width} css={CSS}>
       <div className="q" id="question">
         <Md>{text}</Md>
       </div>

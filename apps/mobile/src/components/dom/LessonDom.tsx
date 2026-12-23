@@ -51,12 +51,23 @@ const KINDS: Record<string, string> = {
   calculation: 'Calculation',
 }
 const FROM = {
-  COMBINED: 'Built from your notes, with AI filling the gaps. Tap a green tag to see the passage it came from.',
+  COMBINED:
+    'Built from your notes, with AI filling the gaps. Tap a green tag to see the passage it came from.',
   MATERIAL: 'Built only from your notes. Tap a green tag to see the passage it came from.',
   AI: 'Written by AI from general university knowledge, not from your notes.',
 }
 
-export default function LessonDom({ title, lesson, colors, scale, explain, say, hush, highlighted, open }: LessonDomProps) {
+export default function LessonDom({
+  title,
+  lesson,
+  colors,
+  scale,
+  explain,
+  say,
+  hush,
+  highlighted,
+  open,
+}: LessonDomProps) {
   const c = lesson.content
   const [source, setSource] = useState<string | null>(null)
   const speaker = useMemo<Speaker>(() => ({ say, hush }), [say, hush])
@@ -68,7 +79,10 @@ export default function LessonDom({ title, lesson, colors, scale, explain, say, 
     let timer: ReturnType<typeof setTimeout>
     const changed = () => {
       clearTimeout(timer)
-      timer = setTimeout(() => void highlighted((window.getSelection()?.toString() ?? '').trim().slice(0, 2000)), 200)
+      timer = setTimeout(
+        () => void highlighted((window.getSelection()?.toString() ?? '').trim().slice(0, 2000)),
+        200,
+      )
     }
     document.addEventListener('selectionchange', changed)
     return () => {
@@ -126,7 +140,9 @@ export default function LessonDom({ title, lesson, colors, scale, explain, say, 
             <Md>{s.body}</Md>
             {c.visuals
               ?.filter((v) => v.sectionIndex === i)
-              .map((v, k) => <Diagram key={k} visual={v} speaker={speaker} />)}
+              .map((v, k) => (
+                <Diagram key={k} visual={v} speaker={speaker} />
+              ))}
             <Explain
               heading={s.heading}
               saved={lesson.explainers?.find((e) => e.sectionIndex === i)}
@@ -236,7 +252,12 @@ export default function LessonDom({ title, lesson, colors, scale, explain, say, 
       </main>
       {passage && (
         <div className="veil" onClick={() => setSource(null)}>
-          <div className="sheet" role="dialog" aria-label="From your notes" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="sheet"
+            role="dialog"
+            aria-label="From your notes"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button type="button" onClick={() => setSource(null)}>
               Close
             </button>
@@ -275,7 +296,9 @@ function Explain({
         onClick={async () => {
           setBusy(true)
           setError(undefined)
-          const reply = await ask().catch(() => ({ error: 'Could not draw this part. Try again.' }) as const)
+          const reply = await ask().catch(
+            () => ({ error: 'Could not draw this part. Try again.' }) as const,
+          )
           setBusy(false)
           if ('visual' in reply && reply.visual) setVisual(reply.visual)
           else setError(reply.error)

@@ -9,18 +9,20 @@ export default function RichDom({
   text,
   colors,
   scale,
+  width,
   center,
   open,
 }: {
   text: string
   colors: Colors
   scale: number
+  width: number
   center?: boolean
   open: (url: string) => Promise<void>
   dom?: DOMProps
 }) {
   return (
-    <Page colors={colors} scale={scale} css={center ? '.nk{text-align:center}' : ''}>
+    <Page colors={colors} scale={scale} width={width} css={center ? '.nk{text-align:center}' : ''}>
       <Md
         a={({ href, children }) => (
           <a

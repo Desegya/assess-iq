@@ -40,7 +40,8 @@ interface Stage {
   step: number | null
 }
 const shown = (i: number, step: number | null) => step === null || i <= step
-const state = (i: number, step: number | null) => (shown(i, step) ? (step === i ? 'on' : '') : 'off')
+const state = (i: number, step: number | null) =>
+  shown(i, step) ? (step === i ? 'on' : '') : 'off'
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export interface Speaker {
@@ -64,7 +65,8 @@ export function Diagram({ visual, speaker }: { visual: LessonVisual; speaker: Sp
   }, [speaker])
   // Only one diagram plays at a time
   useEffect(() => {
-    const other = (event: Event) => (event as CustomEvent).detail !== run && (run.current++, setPlaying(false))
+    const other = (event: Event) =>
+      (event as CustomEvent).detail !== run && (run.current++, setPlaying(false))
     window.addEventListener('nk-play', other)
     return () => window.removeEventListener('nk-play', other)
   }, [])
@@ -84,7 +86,9 @@ export function Diagram({ visual, speaker }: { visual: LessonVisual; speaker: Sp
       if (run.current !== token) return
       setStep(i)
       const text = `${steps[i]!.label}. ${steps[i]!.detail}`
-      const spoken = quiet.current ? false : await speaker.say(visual.speechId ?? null, i, text).catch(() => false)
+      const spoken = quiet.current
+        ? false
+        : await speaker.say(visual.speechId ?? null, i, text).catch(() => false)
       if (run.current !== token) return
       await wait(spoken ? 350 : Math.max(1800, text.length * 55))
     }
@@ -115,12 +119,24 @@ export function Diagram({ visual, speaker }: { visual: LessonVisual; speaker: Sp
       <h3>{visual.title}</h3>
       <p className="cap">{visual.caption}</p>
       {visual.kind === 'cycle' && <Cycle steps={steps} step={step} />}
-      {visual.kind === 'graph' && visual.graph && <Graph graph={visual.graph} step={step} label={visual.alt} />}
+      {visual.kind === 'graph' && visual.graph && (
+        <Graph graph={visual.graph} step={step} label={visual.alt} />
+      )}
       <div className="ctl">
-        <button type="button" className="go" onClick={() => (playing ? stop() : void play(now ?? 0))}>
-          {playing ? 'Pause' : now === null ? '▶ Watch it explained' : '▶ Continue'}
+        <button
+          type="button"
+          className="go"
+          aria-label={playing || now !== null ? undefined : `Watch it explained: ${visual.title}`}
+          onClick={() => (playing ? stop() : void play(now ?? 0))}
+        >
+          {playing ? 'Pause' : now === null ? '▶ Watch' : '▶ Continue'}
         </button>
-        <button type="button" aria-label="Previous step" disabled={!now} onClick={() => go((now ?? 0) - 1)}>
+        <button
+          type="button"
+          aria-label="Previous step"
+          disabled={!now}
+          onClick={() => go((now ?? 0) - 1)}
+        >
           ←
         </button>
         <button type="button" aria-label="Next step" onClick={() => go(now === null ? 0 : now + 1)}>
@@ -143,7 +159,9 @@ export function Diagram({ visual, speaker }: { visual: LessonVisual; speaker: Sp
         {steps.map((s, i) =>
           drawing && step !== null && Math.max(0, step) !== i ? null : (
             <li key={i} className={drawing ? '' : state(i, step)}>
-              {!drawing && i < steps.length - 1 && <span className={`rail ${shown(i + 1, step) ? '' : 'off'}`} />}
+              {!drawing && i < steps.length - 1 && (
+                <span className={`rail ${shown(i + 1, step) ? '' : 'off'}`} />
+              )}
               <span className="dot" aria-hidden="true">
                 {visual.kind === 'timeline' ? '●' : i + 1}
               </span>
@@ -172,7 +190,10 @@ function Cycle({ steps, step }: Stage) {
   // How far round an arrow must stop to clear a stage's box, which is wider than it is tall
   const clear = (i: number) => {
     const angle = (i / n) * 2 * Math.PI
-    const reach = Math.min(16 / Math.abs(Math.cos(angle) || 1e-6), 9 / Math.abs(Math.sin(angle) || 1e-6))
+    const reach = Math.min(
+      16 / Math.abs(Math.cos(angle) || 1e-6),
+      9 / Math.abs(Math.sin(angle) || 1e-6),
+    )
     return (reach + 2.5) / (2 * Math.PI * 36)
   }
   const arrow = (i: number) => (i === n - 1 ? step === null || step === n - 1 : shown(i + 1, step))
@@ -194,6 +215,7 @@ function Cycle({ steps, step }: Stage) {
                 strokeLinecap="round"
                 pathLength={1}
                 strokeDashoffset={arrow(i) ? 0 : 1}
+                opacity={arrow(i) ? 1 : 0}
               />
               <path
                 className="fade"
@@ -222,14 +244,16 @@ const LINES = ['var(--accent)', 'var(--good)', 'var(--warn)', 'var(--bad)']
 const BOX = { left: 34, top: 14, width: 290, height: 200 }
 const px = (x: number) => BOX.left + (x / 100) * BOX.width
 const py = (y: number) => BOX.top + BOX.height - (y / 100) * BOX.height
-const bare = (text: string) => text.replace(/\\(?:text|mathrm)\{([^}]*)\}/g, '$1').replace(/[$\\{}]/g, '')
+const bare = (text: string) =>
+  text.replace(/\\(?:text|mathrm)\{([^}]*)\}/g, '$1').replace(/[$\\{}]/g, '')
 
 /** Breaks a line's name to fit the space beside the graph. */
 function rowsOf(label: string) {
   const rows: string[] = []
   for (const word of bare(label).split(' ')) {
     const last = rows.at(-1)
-    if (last !== undefined && `${last} ${word}`.length <= 11) rows[rows.length - 1] = `${last} ${word}`
+    if (last !== undefined && `${last} ${word}`.length <= 11)
+      rows[rows.length - 1] = `${last} ${word}`
     else rows.push(word)
   }
   return rows.slice(0, 3)
@@ -238,11 +262,17 @@ function rowsOf(label: string) {
 function Graph({ graph, step, label }: { graph: VisualGraph; step: number | null; label: string }) {
   // Names sit just past each line's end, pushed apart where lines finish close together
   const names = graph.lines
-    .map((line, i) => ({ i, x: px(line.points.at(-1)!.x) + 6, y: py(line.points.at(-1)!.y) + 4, rows: rowsOf(line.label) }))
+    .map((line, i) => ({
+      i,
+      x: px(line.points.at(-1)!.x) + 6,
+      y: py(line.points.at(-1)!.y) + 4,
+      rows: rowsOf(line.label),
+    }))
     .sort((a, b) => a.y - b.y)
   names.forEach((name, k) => {
     const above = names[k - 1]
-    if (above && Math.abs(above.x - name.x) < 70) name.y = Math.max(name.y, above.y + above.rows.length * 12 + 1)
+    if (above && Math.abs(above.x - name.x) < 70)
+      name.y = Math.max(name.y, above.y + above.rows.length * 12 + 1)
   })
   return (
     <div className="plot">
@@ -253,10 +283,19 @@ function Graph({ graph, step, label }: { graph: VisualGraph; step: number | null
           stroke="var(--muted)"
           strokeWidth="1.2"
         />
-        <text className="axis" x={BOX.left + BOX.width} y={BOX.top + BOX.height + 20} textAnchor="end">
+        <text
+          className="axis"
+          x={BOX.left + BOX.width}
+          y={BOX.top + BOX.height + 20}
+          textAnchor="end"
+        >
           {bare(graph.xLabel)}
         </text>
-        <text className="axis" transform={`translate(${BOX.left - 12} ${BOX.top}) rotate(-90)`} textAnchor="end">
+        <text
+          className="axis"
+          transform={`translate(${BOX.left - 12} ${BOX.top}) rotate(-90)`}
+          textAnchor="end"
+        >
           {bare(graph.yLabel)}
         </text>
         {graph.lines.map((line, i) => (
