@@ -1,7 +1,7 @@
 // A local API with one realistic student, for building the mobile app. AI replies are canned, so it
 // costs nothing. Uses the same isolated database rule as the browser tests; never used in production.
 //   DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55440/nightklass_exam_test node apps/api/test/nightklass-app-server.cjs
-//   Sign in: ada@example.test / Study-night-42
+//   Sign in: ada@example.test / Study-night-42 (university), chidi@example.test (WAEC and JAMB)
 require('reflect-metadata')
 const { NestFactory } = require('@nestjs/core')
 const { hash } = require('bcryptjs')
@@ -14,6 +14,7 @@ Object.assign(process.env, {
   JWT_SECRET: 'app-test-only-'.repeat(4),
   JWT_REFRESH_SECRET: 'app-test-refresh-only-'.repeat(3),
   API_URL: 'http://127.0.0.1:3101',
+  EXAM_ACCESS: 'OPEN',
   PASSWORD_RESET_URL: 'http://127.0.0.1:3102/reset-password',
   OPENAI_API_KEY: '',
   R2_ACCESS_KEY_ID: '',
@@ -115,8 +116,52 @@ async function seed() {
   }
 }
 
+// A school leaver writing JAMB and WAEC, with enough questions for short mocks of both
+async function seedExams() {
+  const email = 'chidi@example.test'
+  if (await prisma.user.findUnique({ where: { email } })) return
+  const { createHash } = require('node:crypto')
+  const year = new Date().getFullYear() + 1
+  const student = await prisma.user.create({
+    data: {
+      name: 'Chidi Eze', email, passwordHash: await hash('Study-night-42', 12), role: 'STUDENT', status: 'ACTIVE', studyPathway: 'EXAM_PREPARATION',
+      secondaryStage: 'SCHOOL_LEAVER', institutionType: 'SECONDARY_SCHOOL', country: 'Nigeria', profileCompletedAt: new Date(),
+    },
+  })
+  const teacher = await prisma.user.create({ data: { name: 'Teacher', email: 'teacher@example.test', passwordHash: 'none', role: 'STUDENT', status: 'ACTIVE' } })
+  const subjects = [['english', 'English Language'], ['mathematics', 'Mathematics'], ['government', 'Government'], ['economics', 'Economics']]
+  const courses = {}
+  for (const [key, name] of subjects) courses[key] = await prisma.course.create({ data: { ownerId: student.id, examSubjectKey: key, title: name, subject: name } })
+  const link = ([key, name]) => ({ subjectKey: key, name, courseId: courses[key].id })
+  await prisma.examGoal.create({ data: { studentId: student.id, exam: 'JAMB', year, series: 'GENERAL', subjects: { create: subjects.map(link) } } })
+  await prisma.examGoal.create({ data: { studentId: student.id, exam: 'WAEC', year, series: 'SCHOOL', subjects: { create: subjects.slice(2).map(link) } } })
+
+  const ask = (exam, [subjectKey, subject], topic, questionText, options, correctAnswer, explanation, extra = {}) =>
+    prisma.examBankQuestion.create({ data: { exam, subject, subjectKey, topic, questionText, questionType: options.length ? 'MCQ' : 'THEORY', options: options.map((text, i) => ({ key: 'ABCD'[i], text })), correctAnswer, explanation, marks: options.length ? 1 : 10, difficulty: 'MEDIUM', status: 'APPROVED', createdById: teacher.id, reviewedById: teacher.id, fingerprint: createHash('sha256').update(exam + questionText).digest('hex'), ...extra } })
+  const [english, maths, government, economics] = subjects
+  const democracy = []
+  for (let i = 1; i <= 12; i++) {
+    await ask('JAMB', english, i % 2 ? 'Synonyms' : 'Concord', i % 2 ? `Choose the word nearest in meaning to the word in capitals: The chief was a GENEROUS man. (${i})` : `Choose the option that best completes the sentence: Neither the teacher nor the students ___ present. (${i})`, i % 2 ? ['kind', 'wealthy', 'proud', 'strict'] : ['were', 'was', 'is', 'has been'], 'A', i % 2 ? 'Generous means willing to give, which is closest to kind.' : 'The verb agrees with the nearer subject, students.')
+    await ask('JAMB', maths, i % 2 ? 'Quadratic equations' : 'Indices', i % 2 ? `Solve $x^2 - ${i + 2}x + ${i + 1} = 0$.` : `Simplify $\\frac{2^{${i + 3}}}{2^{${i}}}$.`, i % 2 ? [`$x = 1$ or $x = ${i + 1}$`, `$x = -1$ or $x = ${i + 1}$`, `$x = 2$ or $x = ${i}$`, `$x = 0$ or $x = ${i}$`] : ['8', '6', '4', '16'], 'A', i % 2 ? `It factorises to $(x-1)(x-${i + 1}) = 0$.` : 'Subtract the powers: $2^3 = 8$.')
+    democracy.push(await ask('JAMB', government, i % 2 ? 'Democracy' : 'The constitution', i % 2 ? `In a representative democracy, laws are made by (${i})` : `A constitution that is hard to change is described as (${i})`, i % 2 ? ['elected representatives', 'the army', 'traditional rulers', 'judges'] : ['rigid', 'flexible', 'unwritten', 'federal'], 'A', i % 2 ? 'Citizens elect people to make laws on their behalf.' : 'A rigid constitution needs a special procedure to change.'))
+    await ask('JAMB', economics, 'Demand and supply', `When the price of a normal good falls, the quantity demanded usually (${i})`, ['rises', 'falls', 'stays the same', 'becomes zero'], 'A', 'The law of demand: price and quantity demanded move in opposite directions.')
+    await ask('WAEC', government, 'Democracy', `Which of these is a feature of democracy? (${i})`, ['Regular elections', 'One-man rule', 'Censorship', 'Military decrees'], 'A', 'Regular elections let citizens change their leaders.')
+  }
+  for (const [topic, text] of [['Democracy', 'Define democracy and explain three of its features.'], ['Democracy', 'Explain three reasons why elections are important.'], ['The constitution', 'Describe four sources of a constitution.']])
+    await ask('WAEC', government, topic, text, [], 'A clear definition, then three points, each explained with an example.', 'Definition: 4 marks. Each explained point: 2 marks.')
+  await prisma.examMockTemplate.create({ data: { year, title: `JAMB ${year} short mock`, durationMinutes: 40, englishCount: 10, otherCount: 8, instructions: 'Answer every question. Each subject is scored out of 100.', sourceNote: 'Test data', status: 'APPROVED' } })
+  await prisma.waecPaperTemplate.create({ data: { year, series: 'SCHOOL', subject: government[1], subjectKey: 'government', paperCode: 'Paper 1 and 2', title: 'Government', durationMinutes: 60, instructions: 'Answer all of Section A and any two questions from Section B.', sourceNote: 'Test data', status: 'APPROVED', sections: [{ id: 'a', title: 'Section A', questionType: 'MCQ', count: 5, choose: 5, marks: 1 }, { id: 'b', title: 'Section B', questionType: 'THEORY', count: 3, choose: 2, marks: 10 }] } })
+  const syllabus = await prisma.examSyllabus.create({ data: { exam: 'JAMB', year, subject: government[1], subjectKey: 'government', version: 1, title: 'Government', provenance: 'CURATED', sourceNote: 'Test data', status: 'APPROVED', objectives: { create: [['Democracy', 'Meaning, features and types of democracy, and conditions that help it to work.'], ['The constitution', 'Meaning, sources, functions and types of constitution.'], ['Arms of government', 'The legislature, executive and judiciary, and how they check each other.']].map(([title, description], order) => ({ code: String(order + 1), title, description, order })) } }, include: { objectives: true } })
+  for (const [i, q] of democracy.entries()) await prisma.examQuestionObjective.create({ data: { questionId: q.id, objectiveId: syllabus.objectives.find((o) => o.order === i % 2).id } })
+  await prisma.examMaterial.create({ data: { exam: 'JAMB', subject: government[1], subjectKey: 'government', topic: 'Democracy', title: 'Democracy in one page', body: '## What it means\n\nDemocracy is government **by the people**, usually through those they elect.\n\n- Regular elections\n- Rule of law\n- Majority rule, with minority rights', sourceNote: 'Test data', status: 'APPROVED', createdById: teacher.id } })
+  const on = (days) => new Date(Date.now() + days * 86400e3).toISOString().slice(0, 10)
+  await prisma.examCalendar.create({ data: { exam: 'JAMB', year, series: 'GENERAL', version: 1, title: `JAMB ${year}`, startDate: on(115), endDate: on(125), sourceNote: 'Test data', status: 'APPROVED', entries: [] } })
+  await prisma.examCalendar.create({ data: { exam: 'WAEC', year, series: 'SCHOOL', version: 1, title: `WAEC ${year}`, startDate: on(130), endDate: on(170), sourceNote: 'Test data', status: 'APPROVED', entries: [{ subject: 'Government', paperCode: 'Paper 2', title: 'Essay', date: on(140), startTime: '09:30', endTime: '11:30' }, { subject: 'Economics', paperCode: 'Paper 1', title: 'Objective', date: on(133), startTime: '14:00' }] } })
+}
+
 async function start() {
   await seed()
+  await seedExams()
   const { AppModule } = require('../dist/app.module')
   const { AiService } = require('../dist/modules/ai/ai.service')
   const app = await NestFactory.create(AppModule, { logger: ['error', 'warn'] })
@@ -139,6 +184,7 @@ async function start() {
     findUncoveredTopics: () => slow([{ name: 'Enzyme cofactors', description: 'Helpers that enzymes need' }]),
     // Words become vector positions, so texts that share words score as similar
     embed: async (texts) => texts.map((text) => { const v = Array(256).fill(0); for (const w of text.toLowerCase().match(/[a-z]{4,}/g) ?? []) v[[...w].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 256, 7)] += 1; return v }),
+    gradeWrittenAnswers: (answers) => slow({ ...meta, grades: answers.map((a) => ({ id: a.id, score: 6, feedback: 'Good definition. Explain each point with an example.', missingPoints: ['An example for each feature'] })) }),
     chat: () => slow('Think of $K_m$ as **how much substrate it takes** to get the enzyme to half speed.\n\n- Low $K_m$: tight binding\n- High $K_m$: loose binding'),
   })
   await app.listen(3101, '127.0.0.1')
