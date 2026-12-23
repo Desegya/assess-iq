@@ -13,7 +13,8 @@
     "test:e2e:lessons": "playwright test --config=playwright.lessons.config.ts",
     "test:e2e:billing": "playwright test --config=playwright.billing.config.ts",
     "test:e2e:courses": "playwright test --config=playwright.courses.config.ts",
-    "test:e2e:theme": "playwright test --config=playwright.theme.config.ts"
+    "test:e2e:theme": "playwright test --config=playwright.theme.config.ts",
+    "test:e2e:social": "playwright test --config=playwright.social.config.ts"
   },
   "dependencies": {
     "@assessiq/types": "*",

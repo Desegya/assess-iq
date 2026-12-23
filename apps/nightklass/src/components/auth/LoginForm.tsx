@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SocialSignIn } from './SocialSignIn'
 import { Icon } from '@/components/product/Icon'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, type AuthUser } from '@/contexts/auth-context'
@@ -62,6 +63,8 @@ export function LoginForm() {
         <h1 className="font-heading text-2xl font-bold text-slate-900">Welcome back</h1>
         <p className="text-slate-500 text-sm mt-1.5">Sign in to continue your study plan</p>
       </div>
+
+      <SocialSignIn />
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
