@@ -145,7 +145,19 @@ For the app and the website.
 
 ## Reminders
 
-One daily reminder at a time the student picks, for example "12 cards due and 1 session today". It is scheduled on the phone, so it works offline. Reminders are off until the student turns them on.
+Reminders are scheduled on the phone, so they work offline, and are off until the student turns them on.
+The app offers them once, after the first finished session, quiz or pile of cards. The rules are in
+`apps/mobile/src/lib/reminder-plan.ts`:
+
+- At the student's chosen time: what is due today, naming the topic. Nothing on a day with nothing due.
+- 14, 7, 3 and 1 days before an exam: a countdown.
+- At 20:30: a call when a streak of two or more days would end that night. Only finished study sessions
+  count towards a streak, so it is sent only when the plan has a session that day.
+- After three days without opening the app: only on days 5, 9 and 13, plus exam countdowns.
+- Never more than two a day. Tapping one opens today's plan, the cards or the courses.
+
+The iPhone build has no push capability (`enableRemoteNotifications` is off). Turn it on in `app.json`
+if the server ever needs to send notifications itself.
 
 ## Build order
 

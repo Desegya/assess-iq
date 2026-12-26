@@ -3,10 +3,12 @@ import * as Haptics from 'expo-haptics'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Results, Taking, written } from '@/components/Questions'
 import { Button, Card, Choice, Loading, Notice, Screen, T } from '@/components/ui'
+import { ReminderInvite } from '@/components/ReminderInvite'
 import { api, messageOf, record, timeZone } from '@/lib/api'
 import { refreshCourse } from '@/lib/download'
 import { box, offlineState } from '@/lib/offline'
 import { markQuiz } from '@/lib/offline-core'
+import { refreshReminders } from '@/lib/reminders'
 import type { Difficulty, NextStep, QuestionType, QuizQuestion, QuizResult } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
 
@@ -109,7 +111,12 @@ export default function Quiz() {
   if (questions && result)
     return (
       <Results
-        next={<WhatsNext topicId={id} weak={result.isWeak} />}
+        next={
+          <>
+            <WhatsNext topicId={id} weak={result.isWeak} />
+            <ReminderInvite />
+          </>
+        }
         questions={questions}
         answers={answers}
         result={result}
@@ -193,6 +200,7 @@ function WhatsNext({ topicId, weak }: { topicId: string; weak: boolean }) {
     setDone('busy')
     try {
       await api.post(`/study/sessions/${data!.session!.id}/complete`)
+      void refreshReminders(true)
       setDone('yes')
     } catch {
       setDone('failed')

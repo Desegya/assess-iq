@@ -15,6 +15,7 @@ import { useLastNotificationResponse } from 'expo-notifications'
 import { StatusBar } from 'expo-status-bar'
 import * as SystemUI from 'expo-system-ui'
 import { AuthProvider, useAuth } from '@/lib/auth'
+import { destinationOf } from '@/lib/reminders'
 import { font, ThemeProvider, useColors } from '@/lib/theme'
 import { useMustUpdate } from '@/lib/use-must-update'
 
@@ -48,10 +49,13 @@ function Screens() {
   useEffect(() => {
     if (user !== undefined) void SplashScreen.hideAsync()
   }, [user])
-  const tapped = useLastNotificationResponse()?.notification.request.identifier
+  const response = useLastNotificationResponse()
+  const tapped = response?.notification.request.identifier
+  const target = destinationOf(response)
   const signedIn = !!user
   useEffect(() => {
-    if (tapped && signedIn) router.push('/today')
+    if (tapped && signedIn) router.push(target)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tapped, signedIn])
   const tooOld = useMustUpdate()
   const path = usePathname()

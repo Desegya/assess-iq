@@ -3,6 +3,7 @@ import { AccessibilityInfo, Pressable, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import { useOnFocus } from '@/lib/use-focus'
+import { ReminderInvite } from '@/components/ReminderInvite'
 import { Rich } from '@/components/Rich'
 import { Bar, Button, Card, Empty, Loading, Notice, Screen, T } from '@/components/ui'
 import { api, messageOf, record } from '@/lib/api'
@@ -78,6 +79,7 @@ export default function Cards() {
           }
         />
       )}
+      {cards && !card && index > 0 && <ReminderInvite />}
       {card && cards && (
         <>
           <View style={{ gap: 8 }}>

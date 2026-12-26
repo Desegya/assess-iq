@@ -1,12 +1,19 @@
+import { dayKey, streakOf, type ReminderFacts } from './reminder-plan.ts'
+import { plain } from './text.ts'
 import type {
   Course,
   CourseContents,
   Difficulty,
+  ExamDates,
+  ExamGoal,
   Flashcard,
   LessonResponse,
+  PlannedSession,
+  Progress,
   Speech,
   QuizResult,
   StudySession,
+  Timetable,
 } from './types'
 
 /** Named text files belonging to one student. Writing replaces the whole file or nothing. */
@@ -113,12 +120,14 @@ export function markQuiz(questions: Quiz, answers: Record<string, string>): Quiz
   }
 }
 
-const day = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const LESSON = /^\/learning\/topics\/([^/]+)\/lesson$/
 const COURSE = /^\/courses\/([^/]+)$/
 const SPEECH = /^\/learning\/lessons\/([^/]+)\/speech$/
 const TODAY = '/study/sessions/today'
+/** IDs of cards that were due when the server was last asked. */
+const DUE = 'due.json'
+export const planPath = (courseId: string) =>
+  `/study/plans/current?courseId=${encodeURIComponent(courseId)}`
 interface KeptDay {
   day: string
   sessions: StudySession[]
@@ -258,30 +267,86 @@ export class Offline {
     return this.load<T>(`note-${name}.json`)
   }
 
-  /** What a reminder should say at a moment in the coming days. Null when there is nothing to do. */
-  reminder(at: Date): string | null {
+  /** What reminders need to know, from saved courses and the last answers for the others. */
+  reminderFacts(): ReminderFacts {
+    const now = this.now()
     const packs = Object.values(this.packs)
-    if (!packs.length) return 'A few minutes tonight keeps your streak going.'
-    const cards = packs.reduce(
-      (n, { data }) => n + data.flashcards.filter((c) => new Date(c.dueDate) <= at).length,
-      0,
+    const saved = <T>(path: string) => (this.answer(path) ?? null) as T | null
+    const courses = saved<Course[]>('/courses') ?? []
+    const names = new Map([...courses, ...packs.map((p) => p.data.course)].map((c) => [c.id, c]))
+
+    // Each course from one place only, since an old copy may list sessions that were moved since
+    const all: { id: string; day: string; topic: string | null; status: string; at?: string }[] = []
+    for (const { data } of packs)
+      for (const s of data.sessions)
+        all.push({
+          id: s.id,
+          day: s.scheduledDate.slice(0, 10),
+          topic: this.topic(data, s.topicId)?.name ?? null,
+          status: s.status,
+          at: s.completedAt ?? undefined,
+        })
+    const planned = new Set(packs.map((p) => p.data.course.id))
+    for (const { id } of saved<Timetable>('/study/timetables/current')?.courses ?? []) {
+      if (planned.has(id)) continue
+      const plan = saved<{ sessions: PlannedSession[] }>(planPath(id))
+      if (!plan) continue
+      planned.add(id)
+      for (const s of plan.sessions)
+        all.push({
+          id: s.id,
+          day: s.scheduledDate.slice(0, 10),
+          topic: s.topic?.name ?? null,
+          status: s.status,
+        })
+    }
+    const today = this.load<KeptDay>('today.json')
+    if (today?.day === dayKey(now))
+      for (const s of this.overlay(TODAY, today.sessions))
+        if (!planned.has(s.course.id) || s.status === 'COMPLETED')
+          all.push({
+            id: s.id,
+            day: today.day,
+            topic: s.topic?.name ?? null,
+            status: s.status,
+          })
+    const done = new Set(all.filter((s) => s.status === 'COMPLETED').map((s) => s.id))
+    const open = new Map(
+      all
+        .filter((s) => !done.has(s.id) && ['NOT_STARTED', 'IN_PROGRESS'].includes(s.status))
+        .map((s) => [s.id, { day: s.day, topic: s.topic && plain(s.topic) }]),
     )
-    const key = day(at)
-    const sessions = packs.reduce(
-      (n, { data }) =>
-        n +
-        data.sessions.filter(
-          (s) =>
-            s.scheduledDate.slice(0, 10) === key &&
-            (s.status === 'NOT_STARTED' || s.status === 'IN_PROGRESS'),
-        ).length,
-      0,
+
+    const cards = new Map((this.load<string[]>(DUE) ?? []).map((id) => [id, now.toISOString()]))
+    for (const { data } of packs) for (const c of data.flashcards) cards.set(c.id, c.dueDate)
+
+    const exams = [...names.values()].flatMap((c) =>
+      c.targetExamDate
+        ? [{ title: c.courseCode ?? c.title, day: c.targetExamDate.slice(0, 10) }]
+        : [],
     )
-    const parts = [
-      sessions && `${sessions} study session${sessions === 1 ? '' : 's'}`,
-      cards && `${cards} card${cards === 1 ? '' : 's'} to revise`,
-    ].filter(Boolean)
-    return parts.length ? `You have ${parts.join(' and ')} today.` : null
+    for (const goal of saved<ExamGoal[]>('/exam-preparation/goals') ?? []) {
+      const dates = saved<ExamDates>(`/exam-preparation/goals/${goal.id}/calendar`)
+      for (const paper of dates?.papers ?? [])
+        exams.push({ title: `${goal.exam} ${paper.subject}`, day: paper.date.slice(0, 10) })
+      if (dates?.calendar && !dates.papers.length)
+        exams.push({ title: goal.exam, day: dates.calendar.startDate.slice(0, 10) })
+    }
+
+    return {
+      sessions: [...open.values()],
+      hasPlan: all.length > 0,
+      cards: [...cards.values()],
+      streak: streakOf(
+        saved<Progress>('/study/progress'),
+        [
+          ...this.queue.flatMap((a) => (a.type === 'session.complete' ? [a.occurredAt] : [])),
+          ...all.flatMap((s) => (s.at && s.status === 'COMPLETED' ? [s.at] : [])),
+        ],
+        now,
+      ),
+      exams,
+    }
   }
 
   // ─── Work waiting to be sent ────────────────────────────────────────────
@@ -293,6 +358,11 @@ export class Offline {
     this.disk.write('queue.json', JSON.stringify(this.queue))
     const id = this.reflect(action)
     if (id) this.savePack(id)
+    if (work.type === 'flashcard.review') {
+      const due = this.load<string[]>(DUE) ?? []
+      if (due.includes(work.flashcardId))
+        this.disk.write(DUE, JSON.stringify(due.filter((c) => c !== work.flashcardId)))
+    }
     return action
   }
 
@@ -329,9 +399,11 @@ export class Offline {
 
   remember(path: string, value: unknown) {
     if (path.split('?')[0] === TODAY) {
-      const kept: KeptDay = { day: day(this.now()), sessions: value as StudySession[] }
+      const kept: KeptDay = { day: dayKey(this.now()), sessions: value as StudySession[] }
       return this.disk.write('today.json', JSON.stringify(kept))
     }
+    if (path === '/study/flashcards/due')
+      return this.disk.write(DUE, JSON.stringify((value as Flashcard[]).map((c) => c.id)))
     if (!KEPT.some((kept) => kept.test(path.split('?')[0]!))) return
     const text = JSON.stringify(value ?? null)
     if (this.disk.read(fileFor(path)) !== text) this.disk.write(fileFor(path), text)
@@ -436,7 +508,7 @@ export class Offline {
   }
 
   private today(): StudySession[] | undefined {
-    const today = day(this.now())
+    const today = dayKey(this.now())
     // Today's list from earlier also covers courses that are not saved here
     const kept = this.load<KeptDay>('today.json')
     const earlier = kept?.day === today ? this.overlay(TODAY, kept.sessions) : null

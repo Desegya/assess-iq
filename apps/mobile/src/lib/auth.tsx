@@ -5,7 +5,7 @@ import { onRecorded, onSignedOut, publicPost, sendWork, session } from './api'
 import { PRIVACY_NOTICE_VERSION } from './config'
 import { refreshOld } from './download'
 import { box, closeBox, openBox } from './offline'
-import { planReminders } from './reminders'
+import { planReminders, refreshReminders } from './reminders'
 import type { Tokens, User } from './session'
 import type { SocialProof } from './social'
 import { clearCache } from './use-load'
@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const id = user?.id
   useEffect(() => {
     if (!id) return
-    const catchUp = () => void sendWork().then(refreshOld).then(planReminders)
+    const catchUp = () => void sendWork().then(refreshOld).then(() => refreshReminders())
     catchUp()
     onRecorded(() => void planReminders())
     const opened = AppState.addEventListener('change', (now) => now === 'active' && catchUp())

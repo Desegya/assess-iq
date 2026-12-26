@@ -13,6 +13,7 @@ import {
   Screen,
   T,
 } from '@/components/ui'
+import { ReminderInvite } from '@/components/ReminderInvite'
 import { record, timeZone } from '@/lib/api'
 import type { StudySession } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
@@ -102,6 +103,7 @@ export default function Today() {
           )}
         </Card>
       )}
+      {done > 0 && <ReminderInvite />}
       {!!overdue.data?.length && (
         <Notice tone="warn">
           {`${overdue.data.length} unfinished from earlier days. Open your study plan to move ${overdue.data.length === 1 ? 'it' : 'them'} to later days.`}

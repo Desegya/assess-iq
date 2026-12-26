@@ -4,6 +4,7 @@ import { router } from 'expo-router'
 import { useOnFocus } from '@/lib/use-focus'
 import { Badge, Bar, Button, Card, Empty, Icon, Loading, Notice, Screen, T } from '@/components/ui'
 import { api, messageOf, record } from '@/lib/api'
+import { planPath } from '@/lib/offline-core'
 import { addDays, formatDay, formatMinutes, relativeDay, weekOf } from '@/lib/study-week'
 import { useColors } from '@/lib/theme'
 import type { PlannedSession, Timetable } from '@/lib/types'
@@ -27,7 +28,7 @@ async function fetchPlan(): Promise<Plan> {
     (timetable?.courses ?? []).map(async (course) => ({
       course,
       plan: await api.get<{ id: string; sessions: PlannedSession[] }>(
-        `/study/plans/current?courseId=${encodeURIComponent(course.id)}`,
+        planPath(course.id),
       ),
     })),
   )

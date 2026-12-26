@@ -216,15 +216,55 @@ test('today still lists courses that are not saved, but only on the same day', (
   assert.deepEqual(ids(), [])
 })
 
-test('reminders say what is due that day, and stay quiet when nothing is', () => {
+test('reminders know about saved courses, and forget work once it is done', () => {
   const { box } = saved()
-  const at = (d: number) => new Date(2026, 11, d, 19)
-  assert.equal(box.reminder(at(23)), 'You have 1 study session and 1 card to revise today.')
-  assert.equal(box.reminder(at(24)), 'You have 1 card to revise today.')
+  assert.deepEqual(box.reminderFacts(), {
+    sessions: [{ day: '2026-12-23', topic: 'Enzymes' }],
+    hasPlan: true,
+    cards: ['2026-12-20T00:00:00.000Z'],
+    streak: { days: 0, doneToday: false },
+    exams: [],
+  })
   box.add({ type: 'session.complete', sessionId: 's1' })
   box.add({ type: 'flashcard.review', flashcardId: 'f1', rating: 'good' })
-  assert.equal(box.reminder(at(24)), null)
-  assert.match(setup().open().reminder(at(23))!, /streak/)
+  const after = box.reminderFacts()
+  assert.deepEqual(after.sessions, [])
+  assert.equal(after.hasPlan, true)
+  assert.ok(new Date(after.cards[0]!) > NOW)
+  assert.deepEqual(after.streak, { days: 1, doneToday: true })
+})
+
+test('reminders also cover courses that are not saved on the phone', () => {
+  const { box } = saved()
+  const session = { id: 's7', scheduledDate: '2026-12-24T00:00:00.000Z', status: 'NOT_STARTED' }
+  box.remember('/courses', [
+    { id: 'c1', title: 'Biochemistry', courseCode: 'BCH 201', targetExamDate: null },
+    { id: 'c2', title: 'Maths', courseCode: null, targetExamDate: '2027-01-05T00:00:00.000Z' },
+  ])
+  box.remember('/study/timetables/current', { courses: [{ id: 'c1' }, { id: 'c2' }] })
+  box.remember('/study/plans/current?courseId=c1', {
+    sessions: [{ ...session, id: 'moved', topic: { name: 'Old' } }],
+  })
+  box.remember('/study/plans/current?courseId=c2', {
+    sessions: [{ ...session, topic: { id: 't7', name: 'Matrices' } }],
+  })
+  box.remember('/study/flashcards/due', [{ id: 'f1' }, { id: 'f9' }])
+  const facts = box.reminderFacts()
+  assert.deepEqual(facts.sessions.map((s) => s.topic).sort(), ['Enzymes', 'Matrices'])
+  assert.deepEqual(facts.exams, [{ title: 'Maths', day: '2027-01-05' }])
+  assert.equal(facts.cards.length, 2)
+  box.add({ type: 'flashcard.review', flashcardId: 'f9', rating: 'good' })
+  assert.equal(box.reminderFacts().cards.length, 1)
+})
+
+test('reminders count down to each WAEC or JAMB paper', () => {
+  const own = setup().open()
+  own.remember('/exam-preparation/goals', [{ id: 'g1', exam: 'WAEC' }])
+  own.remember('/exam-preparation/goals/g1/calendar', {
+    calendar: { startDate: '2027-04-20' },
+    papers: [{ subject: 'Mathematics', date: '2027-04-22' }],
+  })
+  assert.deepEqual(own.reminderFacts().exams, [{ title: 'WAEC Mathematics', day: '2027-04-22' }])
 })
 
 test('read-aloud words are saved with the lesson', () => {

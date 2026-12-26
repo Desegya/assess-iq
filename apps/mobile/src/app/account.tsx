@@ -118,6 +118,9 @@ export default function Account() {
             { value: 'on', label: 'On' },
           ]}
         />
+        <T kind="small" tone="muted">
+          What’s due, exams coming up, and a call before a streak ends. Never more than two a day.
+        </T>
         {reminder.on && (
           <PickDate
             label="Remind me at"
