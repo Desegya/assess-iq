@@ -49,12 +49,15 @@ hidden in Expo Go, which does not contain Google's code, so test it in an EAS bu
 npx eas-cli login
 npx eas-cli init                                      # once; put the project ID it prints in app.json
 npx eas-cli build --profile preview --platform android  # an APK to install directly
-npx eas-cli build --profile production --platform all
+npx eas-cli build --profile production --platform ios --auto-submit  # goes to TestFlight
+npx eas-cli build --profile production --platform android            # the file Google Play takes
 ```
 
 ## How it fits together
 
 - `src/lib/session.ts`: one signed-in session. Being offline never signs a student out.
+- `src/lib/lock-screen.ts`: keeps a lesson playing with the screen locked. Android stops `setTimeout`
+  then, so waits in the audio code use `alarms`.
 - `src/lib/use-load.ts`: loads on every visit and shows the last answer meanwhile.
 - `src/components/dom/`: the parts drawn with web technology (lessons, formulas, diagrams). Their
   fonts are packed into the app by `scripts/build-reader-css.mjs`, so they work with no internet.

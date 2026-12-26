@@ -179,7 +179,11 @@ only, not yet on Android or a real phone.
   lesson versions, reporting a mistake and writing a lesson again; questions asked before; GPA; a daily
   reminder that says what is due; keeping Nigerian voice audio offline for Premium.
 - **Left out for now:** changing GPA offline. Grades can be read offline, and changed when online.
-- **To check on real phones:** listening with the screen locked is not supported yet.
+- **Built 2026-12-26:** listening with the screen locked, with play and pause on the lock screen; a
+  screen that asks for an update when the build is older than admin Operations allows; and a public
+  page for deleting an account, `https://nightklass.com/delete-account`, for the store listings.
+- **To check on real phones:** listening with the screen locked for a whole lesson, on Android above
+  all. So far it has only run in the background on an iPhone simulator.
 - **Built, stage 2, waiting on keys:** Google and Apple sign-in on the API, the website and the app,
   beside email and password. The keys needed are listed in `apps/mobile/README.md`. Not yet tried with
   a real Google or Apple account.
@@ -204,6 +208,10 @@ only, not yet on Android or a real phone.
 - Company registration number and address, which are still outstanding.
 - A support address on the company's own domain.
 - App icon, screenshots and store description.
+- `APP_STORE_ID` in `apps/mobile/src/lib/config.ts`, once App Store Connect gives the app its number.
+  The iPhone update button needs it.
+- Google Play asks why the app uses a media playback foreground service: it reads lessons aloud with
+  the screen locked, started by the student.
 
 ## Still open
 
