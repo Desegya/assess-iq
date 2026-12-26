@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
-import { type TextInputInstance } from 'react-native'
+import { View, type TextInputInstance } from 'react-native'
 import { router } from 'expo-router'
 import { SocialSignIn } from '@/components/SocialSignIn'
+import { TextLink } from '@/components/TextLink'
 import { Button, Field, Notice, Screen, T } from '@/components/ui'
 import { messageOf } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -29,10 +30,10 @@ export default function SignIn() {
 
   return (
     <Screen>
-      <T kind="display">Welcome back.</T>
-      <T tone="muted">Use the same account as on the NightKlass website.</T>
-      <SocialSignIn />
-      {!!error && <Notice>{error}</Notice>}
+      <View style={{ gap: 6, marginBottom: 8 }}>
+        <T kind="display">Welcome back.</T>
+        <T tone="muted">Sign in to pick up where you left off.</T>
+      </View>
       <Field
         label="Email"
         value={email}
@@ -46,23 +47,28 @@ export default function SignIn() {
         submitBehavior="submit"
         onSubmitEditing={() => passwordRef.current?.focus()}
       />
-      <Field
-        ref={passwordRef}
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoCapitalize="none"
-        textContentType="password"
-        autoComplete="current-password"
-        returnKeyType="go"
-        onSubmitEditing={() => void submit()}
-      />
+      <View>
+        <Field
+          ref={passwordRef}
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          textContentType="password"
+          autoComplete="current-password"
+          returnKeyType="go"
+          onSubmitEditing={() => void submit()}
+        />
+        <TextLink label="Forgot password?" right onPress={() => router.push('/forgot-password')} />
+      </View>
+      {!!error && <Notice>{error}</Notice>}
       <Button label="Sign in" onPress={() => void submit()} disabled={!ready} busy={busy} />
-      <Button
-        label="Forgot your password?"
-        kind="quiet"
-        onPress={() => router.push('/forgot-password')}
+      <SocialSignIn />
+      <TextLink
+        lead="New to NightKlass?"
+        label="Create an account"
+        onPress={() => router.replace('/sign-up')}
       />
     </Screen>
   )

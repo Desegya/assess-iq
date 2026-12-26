@@ -1,9 +1,10 @@
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Image, ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SocialSignIn } from '@/components/SocialSignIn'
+import { TextLink } from '@/components/TextLink'
 import { Button, T } from '@/components/ui'
-import { font, useColors } from '@/lib/theme'
+import { useColors } from '@/lib/theme'
 
 export default function Welcome() {
   const c = useColors()
@@ -40,24 +41,12 @@ export default function Welcome() {
       </View>
       <View style={{ gap: 16 }}>
         <Button label="Create a free account" onPress={() => router.push('/sign-up')} />
-        <SocialSignIn compact />
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Sign in to an account you already have"
+        <SocialSignIn />
+        <TextLink
+          lead="Already have an account?"
+          label="Sign in"
           onPress={() => router.push('/sign-in')}
-          style={({ pressed }) => ({
-            minHeight: 44,
-            justifyContent: 'center',
-            opacity: pressed ? 0.55 : 1,
-          })}
-        >
-          <T kind="small" tone="muted" center>
-            Already have an account?{' '}
-            <T kind="small" tone="accent" style={{ fontFamily: font.bold }}>
-              Sign in
-            </T>
-          </T>
-        </Pressable>
+        />
       </View>
     </ScrollView>
   )

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
-import { type TextInputInstance } from 'react-native'
+import { View, type TextInputInstance } from 'react-native'
+import { router } from 'expo-router'
 import { Agreement } from '@/components/Agreement'
 import { SocialSignIn } from '@/components/SocialSignIn'
+import { TextLink } from '@/components/TextLink'
 import { Button, Field, Notice, Screen, T } from '@/components/ui'
 import { messageOf } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -31,10 +33,10 @@ export default function SignUp() {
 
   return (
     <Screen>
-      <T kind="display">Let’s get you started.</T>
-      <T tone="muted">Free, and it works on the website too.</T>
-      <SocialSignIn />
-      {!!error && <Notice>{error}</Notice>}
+      <View style={{ gap: 6, marginBottom: 8 }}>
+        <T kind="display">Let’s get you started.</T>
+        <T tone="muted">One free account for your phone and the web.</T>
+      </View>
       <Field
         label="Your name"
         value={name}
@@ -73,6 +75,7 @@ export default function SignUp() {
         returnKeyType="go"
         onSubmitEditing={() => void submit()}
       />
+      {!!error && <Notice>{error}</Notice>}
       <Button
         label="Create my account"
         onPress={() => void submit()}
@@ -80,6 +83,12 @@ export default function SignUp() {
         busy={busy}
       />
       <Agreement />
+      <SocialSignIn />
+      <TextLink
+        lead="Already have an account?"
+        label="Sign in"
+        onPress={() => router.replace('/sign-in')}
+      />
     </Screen>
   )
 }
