@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Pressable, View } from 'react-native'
 import { useKeepAwake } from 'expo-keep-awake'
+import { LockScreen } from '@/lib/lock-screen'
 import { type Narrator, type Place, WHOLE_LESSON } from '@/lib/narrator'
 import { box } from '@/lib/offline'
 import { useColors } from '@/lib/theme'
@@ -39,6 +40,7 @@ export function LessonPlayer({
   const at = useRef(0)
   const total = useRef(0)
   const [waiting, setWaiting] = useState(false)
+  const [controls] = useState(() => new LockScreen())
   const from = useRef<Place>({ sentence: 0, time: 0 })
 
   const save = () =>
@@ -54,23 +56,27 @@ export function LessonPlayer({
     place: Place = { sentence: 0, time: 0 },
   ) {
     const mine = ++run.current
+    void controls.play(list[start]!.title)
     setPlaying(true)
     setProblem('')
     for (let i = start; i < list.length; i++) {
       at.current = i
       from.current = i === start ? place : { sentence: 0, time: 0 }
       setIndex(i)
+      controls.setTitle(list[i]!.title)
       onPart(list[i]!.onPage ?? list[i]!.id)
       save()
       const heard = await narrator.say(WHOLE_LESSON, i, '', from.current)
       if (mine !== run.current) return
       if (!heard) {
+        controls.pause()
         setPlaying(false)
         setProblem('Your phone couldn’t read this aloud. Check that it has a voice installed.')
         return
       }
     }
     // Finished: the next listen starts from the top
+    controls.pause()
     setPlaying(false)
     onPart(null)
     at.current = 0
@@ -82,6 +88,7 @@ export function LessonPlayer({
     if (!playing) return
     from.current = { ...narrator.place }
     run.current++ // before the voice stops, so the next part does not start
+    controls.pause()
     void narrator.hush()
     setPlaying(false)
     save()
@@ -122,6 +129,7 @@ export function LessonPlayer({
       from.current = { ...narrator.place }
       save()
       onPart(null)
+      controls.close()
       void narrator.hush()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -129,6 +137,8 @@ export function LessonPlayer({
 
   useEffect(() => {
     yieldRef.current = pause
+    controls.onPause = pause
+    controls.onPlay = () => blocks && void play(blocks, at.current, from.current)
     return () => void (yieldRef.current = null)
   })
 

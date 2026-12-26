@@ -1,6 +1,7 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio'
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio'
 import * as Speech from 'expo-speech'
 import { api } from './api'
+import { alarms, prepareAudio } from './lock-screen'
 import { audioFile, offlineState } from './offline'
 import type { Speech as Script } from './types'
 
@@ -16,7 +17,6 @@ const POLL_MS = 1500
 const FIRST_WAIT_MS = 20_000
 // Later parts are recorded while the earlier ones play
 const NEXT_WAIT_MS = 5000
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export const WHOLE_LESSON = 'lesson'
 
 /** Speaks a lesson or a diagram: the Nigerian voice when there is one, the phone's otherwise. */
@@ -40,6 +40,10 @@ export class Narrator {
   async hush() {
     this.turn++
     this.onWaiting?.(false)
+    await this.silence()
+  }
+
+  private async silence() {
     this.player?.remove()
     this.player = null
     this.finish?.()
@@ -84,7 +88,7 @@ export class Narrator {
           ? await api.get<Clip>(path)
           : await api.post<Clip>(path)
         while (result.status === 'pending' && Date.now() < until) {
-          await sleep(POLL_MS)
+          await alarms.wait(POLL_MS)
           result = await api.get<Clip>(path)
         }
         return result.status === 'ready' ? result.url : null
@@ -103,6 +107,9 @@ export class Narrator {
     from: Place = { sentence: 0, time: 0 },
   ): Promise<boolean> {
     const turn = ++this.turn
+    // Moving to another part while one is being read must cut the first one off
+    if (this.finish) await this.silence()
+    if (turn !== this.turn) return true
     const current = () => turn === this.turn
     this.place = { ...from }
     const data = id ? await this.script(id) : null
@@ -124,23 +131,27 @@ export class Narrator {
   }
 
   private async playClip(uri: string, from: number) {
-    // Heard even when the phone's silent switch is on, like any video
-    await setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined)
+    const turn = this.turn
+    await prepareAudio()
+    if (turn !== this.turn) return true
     return new Promise<boolean>((resolve) => {
-      const player = createAudioPlayer({ uri })
+      const player = createAudioPlayer({ uri }, { keepAudioSessionActive: true })
       this.player = player
       let started = false
       const done = (played: boolean) => {
-        clearTimeout(slow)
         if (this.finish === stop) this.finish = null
         resolve(played)
       }
       const stop = () => done(true)
-      const slow = setTimeout(() => (player.remove(), done(false)), 12_000)
       this.finish = stop
+      void alarms.wait(12_000).then(() => {
+        if (started || this.finish !== stop) return
+        player.remove()
+        if (this.player === player) this.player = null
+        done(false)
+      })
       player.addListener('playbackStatusUpdate', (status) => {
         if (status.playing) {
-          clearTimeout(slow)
           if (!started) {
             started = true
             player.setPlaybackRate(this.rate)
