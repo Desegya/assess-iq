@@ -1,6 +1,7 @@
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio'
 import * as Speech from 'expo-speech'
 import { api } from './api'
+import { PREMIUM_EXTRAS } from './config'
 import { alarms, prepareAudio } from './lock-screen'
 import { audioFile, offlineState } from './offline'
 import type { Place } from './listening-core'
@@ -77,6 +78,8 @@ export class Narrator {
     if (saved?.exists) return Promise.resolve(saved.uri)
     const { available, readyBlocks } = data.voice
     if (offlineState().offline || !available) return Promise.resolve(null)
+    // Recordings already made are open to everyone; having new ones made is a Premium extra
+    if (!PREMIUM_EXTRAS && !readyBlocks.includes(block.id)) return Promise.resolve(null)
     let found = this.clips.get(block.id)
     if (!found) {
       const path = `/learning/lessons/${this.lessonId}/speech/${block.id}/audio`

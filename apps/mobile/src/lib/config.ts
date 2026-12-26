@@ -4,6 +4,11 @@ export const API_URL =
 /** From Google Cloud. Blank turns Google sign-in off. The app's build settings are in eas.json. */
 export const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? ''
 export const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? ''
+/**
+ * Extras bought on the website stay out of the app until the app sells them itself, which Apple
+ * requires. Turn on together with in-app purchases.
+ */
+export const PREMIUM_EXTRAS = false
 export const SITE_URL = 'https://nightklass.com'
 /** Must match PRIVACY_NOTICE_VERSION in the API's register-student.dto.ts. */
 export const PRIVACY_NOTICE_VERSION = '2026-10-23'

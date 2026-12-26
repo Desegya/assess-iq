@@ -1,3 +1,4 @@
+import { limitMessage, withoutSelling } from './limits.ts'
 import { Multipart } from './multipart.ts'
 
 export interface User {
@@ -44,14 +45,21 @@ export async function readError(res: Response) {
     message?: string | string[]
     code?: string
     email?: string
+    feature?: string
+    limit?: number
   } | null
   const message = Array.isArray(body?.message) ? body.message.join('. ') : body?.message
   const retryAfter = Number(res.headers.get('retry-after')) || null
-  if (message)
-    return Object.assign(new ApiError(message, res.status, retryAfter), {
+  if (message) {
+    const words =
+      body?.code === 'FEATURE_LIMIT' && body.feature && body.limit != null
+        ? limitMessage(body.feature, body.limit)
+        : withoutSelling(message)
+    return Object.assign(new ApiError(words, res.status, retryAfter), {
       code: body?.code,
       email: body?.email,
     })
+  }
   return new ApiError(
     res.status >= 500
       ? 'NightKlass is having trouble. Try again in a moment.'

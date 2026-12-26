@@ -1,5 +1,6 @@
 import { File, Paths } from 'expo-file-system'
 import { api } from './api'
+import { PREMIUM_EXTRAS } from './config'
 import { audioFile, box, offlineState, setOffline, tidyAudio } from './offline'
 import type { SavedLesson } from './offline-core'
 import type { CourseContents, LessonResponse, LessonVisual, Speech } from './types'
@@ -54,7 +55,7 @@ async function each(visuals: LessonVisual[]) {
 
 /** Premium keeps the Nigerian voice too, for parts already voiced. Listening works without it. */
 async function fetchAudio(lessonId: string, speech: Speech | undefined) {
-  if (!speech?.voice.premium) return 0
+  if (!PREMIUM_EXTRAS || !speech?.voice.premium) return 0
   let bytes = 0
   for (const blockId of speech.voice.readyBlocks) {
     const file = audioFile(lessonId, blockId)

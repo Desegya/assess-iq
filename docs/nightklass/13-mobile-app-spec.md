@@ -12,6 +12,8 @@ A university student downloads a course while they have data, then studies it pr
 - Android and iPhone both launch with version 1, from the developer's own store accounts.
 - Students can do everything in the app that they can do on the website, including uploading notes.
 - Premium is sold on the website through Paystack, in the iPhone app through Apple, and in the Android app through Google Play.
+- Version 1 ships before store payments, so it does not mention Premium or offer its voice extras: `PREMIUM_EXTRAS` in `src/lib/config.ts` is off, and plan limits use the app's own words (`src/lib/limits.ts`). Limits still follow the student's account. Turn the switch on together with store payments.
+- The app asks before it first sends a student's study to OpenAI (`src/lib/ai-use.ts` lists those requests; add new ones there). The answer is kept per account on the device, and the account page can change it.
 - Students can sign in with Google or Apple, in the app and on the website, as well as with email and password.
 - The free and Premium download limits are set by an admin.
 - Downloaded courses stay readable when Premium ends.

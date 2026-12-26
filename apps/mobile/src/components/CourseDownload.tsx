@@ -14,6 +14,7 @@ import {
   type SavedList,
 } from '@/lib/download'
 import { box, setOffline, tidyAudio, useOffline } from '@/lib/offline'
+import { ApiError } from '@/lib/session'
 import type { CourseContents } from '@/lib/types'
 import { Bar, Button, Card, Icon, Notice, T } from './ui'
 
@@ -23,6 +24,7 @@ export function CourseDownload({ courseId, title }: { courseId: string; title: s
   const [busy, setBusy] = useState(false)
   const [quizzes, setQuizzes] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState('')
+  const [full, setFull] = useState(false)
   const pack = box?.packs[courseId]
   const progress = saving[courseId]
 
@@ -35,10 +37,12 @@ export function CourseDownload({ courseId, title }: { courseId: string; title: s
   async function run(work: () => Promise<void>) {
     setBusy(true)
     setError('')
+    setFull(false)
     try {
       await work()
     } catch (err) {
       setError(messageOf(err))
+      setFull(err instanceof ApiError && err.code === 'FEATURE_LIMIT')
     } finally {
       setBusy(false)
     }
@@ -127,7 +131,7 @@ export function CourseDownload({ courseId, title }: { courseId: string; title: s
           onPress={() => void start()}
         />
         {!!error && <Notice>{error}</Notice>}
-        {!!error && /plan|premium|limit/i.test(error) && (
+        {full && (
           <Button
             label="See saved courses"
             kind="quiet"
