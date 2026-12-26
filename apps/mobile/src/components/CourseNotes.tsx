@@ -5,6 +5,7 @@ import { useColors } from '@/lib/theme'
 import type { CourseFile, FileMap } from '@/lib/types'
 import { useOffline } from '@/lib/offline'
 import { mapNote, needsCheck, pickNotes, sendNote, type Picked } from '@/lib/upload'
+import { firstOf } from '@/lib/course-topics'
 import { useLoad } from '@/lib/use-load'
 import { Button, Card, Icon, Notice, T } from './ui'
 
@@ -28,9 +29,12 @@ let nextKey = 0
 export function CourseNotes({
   courseId,
   onTopicsAdded,
+  onChange,
 }: {
   courseId: string
   onTopicsAdded: () => void
+  /** How many files there are, and whether any needs an answer from the student. */
+  onChange: (count: number, waiting: boolean) => void
 }) {
   const c = useColors()
   const { offline } = useOffline()
@@ -133,24 +137,29 @@ export function CourseNotes({
     ])
 
   const list = files.data ?? []
+  const sure = list.filter((file) => !needsCheck(file))
+  const waiting =
+    sure.length < list.length || maps.length > 0 || jobs.some((job) => job.step === 'failed')
+  useEffect(() => onChange(list.length, waiting), [list.length, waiting, onChange])
+  const [all, setAll] = useState(false)
   if (offline && !jobs.length && !maps.length)
     return (
-      <View style={{ gap: 2 }}>
-        <T kind="heading">Your notes</T>
-        <T kind="small" tone="muted">
-          Connect to the internet to add or open notes.
-        </T>
-      </View>
+      <T kind="small" tone="muted">
+        Connect to the internet to add or open notes.
+      </T>
     )
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ gap: 2 }}>
-        <T kind="heading">Your notes</T>
-        <T kind="small" tone="muted">
-          Lessons and quizzes use what your lecturer gave you. PDF, Word, PowerPoint or text, up to
-          20 MB each.
-        </T>
-      </View>
+      <Button
+        label="Add notes"
+        icon="cloud-upload-outline"
+        kind="secondary"
+        onPress={() => void choose()}
+      />
+      <T kind="small" tone="muted">
+        Lessons and quizzes use what your lecturer gave you. PDF, Word, PowerPoint or text, up to 20
+        MB each.
+      </T>
       {!!(error || files.error) && (
         <Notice retry={error ? undefined : () => void files.reload()}>
           {error || files.error}
@@ -230,51 +239,46 @@ export function CourseNotes({
         </Card>
       ))}
 
-      {list
-        .filter((file) => !needsCheck(file))
-        .map((file) => (
-          <View key={file.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${file.fileName}`}
-              disabled={acting !== null || file.status !== 'READY'}
-              onPress={() => void open(file)}
-              style={{
-                flex: 1,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 12,
-                minHeight: 48,
-                opacity: acting === file.id ? 0.5 : 1,
-              }}
-            >
-              <Icon name="document-text-outline" size={22} />
-              <View style={{ flex: 1 }}>
-                <T numberOfLines={2}>{file.fileName}</T>
-                {file.status === 'FAILED' && (
-                  <T kind="small" tone="bad">
-                    We couldn’t read this file.
-                  </T>
-                )}
-              </View>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${file.fileName}`}
-              disabled={acting !== null}
-              onPress={() => remove(file)}
-              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Icon name="trash-outline" size={19} color={c.muted} />
-            </Pressable>
-          </View>
-        ))}
-      <Button
-        label="Add notes"
-        icon="cloud-upload-outline"
-        kind="secondary"
-        onPress={() => void choose()}
-      />
+      {(all ? sure : firstOf(sure)).map((file) => (
+        <View key={file.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${file.fileName}`}
+            disabled={acting !== null || file.status !== 'READY'}
+            onPress={() => void open(file)}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              minHeight: 48,
+              opacity: acting === file.id ? 0.5 : 1,
+            }}
+          >
+            <Icon name="document-text-outline" size={22} />
+            <View style={{ flex: 1 }}>
+              <T numberOfLines={2}>{file.fileName}</T>
+              {file.status === 'FAILED' && (
+                <T kind="small" tone="bad">
+                  We couldn’t read this file.
+                </T>
+              )}
+            </View>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${file.fileName}`}
+            disabled={acting !== null}
+            onPress={() => remove(file)}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="trash-outline" size={19} color={c.muted} />
+          </Pressable>
+        </View>
+      ))}
+      {!all && sure.length > firstOf(sure).length && (
+        <Button label={`Show all ${sure.length} notes`} kind="quiet" onPress={() => setAll(true)} />
+      )}
     </View>
   )
 }

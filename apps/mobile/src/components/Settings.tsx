@@ -102,7 +102,8 @@ export function Segments<V extends string>({
 }: {
   label: string
   value: V
-  options: { value: V; label: string; icon: IconName }[]
+  /** A dot marks something waiting there. */
+  options: { value: V; label: string; icon?: IconName; dot?: boolean }[]
   onChange: (value: V) => void
 }) {
   const c = useColors()
@@ -118,12 +119,17 @@ export function Segments<V extends string>({
           <Pressable
             key={option.value}
             accessibilityRole="radio"
-            accessibilityLabel={option.label}
+            accessibilityLabel={option.dot ? `${option.label}, needs your attention` : option.label}
             accessibilityState={{ checked: on }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, on && { backgroundColor: c.tintStrong }]}
+            style={[
+              styles.segment,
+              option.icon && { minHeight: 58 },
+              on && { backgroundColor: c.tintStrong },
+            ]}
           >
-            <Icon name={option.icon} size={19} color={on ? c.accent : c.muted} />
+            {option.icon && <Icon name={option.icon} size={19} color={on ? c.accent : c.muted} />}
+            {option.dot && <View style={[styles.dot, { backgroundColor: c.bad }]} />}
             <T kind="label" tone={on ? 'accent' : 'muted'} maxFontSizeMultiplier={1.4} center>
               {option.label}
             </T>
@@ -144,9 +150,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   icon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 7, right: 9, width: 8, height: 8, borderRadius: 4 },
   segment: {
     flex: 1,
-    minHeight: 58,
+    minHeight: 44,
     borderRadius: 14,
     paddingVertical: 8,
     gap: 3,

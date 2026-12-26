@@ -291,8 +291,11 @@ export function Choice<V extends string | number>({
   value,
   options,
   onChange,
+  bare,
 }: {
   label: string
+  /** Leaves the label out where the choices explain themselves. Screen readers still say it. */
+  bare?: boolean
   value: V | null
   options: { value: V; label: string }[]
   onChange: (value: V) => void
@@ -300,7 +303,7 @@ export function Choice<V extends string | number>({
   const c = useColors()
   return (
     <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <T kind="label">{label}</T>
+      {!bare && <T kind="label">{label}</T>}
       <View style={styles.wrap}>
         {options.map((option) => {
           const on = option.value === value
