@@ -46,11 +46,11 @@ hidden in Expo Go, which does not contain Google's code, so test it in an EAS bu
 ## Building
 
 ```bash
-npx eas-cli login
-npx eas-cli init                                      # once; put the project ID it prints in app.json
-npx eas-cli build --profile preview --platform android  # an APK to install directly
-npx eas-cli build --profile production --platform ios --auto-submit  # goes to TestFlight
-npx eas-cli build --profile production --platform android            # the file Google Play takes
+eas login
+eas init                                      # once; put the project ID it prints in app.json
+eas build --profile preview --platform android  # an APK to install directly
+eas build --profile production --platform ios --auto-submit  # goes to TestFlight
+eas build --profile production --platform android            # the file Google Play takes
 ```
 
 ## How it fits together
