@@ -12,6 +12,7 @@ import { loadPlanTopics } from './plan-topics'
 import { TimetableService } from './timetable.service'
 import { dailyTimetableSlots } from './daily-timetable'
 import { freeSlots, weeklyBudgetSlots, type BudgetPreferences } from './weekly-budget'
+import { planQuiz } from './quiz-plan'
 import { defaultMarks, recommendDifficulty } from './quiz-scoring'
 import { extractTopicsHeuristically } from '../documents/topic-extraction-fallback'
 import {
@@ -23,7 +24,7 @@ import {
   type ChatMessage,
 } from '../ai/ai.service'
 import { QUESTION_BANK, scoreQuestion, buildTemplateQuestions } from '../questions/question-bank'
-import { AuthUser, QuestionType, TopicSource } from '@assessiq/types'
+import { AuthUser, QuestionDifficulty, QuestionType, TopicSource } from '@assessiq/types'
 import { SetAvailabilityDto } from './dto/set-availability.dto'
 import { GeneratePlanDto } from './dto/generate-plan.dto'
 import { CompleteSessionDto } from './dto/complete-session.dto'
@@ -545,7 +546,7 @@ export class StudyService {
       select: { id: true, content: true },
     })
     const text = lesson ? taughtText(lesson.content) : ''
-    return lesson && text ? { id: lesson.id, text } : null
+    return lesson && text ? { id: lesson.id, text, content: lesson.content } : null
   }
 
   async generateQuiz(topicId: string, dto: GenerateQuizDto, user: AuthUser) {
@@ -555,11 +556,16 @@ export class StudyService {
     })
     if (!topic) throw new NotFoundException('Topic not found')
     await this.coursesService.findOne(topic.courseId, user) // access check
-    const types = dto.types?.length ? dto.types : [QuestionType.MCQ, QuestionType.TRUE_FALSE]
 
     const course = await this.prisma.course.findUniqueOrThrow({ where: { id: topic.courseId } })
     // Once there is a lesson, test only what it taught. Otherwise ground in the student's most relevant material.
     const lesson = await this.latestLesson(topicId)
+    // Older apps let the student choose. Without a choice, the lesson and their last score decide
+    const plan = dto.difficulty ? null : planQuiz(lesson?.content, (await this.nextQuizLevel(topicId, user)) ?? 'MEDIUM')
+    const count = dto.count ?? plan?.count ?? 5
+    const difficulty = dto.difficulty ?? (plan!.difficulty as QuestionDifficulty)
+    const mix = plan && !dto.types?.length && count === plan.count ? plan.mix : undefined
+    const types = mix?.map(m => m.type) ?? (dto.types?.length ? dto.types : [QuestionType.MCQ, QuestionType.TRUE_FALSE])
     const query = [topic.name, topic.description, ...topic.subTopics.map(t => t.name)].filter(Boolean).join('. ')
     const passages = lesson ? [] : await this.retrieval.retrieve(topic.courseId, query, user, {
       k: 8,
@@ -578,9 +584,10 @@ export class StudyService {
     let isAiGenerated = true
     try {
       raw = await this.ai.generateQuestions(sourceText, {
-        count: dto.count,
+        count,
         types,
-        difficulty: dto.difficulty,
+        mix,
+        difficulty,
         topicHint: topic.name,
         userId: user.id,
         organizationId: user.organizationId ?? undefined,
@@ -590,6 +597,8 @@ export class StudyService {
         courseContext: describeCourse(course),
       })
       raw = raw.filter(q => types.includes(q.type as QuestionType) && q.questionText && q.correctAnswer)
+      // Quick ones first, so nobody is stuck on an essay before they have started
+      if (mix) raw.sort((a, b) => types.indexOf(a.type as QuestionType) - types.indexOf(b.type as QuestionType))
       if (raw.length === 0) throw new Error('No usable questions returned')
     } catch (err) {
       this.logger.warn(
@@ -603,10 +612,10 @@ export class StudyService {
       const scored = QUESTION_BANK.filter(q => q.type === 'MCQ' || q.type === 'TRUE_FALSE')
         .map(q => ({ q, score: scoreQuestion(q, searchTerms) }))
         .sort((a, b) => b.score - a.score || Math.random() - 0.5)
-      const picked = scored.slice(0, dto.count).map(s => s.q)
-      const shortfall = dto.count - picked.length
+      const picked = scored.slice(0, count).map(s => s.q)
+      const shortfall = count - picked.length
       if (shortfall > 0) {
-        picked.push(...buildTemplateQuestions(topic.name, ['MCQ', 'TRUE_FALSE'], dto.difficulty, shortfall))
+        picked.push(...buildTemplateQuestions(topic.name, ['MCQ', 'TRUE_FALSE'], difficulty, shortfall))
       }
       raw = picked.map(q => ({
         type: q.type,
@@ -631,7 +640,7 @@ export class StudyService {
             options: q.options ?? undefined,
             correctAnswer: q.correctAnswer,
             explanation: q.explanation ?? null,
-            difficulty: dto.difficulty,
+            difficulty,
             marks: defaultMarks(q.type as QuestionType, q.marks),
             status: 'APPROVED', // self-quizzes are student-initiated and formative — no teacher review needed
             isAiGenerated,
@@ -646,7 +655,7 @@ export class StudyService {
     return saved.map(({ correctAnswer: _correctAnswer, explanation: _explanation, ...q }) => q)
   }
 
-  async submitQuiz(topicId: string, dto: SubmitQuizDto, user: AuthUser) {
+  async submitQuiz(topicId: string, dto: SubmitQuizDto, user: AuthUser, timeZone?: string) {
     const questions = await this.prisma.question.findMany({
       where: { id: { in: dto.answers.map(a => a.questionId) }, topicId, createdById: user.id },
     })
@@ -718,6 +727,15 @@ export class StudyService {
     const scorePercent = possible > 0 ? Math.round((earned / possible) * 100) : null
     let planMessage: string | null = null
     let attemptId: string | null = null
+    // Before any replanning, which would otherwise move the session just finished to another day.
+    // Handing in a mostly empty quiz is not studying
+    const answered = dto.answers.filter(a => byId.has(a.questionId) && (a.selectedAnswer || a.textAnswer?.trim())).length
+    const sessionDone =
+      answered * 2 >= questions.length &&
+      (await this.finishTopicToday(topicId, user, timeZone).catch(err => {
+        this.logger.warn(`Session not marked done after quiz: ${String(err)}`)
+        return false
+      }))
 
     if (scorePercent !== null) {
       attemptId = await this.saveQuizAttempt(
@@ -729,7 +747,7 @@ export class StudyService {
         this.logger.warn(`Plan adjustment after quiz failed: ${String(err)}`)
         return null
       })
-    }
+    } else if (sessionDone) await this.adjustAfterSession(topic.courseId, user)
 
     const difficulty = questions[0]!.difficulty
     return {
@@ -741,7 +759,33 @@ export class StudyService {
       isWeak: scorePercent !== null && scorePercent < WEAK_TOPIC_THRESHOLD,
       recommendedDifficulty: recommendDifficulty(difficulty, scorePercent),
       planMessage,
+      /** Whether this quiz ticked the topic off the student's plan */
+      sessionDone,
     }
+  }
+
+  /**
+   * Studying a topic and taking its quiz is what its session asked for, so nobody has to tick it off by hand.
+   * Covers all of today's sessions on the topic or, with none today, the oldest one missed.
+   */
+  private async finishTopicToday(topicId: string, user: AuthUser, timeZone?: string) {
+    const tomorrow = this.nextBudgetDay({ timeZone } as BudgetPreferences)
+    const today = new Date(tomorrow)
+    today.setUTCDate(today.getUTCDate() - 1)
+    const due = await this.prisma.studySession.findMany({
+      where: {
+        studentId: user.id,
+        topicId,
+        studyPlan: { status: 'ACTIVE' },
+        status: { in: ['NOT_STARTED', 'IN_PROGRESS'] },
+        scheduledDate: { lt: tomorrow },
+      },
+      orderBy: { scheduledDate: 'asc' },
+    })
+    const todays = due.filter(s => s.scheduledDate >= today)
+    const finished = todays.length ? todays : due.slice(0, 1)
+    for (const session of finished) await this.saveCompletion(this.prisma, session, {}, new Date())
+    return finished.length > 0
   }
 
   async saveQuizAttempt(
@@ -776,10 +820,19 @@ export class StudyService {
       select: { id: true, difficulty: true, scorePercent: true, questionCount: true, createdAt: true },
     })
     const last = attempts[0]
-    return {
-      attempts,
-      recommendedDifficulty: last ? recommendDifficulty(last.difficulty, last.scorePercent) : 'EASY',
-    }
+    const next = last ? recommendDifficulty(last.difficulty, last.scorePercent) : null
+    const lesson = await this.latestLesson(topicId)
+    return { attempts, recommendedDifficulty: next ?? 'EASY', plan: planQuiz(lesson?.content, next ?? 'MEDIUM') }
+  }
+
+  /** Harder after a good score, gentler after a poor one. Null before the first quiz. */
+  private async nextQuizLevel(topicId: string, user: AuthUser) {
+    const last = await this.prisma.selfQuizAttempt.findFirst({
+      where: { studentId: user.id, topicId },
+      orderBy: { createdAt: 'desc' },
+      select: { difficulty: true, scorePercent: true },
+    })
+    return last && recommendDifficulty(last.difficulty, last.scorePercent)
   }
 
   /**

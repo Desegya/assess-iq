@@ -101,6 +101,18 @@ test('a saved course answers every study screen after the app restarts', () => {
   assert.equal(box.packs.c1!.ready, true)
 })
 
+test('today’s session on a topic is found until it is finished', () => {
+  const { box } = saved()
+  const open = box.openSessions('t1')
+  assert.deepEqual(
+    open.map((s) => s.id),
+    ['s1'],
+  )
+  assert.deepEqual(box.openSessions('nothing'), [])
+  box.add({ type: 'session.complete', sessionId: 's1', topicId: 't1' })
+  assert.deepEqual(box.openSessions('t1'), [])
+})
+
 test('finished work shows at once, survives a restart and is sent until settled', () => {
   const { box, open } = saved()
   box.add({ type: 'flashcard.review', flashcardId: 'f1', rating: 'good' })

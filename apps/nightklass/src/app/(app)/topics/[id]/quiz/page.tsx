@@ -47,19 +47,40 @@ interface SubmitResponse {
   isWeak: boolean
   recommendedDifficulty: Difficulty
   planMessage: string | null
+  /** This quiz ticked the topic off today's plan */
+  sessionDone?: boolean
 }
 
-const DIFFICULTIES: { value: Difficulty; label: string; hint: string }[] = [
-  { value: 'EASY', label: 'Basic', hint: 'Recall and definitions' },
-  { value: 'MEDIUM', label: 'Intermediate', hint: 'Understanding and application' },
-  { value: 'HARD', label: 'Advanced', hint: 'Analysis and multi-step problems' },
-]
+interface QuizPlan {
+  difficulty: Difficulty
+  count: number
+  mix: { type: QuestionType; count: number }[]
+  minutes: number
+  parts: number | null
+}
+interface History {
+  attempts: { difficulty: Difficulty }[]
+  plan?: QuizPlan
+}
 
-const FORMATS: { id: string; label: string; types: QuestionType[] }[] = [
-  { id: 'objective', label: 'Multiple choice', types: ['MCQ', 'TRUE_FALSE'] },
-  { id: 'short', label: 'Short answer & calculations', types: ['SHORT_ANSWER'] },
-  { id: 'theory', label: 'Structured & essay', types: ['THEORY'] },
-]
+const LEVELS: Difficulty[] = ['EASY', 'MEDIUM', 'HARD']
+const TYPE_NAMES: Record<QuestionType, [one: string, many: string]> = {
+  MCQ: ['multiple choice question', 'multiple choice questions'],
+  TRUE_FALSE: ['true or false question', 'true or false questions'],
+  SHORT_ANSWER: ['short answer', 'short answers'],
+  THEORY: ['longer written answer', 'longer written answers'],
+}
+
+/** Why this quiz, in a sentence. The student does not choose it, so they should know what it rests on. */
+function reason({ attempts, plan }: History) {
+  const last = attempts[0]
+  const step = last && plan ? LEVELS.indexOf(plan.difficulty) - LEVELS.indexOf(last.difficulty) : 0
+  if (step > 0) return 'A step harder than last time, because you did well.'
+  if (step < 0) return 'A little gentler than last time, so you can build back up.'
+  return plan?.parts
+    ? `Chosen from your lesson, to check all ${plan.parts} parts of it.`
+    : 'Chosen to check how well you understand this topic.'
+}
 
 const isWritten = (t: QuestionType) => t === 'SHORT_ANSWER' || t === 'THEORY'
 
@@ -70,10 +91,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
   const [questions, setQuestions] = useState<QuizQuestion[] | null>(null)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [result, setResult] = useState<SubmitResponse | null>(null)
-  const [count, setCount] = useState(5)
-  const [difficulty, setDifficulty] = useState<Difficulty>('MEDIUM')
-  const [recommended, setRecommended] = useState<Difficulty | null>(null)
-  const [formats, setFormats] = useState<Set<string>>(new Set(['objective']))
+  const [history, setHistory] = useState<History | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cardsMade, setCardsMade] = useState<number | null>(null)
@@ -81,13 +99,8 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
 
   useEffect(() => {
     api
-      .get<{ recommendedDifficulty: Difficulty; attempts: unknown[] }>(
-        `/study/topics/${id}/quiz/history`,
-      )
-      .then((h) => {
-        setDifficulty(h.recommendedDifficulty)
-        if (h.attempts.length) setRecommended(h.recommendedDifficulty)
-      })
+      .get<History>(`/study/topics/${id}/quiz/history`)
+      .then(setHistory)
       .catch(() => undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
@@ -96,29 +109,14 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
     if (result?.scorePercent != null && result.scorePercent >= 70) celebrate()
   }, [result])
 
-  function toggleFormat(f: string) {
-    setFormats((prev) => {
-      const next = new Set(prev)
-      if (next.has(f) && next.size > 1) next.delete(f)
-      else next.add(f)
-      return next
-    })
-  }
-
-  async function handleGenerate(nextDifficulty?: Difficulty) {
+  async function handleGenerate() {
     setError(null)
     setLoading(true)
     setResult(null)
     setCardsMade(null)
-    const d = nextDifficulty ?? difficulty
-    if (nextDifficulty) setDifficulty(nextDifficulty)
     try {
-      const types = FORMATS.filter((f) => formats.has(f.id)).flatMap((f) => f.types)
-      const qs = await api.post<QuizQuestion[]>(`/study/topics/${id}/quiz/generate`, {
-        count,
-        difficulty: d,
-        types,
-      })
+      // The server picks the questions that suit the lesson and the last score
+      const qs = await api.post<QuizQuestion[]>(`/study/topics/${id}/quiz/generate`, {})
       setQuestions(qs)
       setAnswers({})
       window.scrollTo({ top: 0 })
@@ -141,7 +139,10 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
             : { questionId: q.id, selectedAnswer: answers[q.id] },
         ),
       }
-      setResult(await api.post<SubmitResponse>(`/study/topics/${id}/quiz/submit`, body))
+      const timeZone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)
+      setResult(
+        await api.post<SubmitResponse>(`/study/topics/${id}/quiz/submit?timeZone=${timeZone}`, body),
+      )
       window.scrollTo({ top: 0 })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit quiz')
@@ -187,76 +188,31 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
       )}
 
       {!questions && (
-        <div className="card p-6 space-y-5">
-          <div>
-            <p className="text-sm font-medium text-slate-700 mb-2">Level</p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {DIFFICULTIES.map((d) => (
-                <button
-                  key={d.value}
-                  type="button"
-                  aria-pressed={difficulty === d.value}
-                  onClick={() => setDifficulty(d.value)}
-                  className={`rounded-xl px-3 py-2.5 text-left border-2 transition-colors ${
-                    difficulty === d.value
-                      ? 'border-violet-500 bg-violet-50'
-                      : 'border-slate-100 hover:border-slate-200'
-                  }`}
-                >
-                  <span className="block text-sm font-semibold text-slate-800">{d.label}</span>
-                  <span className="block text-[11px] text-slate-500">{d.hint}</span>
-                </button>
-              ))}
-            </div>
-            {recommended && (
-              <p className="text-xs text-violet-600 mt-2">
-                Recommended from your last quiz:{' '}
-                {DIFFICULTIES.find((d) => d.value === recommended)!.label}
+        <div className="card space-y-5 p-6">
+          <div aria-live="polite">
+            <h2 className="text-xl font-semibold text-slate-900">
+              {history?.plan ? `${history.plan.count} questions for you` : 'Your quiz'}
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {history ? reason(history) : 'Chosen to check how well you understand this topic.'}
+            </p>
+          </div>
+          {history?.plan && (
+            <>
+              <ul className="space-y-2 text-sm text-slate-700">
+                {history.plan.mix.map((m) => (
+                  <li key={m.type} className="flex items-center gap-2">
+                    <Icon name="check" className="h-4 w-4 text-violet-600" />
+                    {m.count} {TYPE_NAMES[m.type][m.count === 1 ? 0 : 1]}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-slate-500">
+                About {history.plan.minutes} minutes. Written answers are marked by AI, with
+                feedback.
               </p>
-            )}
-          </div>
-
-          <div>
-            <p className="text-sm font-medium text-slate-700 mb-2">Question types</p>
-            <div className="flex flex-wrap gap-2">
-              {FORMATS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={formats.has(f.id)}
-                  onClick={() => toggleFormat(f.id)}
-                  className={`text-xs font-semibold rounded-xl px-3 py-2 transition-colors ${
-                    formats.has(f.id)
-                      ? 'bg-violet-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            {(formats.has('short') || formats.has('theory')) && (
-              <p className="text-xs text-slate-400 mt-2">
-                Written answers are marked by AI against a marking scheme, with feedback.
-              </p>
-            )}
-          </div>
-
-          <div className="w-32">
-            <label htmlFor="count" className="block text-sm font-medium text-slate-700 mb-1.5">
-              Questions
-            </label>
-            <input
-              id="count"
-              type="number"
-              min={1}
-              max={20}
-              value={count}
-              onChange={(e) => setCount(Number(e.target.value))}
-              className="input-base"
-            />
-          </div>
-
+            </>
+          )}
           <button
             onClick={() => void handleGenerate()}
             disabled={loading}
@@ -400,7 +356,7 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
             )}
           </div>
 
-          <NextStep step={step} topicId={id} weak={result.isWeak}>
+          <NextStep step={step} topicId={id} weak={result.isWeak} done={result.sessionDone}>
             {result.mistakes > 0 && result.attemptId && cardsMade === null && (
               <button onClick={handleFlashcards} className="btn-secondary text-sm">
                 Make flashcards from my {result.mistakes} mistake
@@ -413,15 +369,13 @@ export default function QuizPage({ params }: { params: Promise<{ id: string }> }
               </Link>
             )}
             <button
-              onClick={() => void handleGenerate(result.recommendedDifficulty)}
+              onClick={() => void handleGenerate()}
               disabled={loading}
               className="btn-secondary text-sm"
             >
               {loading
                 ? 'Writing…'
-                : result.recommendedDifficulty !== difficulty
-                  ? `Try a ${DIFFICULTIES.find((d) => d.value === result.recommendedDifficulty)!.label.toLowerCase()} quiz`
-                  : 'Another quiz'}
+                : 'Another quiz'}
             </button>
           </NextStep>
 

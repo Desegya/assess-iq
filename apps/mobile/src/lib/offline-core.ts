@@ -507,6 +507,10 @@ export class Offline {
       }))
   }
 
+  /** Today's unfinished sessions on a topic, which taking its quiz completes. */
+  openSessions(topicId: string) {
+    return (this.today() ?? []).filter((s) => s.topic?.id === topicId && s.status !== 'COMPLETED')
+  }
   private today(): StudySession[] | undefined {
     const today = dayKey(this.now())
     // Today's list from earlier also covers courses that are not saved here

@@ -1,17 +1,19 @@
 import { IsArray, IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator'
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
+import { ApiPropertyOptional } from '@nestjs/swagger'
 import { QuestionDifficulty, QuestionType } from '@assessiq/types'
 
 export class GenerateQuizDto {
-  @ApiProperty({ example: 5, minimum: 1, maximum: 20 })
+  @ApiPropertyOptional({ example: 5, minimum: 1, maximum: 20, description: 'Leave out, with difficulty and types, for the quiz that suits the lesson' })
   @IsInt()
   @Min(1)
   @Max(20)
-  count!: number
+  @IsOptional()
+  count?: number
 
-  @ApiProperty({ enum: QuestionDifficulty, example: QuestionDifficulty.MEDIUM })
+  @ApiPropertyOptional({ enum: QuestionDifficulty, example: QuestionDifficulty.MEDIUM })
   @IsEnum(QuestionDifficulty)
-  difficulty!: QuestionDifficulty
+  @IsOptional()
+  difficulty?: QuestionDifficulty
 
   @ApiPropertyOptional({
     enum: QuestionType,

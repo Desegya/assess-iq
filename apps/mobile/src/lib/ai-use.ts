@@ -15,6 +15,7 @@ const QUIZ_ANSWERS = /^\/study\/topics\/[^/]+\/quiz\/submit$/
 
 export function usesAi(method: string, path: string, body?: unknown) {
   if (method !== 'POST') return false
+  path = path.split('?')[0]!
   // Multiple choice is marked without AI
   if (QUIZ_ANSWERS.test(path))
     return !!(body as { answers?: object[] }).answers?.some((a) => 'textAnswer' in a)

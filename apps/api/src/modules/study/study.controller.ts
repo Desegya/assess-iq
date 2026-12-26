@@ -150,8 +150,9 @@ export class StudyController {
     @Param('topicId') topicId: string,
     @Body() dto: SubmitQuizDto,
     @CurrentUser() user: AuthUser,
+    @Query() query: StudyDayQueryDto,
   ) {
-    return this.studyService.submitQuiz(topicId, dto, user)
+    return this.studyService.submitQuiz(topicId, dto, user, query.timeZone)
   }
 
   @Get('topics/:topicId/quiz/history')

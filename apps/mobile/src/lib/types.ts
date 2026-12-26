@@ -119,6 +119,18 @@ export interface QuizQuestion {
   questionType: QuestionType
   options: { key: string; text: string }[] | null
 }
+/** The quiz the server chose for a lesson. */
+export interface QuizPlan {
+  difficulty: Difficulty
+  count: number
+  mix: { type: QuestionType; count: number }[]
+  minutes: number
+  parts: number | null
+}
+export interface QuizHistory {
+  attempts: { difficulty: Difficulty }[]
+  plan?: QuizPlan
+}
 export interface QuizResult {
   attemptId: string | null
   scorePercent: number | null
@@ -127,6 +139,8 @@ export interface QuizResult {
   isWeak: boolean
   recommendedDifficulty: Difficulty
   planMessage: string | null
+  /** This quiz ticked the topic off today's plan. */
+  sessionDone?: boolean
   results: {
     questionId: string
     isCorrect: boolean | null

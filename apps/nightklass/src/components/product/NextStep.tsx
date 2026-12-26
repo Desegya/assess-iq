@@ -86,11 +86,14 @@ export function NextStep({
   step,
   topicId,
   weak,
+  done,
   children,
 }: {
   step: NextStepState
   topicId: string
   weak: boolean
+  /** The quiz already ticked today's session off */
+  done?: boolean
   children?: ReactNode
 }) {
   const api = useApi()
@@ -131,7 +134,10 @@ export function NextStep({
         </div>
       )}
 
-      {!weak && loaded?.session && (
+      {done && (
+        <p className="mt-4 text-sm font-semibold text-emerald-700">✓ Ticked off your study plan</p>
+      )}
+      {!done && !weak && loaded?.session && (
         <div className="mt-4 text-sm text-slate-600" aria-live="polite">
           {marking === 'done' ? (
             <p className="font-semibold text-emerald-700">✓ Today’s session is marked done</p>

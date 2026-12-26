@@ -22,6 +22,7 @@ function setup(lesson: { content: unknown } | null) {
     topic: { findUnique: vi.fn().mockResolvedValue({ id: 'waves', name: 'Waves', courseId: 'physics', subTopics: [] }) },
     course: { findUniqueOrThrow: vi.fn().mockResolvedValue({ title: 'Physics', subject: 'Physics' }) },
     topicLesson: { findFirst: vi.fn().mockResolvedValue(lesson) },
+    selfQuizAttempt: { findFirst: vi.fn().mockResolvedValue(null) },
     question: { create: vi.fn(({ data }) => Promise.resolve({ id: 'q', ...data })) },
     flashcard: { create: vi.fn(({ data }) => Promise.resolve({ id: 'c', ...data })) },
   }
@@ -67,6 +68,31 @@ describe('quizzes and flashcards after a lesson', () => {
     expect(retrieval.retrieve).not.toHaveBeenCalled()
   })
 
+  it('are sized and mixed to suit the lesson when the student does not choose', async () => {
+    const { db, ai, service } = setup({ content })
+    ai.generateQuestions.mockResolvedValue(
+      ['THEORY', 'MCQ'].map((type) => ({ type, questionText: type, correctAnswer: 'A' })),
+    )
+    const made = await service.generateQuiz('waves', {}, user)
+    const mix = [
+      { type: 'MCQ', count: 2 },
+      { type: 'SHORT_ANSWER', count: 2 },
+      { type: 'THEORY', count: 1 },
+    ]
+    expect(ai.generateQuestions).toHaveBeenCalledWith(
+      taughtText(content),
+      expect.objectContaining({ count: 5, difficulty: 'MEDIUM', mix }),
+    )
+    expect(made.map((q) => q.questionType)).toEqual(['MCQ', 'THEORY'])
+
+    db.selfQuizAttempt.findFirst.mockResolvedValue({ difficulty: 'MEDIUM', scorePercent: 30 })
+    await service.generateQuiz('waves', {}, user)
+    expect(ai.generateQuestions).toHaveBeenLastCalledWith(
+      taughtText(content),
+      expect.objectContaining({ difficulty: 'EASY' }),
+    )
+  })
+
   it('never substitute unrelated stock questions when the AI fails', async () => {
     const { db, ai, service } = setup({ content })
     ai.generateQuestions.mockRejectedValue(new Error('down'))
@@ -88,6 +114,14 @@ describe('quizzes and flashcards after a lesson', () => {
 })
 
 describe('question instructions', () => {
+  it('ask for an exact mix only when one was chosen', () => {
+    const build = (mix?: object[]) =>
+      (AiService.prototype as unknown as { buildPrompt: (text: string, opts: object) => string }).buildPrompt('TEXT', {
+        ...quiz, types: [QuestionType.MCQ], mix,
+      })
+    expect(build([{ type: 'MCQ', count: 4 }, { type: 'THEORY', count: 1 }])).toContain('4 MCQ, 1 THEORY')
+    expect(build()).toContain('roughly evenly')
+  })
   const build = (taughtLesson: boolean) =>
     (AiService.prototype as unknown as { buildPrompt: (text: string, opts: object) => string }).buildPrompt('TEXT', {
       ...quiz, types: [QuestionType.MCQ], groundedInMaterial: true, taughtLesson,

@@ -133,6 +133,30 @@ test('nobody can sync onto, download or list another student’s work', async ()
   assert.equal((await call('/offline/sync', null, { sentAt: new Date().toISOString(), actions: [shared] })).status, 401)
 })
 
+test('finishing a topic’s quiz ticks it off today’s plan, and only that topic', async () => {
+  const user = await learner('done'), c = await course(user)
+  const other = await prisma.topic.create({ data: { courseId: c.id, name: 'Optics', order: 1 } })
+  const plan = await prisma.studyPlan.create({ data: { studentId: user.id, courseId: c.id, examDate: new Date(Date.now() + 30 * DAY), status: 'ACTIVE' } })
+  const day = (offset) => new Date(`${new Date(Date.now() + offset * DAY).toISOString().slice(0, 10)}T00:00:00Z`)
+  const session = (topicId, offset) => prisma.studySession.create({ data: { studyPlanId: plan.id, studentId: user.id, courseId: c.id, topicId, scheduledDate: day(offset), estimatedMinutes: 40 } })
+  const [missed, first, second, later, optics] = [await session(c.topic.id, -2), await session(c.topic.id, 0), await session(c.topic.id, 0), await session(c.topic.id, 3), await session(other.id, 0)]
+  const [one, two] = [await c.question([]), await c.question([])]
+  const status = async (s) => (await prisma.studySession.findUnique({ where: { id: s.id } }))?.status
+  const submit = (answers) => call(`/study/topics/${c.topic.id}/quiz/submit?timeZone=UTC`, user.token, { answers })
+
+  const blank = await submit([{ questionId: one.id }, { questionId: two.id }])
+  assert.equal(blank.body.sessionDone, false); assert.equal(await status(first), 'NOT_STARTED')
+
+  // A poor score still means the session was studied
+  const poor = await submit([{ questionId: one.id, selectedAnswer: 'B' }, { questionId: two.id, selectedAnswer: 'B' }])
+  assert.equal(poor.body.sessionDone, true, JSON.stringify(poor.body)); assert.equal(poor.body.isWeak, true)
+  assert.deepEqual([await status(first), await status(second)], ['COMPLETED', 'COMPLETED'])
+  assert.notEqual(await status(optics), 'COMPLETED'); assert.notEqual(await status(later), 'COMPLETED')
+  const today = await call('/study/sessions/today?timeZone=UTC', user.token)
+  assert.ok(today.body.filter(s => s.topicId === c.topic.id).every(s => s.status === 'COMPLETED'), JSON.stringify(today.body))
+  assert.ok(missed)
+})
+
 test('a download has the newest lesson, only its own quiz, and nothing secret', async () => {
   const user = await learner('download'), c = await course(user)
   const mine = await c.question(['nightklass-self-quiz', `lesson:${c.lesson.id}`])

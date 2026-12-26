@@ -450,12 +450,8 @@ test('opening the quiz on a slow connection shows progress straight away', async
   await expect(page.getByRole('heading', { name: 'See what you know.' })).toBeVisible()
 })
 
-async function finishQuiz(page: Page, scorePercent: number, next: object | null) {
-  const base = '**/study/topics/feedback-topic'
-  await page.route(`${base}/quiz/history`, (route) =>
-    route.fulfill({ json: { recommendedDifficulty: 'MEDIUM', attempts: [] } }),
-  )
-  await page.route(`${base}/quiz/generate`, (route) =>
+async function mockQuestions(page: Page) {
+  await page.route('**/study/topics/feedback-topic/quiz/generate', (route) =>
     route.fulfill({
       json: [
         {
@@ -472,7 +468,15 @@ async function finishQuiz(page: Page, scorePercent: number, next: object | null)
       ],
     }),
   )
-  await page.route(`${base}/quiz/submit`, (route) =>
+}
+
+async function finishQuiz(page: Page, scorePercent: number, next: object | null, extra = {}) {
+  const base = '**/study/topics/feedback-topic'
+  await page.route(`${base}/quiz/history`, (route) =>
+    route.fulfill({ json: { recommendedDifficulty: 'MEDIUM', attempts: [] } }),
+  )
+  await mockQuestions(page)
+  await page.route(`${base}/quiz/submit?*`, (route) =>
     route.fulfill({
       json: {
         attemptId: 'attempt',
@@ -485,6 +489,7 @@ async function finishQuiz(page: Page, scorePercent: number, next: object | null)
         isWeak: scorePercent < 60,
         recommendedDifficulty: 'MEDIUM',
         planMessage: null,
+        ...extra,
       },
     }),
   )
@@ -543,6 +548,44 @@ test('a finished quiz still offers a way on when the next step cannot load', asy
   await expect(card.getByRole('link', { name: 'Open today’s plan' })).toHaveAttribute('href', '/today')
 })
 
+test('the quiz is chosen for the student, and finishing it ticks off the plan', async ({ page }) => {
+  let asked: unknown
+  const base = '**/study/topics/feedback-topic'
+  page.on('request', (r) => {
+    if (r.url().endsWith('/quiz/generate')) asked = r.postDataJSON()
+  })
+  const card = await finishQuiz(page, 0, { ...nextTopic, session: null }, { sessionDone: true })
+  expect(asked).toEqual({})
+  await expect(card).toContainText('Ticked off your study plan')
+
+  await page.unroute(`${base}/quiz/history`)
+  await page.route(`${base}/quiz/history`, (route) =>
+    route.fulfill({
+      json: {
+        recommendedDifficulty: 'HARD',
+        attempts: [{ difficulty: 'MEDIUM' }],
+        plan: {
+          difficulty: 'HARD',
+          count: 8,
+          minutes: 19,
+          parts: 6,
+          mix: [
+            { type: 'MCQ', count: 5 },
+            { type: 'SHORT_ANSWER', count: 2 },
+            { type: 'THEORY', count: 1 },
+          ],
+        },
+      },
+    }),
+  )
+  await page.goto('/topics/feedback-topic/quiz')
+  await expect(page.getByRole('heading', { name: '8 questions for you' })).toBeVisible()
+  await expect(page.getByText('A step harder than last time')).toBeVisible()
+  await expect(page.getByText('1 longer written answer', { exact: true })).toBeVisible()
+  await expect(page.getByText('Level', { exact: true })).toBeHidden()
+  await page.screenshot({ path: test.info().outputPath('quiz-plan.png'), fullPage: true })
+})
+
 test('focus mode follows browser fullscreen changes and preserves quiz choices', async ({
   page,
 }) => {
@@ -550,6 +593,7 @@ test('focus mode follows browser fullscreen changes and preserves quiz choices',
   await page.route('**/study/topics/feedback-topic/quiz/history', (route) =>
     route.fulfill({ json: { recommendedDifficulty: 'MEDIUM', attempts: [] } }),
   )
+  await mockQuestions(page)
   await openFeedbackLesson(page)
   await page.getByRole('button', { name: 'Enter focus mode', exact: true }).click()
   expect(await page.evaluate(() => (window as any).__focusFullscreenOptions)).toMatchObject({
@@ -557,12 +601,12 @@ test('focus mode follows browser fullscreen changes and preserves quiz choices',
   })
   await page.getByRole('link', { name: 'Quiz me on this', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Exit focus mode', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: /Advanced/ }).click()
-  const selected = page.getByRole('button', { name: /Advanced/ })
-  await expect(selected).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Start quiz' }).click()
+  const selected = page.getByRole('radio', { name: 'Matter' })
+  await selected.check()
   await page.getByRole('button', { name: 'Exit focus mode', exact: true }).click()
   expect(await page.evaluate(() => document.fullscreenElement)).toBeNull()
-  await expect(selected).toHaveAttribute('aria-pressed', 'true')
+  await expect(selected).toBeChecked()
   await page.getByRole('button', { name: 'Enter focus mode', exact: true }).click()
   await page.evaluate(() => document.exitFullscreen())
   await expect(page.getByRole('button', { name: 'Enter focus mode', exact: true })).toBeVisible()

@@ -38,7 +38,7 @@ test('leaves everything else alone', () => {
 })
 
 test('only written quiz answers need AI marking', () => {
-  const path = '/study/topics/t1/quiz/submit'
+  const path = '/study/topics/t1/quiz/submit?timeZone=Africa%2FLagos'
   assert.equal(usesAi('POST', path, { answers: [{ selectedAnswer: 'A' }] }), false)
   assert.equal(
     usesAi('POST', path, { answers: [{ selectedAnswer: 'A' }, { textAnswer: 'Because' }] }),
