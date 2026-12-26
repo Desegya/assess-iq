@@ -1,5 +1,5 @@
 import { Injectable, Logger, BadRequestException, Inject } from '@nestjs/common'
-import { cleanGeneratedQuestions, coverageExcerpt } from './question-quality'
+import { cleanGeneratedQuestions, coverageExcerpt, mixOptions } from './question-quality'
 import { AiQuotaService } from './ai-quota.service'
 import { LLM_PROVIDER, type LlmMessage, type LlmProvider } from './providers/llm-provider'
 import {
@@ -36,7 +36,7 @@ export interface WrittenAnswerToGrade {
 /** Bump whenever grading instructions or input structure change, so results stay traceable. */
 export const GRADING_PROMPT_VERSION = 'written-grading/2026-10-30.1'
 /** Bump whenever question-generation instructions change. */
-export const GENERATION_PROMPT_VERSION = 'question-generation/2026-12-23.1'
+export const GENERATION_PROMPT_VERSION = 'question-generation/2026-12-26.1'
 
 // Learner-facing text is rendered with KaTeX, so formulas must use LaTeX delimiters.
 const MATH_NOTATION = `Write every mathematical, chemical or physical formula in LaTeX: inline as $...$ (for example $x^2 + 3x - 4 = 0$, $\\frac{a}{b}$, $\\mathrm{H_2SO_4}$) and standalone equations as $$...$$. For pronunciation and English sounds, use Unicode IPA as ordinary text, for example /ʃ/, /ə/, /tʃ/ and /ˈtiːtʃə/. Preserve phonemic slashes /…/, phonetic brackets […], stress marks, length marks and combining diacritics. Never wrap IPA in math delimiters or replace it with approximate English spelling. Do not use $ for money; write amounts like ₦500 or 500 naira. Inside JSON strings, escape each backslash (write \\\\frac, not \\frac).`
@@ -194,6 +194,8 @@ export interface ChatMessage {
 interface GenerateOptions {
   count: number
   types: QuestionType[]
+  /** Exactly how many of each type, for a quiz checking that a topic was understood */
+  mix?: { type: QuestionType; count: number }[]
   difficulty: QuestionDifficulty
   topicHint?: string
   userId: string
@@ -335,9 +337,9 @@ DOCUMENT:\n${text}`,
     // A lesson is kept whole where possible, so nothing it teaches is hidden from the question writer
     const text = grounded ? coverageExcerpt(extractedText, opts.taughtLesson ? 60_000 : 24_000) : extractedText.slice(0, 12_000)
 
-    const run = async (count: number, avoid: string[]) => {
+    const run = async (count: number, avoid: string[], mix = opts.mix) => {
       const { text: output, model } = await this.completeDetailed(
-        this.buildPrompt(text, { ...opts, count }, avoid),
+        this.buildPrompt(text, { ...opts, count, mix }, avoid),
         Math.min(16_000, 1_500 + count * 450),
         'GENERATE_QUESTIONS',
         { ...opts, relatedEntityId: opts.documentId },
@@ -347,16 +349,22 @@ DOCUMENT:\n${text}`,
     }
 
     const first = await run(opts.count, [])
-    let { kept: questions, dropped } = cleanGeneratedQuestions(first.questions)
-    // Replace questions that still referred to the notes, once
+    const { kept, dropped, guessable } = cleanGeneratedQuestions(first.questions)
+    let questions = kept
+    // Replace questions that still referred to the notes, or give their answer away, once
     if (dropped > 0 && questions.length < opts.count) {
       try {
-        const extra = await run(opts.count - questions.length, questions.map((q) => q.questionText))
+        const missing = opts.mix
+          ?.map((m) => ({ ...m, count: m.count - questions.filter((q) => q.type === m.type).length }))
+          .filter((m) => m.count > 0)
+        const extra = await run(opts.count - questions.length, questions.map((q) => q.questionText), missing)
         questions = [...questions, ...cleanGeneratedQuestions(extra.questions).kept].slice(0, opts.count)
       } catch (err) {
         this.logger.warn(`event=question_topup_failed reason=${err instanceof Error ? err.message : 'unknown'}`)
       }
     }
+    // Better an easy question than a short quiz
+    questions = mixOptions([...questions, ...guessable].slice(0, Math.max(questions.length, opts.count)))
     this.logger.log(`Generated ${questions.length} questions for ${opts.documentId} (replaced ${dropped})`)
     return { questions, model: first.model, promptVersion: GENERATION_PROMPT_VERSION }
   }
@@ -1106,7 +1114,14 @@ Cover the topic evenly and do not ask two questions that test the same point. Li
 ${opts.courseContext ? `\nCOURSE: ${opts.courseContext}\n` : ''}
 - Difficulty: ${opts.difficulty} (EASY = recall and definitions, MEDIUM = understanding and application, HARD = analysis, multi-step problems and evaluation)
 - Question types to use: ${typeDescriptions}${opts.topicHint ? `\n- Focus on: ${opts.topicHint}` : ''}
-- Distribute question types roughly evenly across the types listed
+${
+      opts.mix
+        ? `- Write exactly this many of each type: ${opts.mix.map((m) => `${m.count} ${m.type}`).join(', ')}
+- This quiz must show whether the student understands the topic or only recognises its words. Ask one or two recall questions;
+  the rest must need the student to explain, apply, compare or work something out, as far as the difficulty allows.
+- A THEORY question here is worth exactly 5 marks`
+        : '- Distribute question types roughly evenly across the types listed'
+    }
 
 ${scope}
 
@@ -1116,16 +1131,34 @@ HOW QUESTIONS MUST READ
   "the passage", "the lecture", "the material", "the document", "as discussed in class", "the lecturer" or anything similar,
   in the question, the options, the answer or the explanation. State facts directly, the way a textbook or examiner would.
 - One clear, unambiguous correct answer. Do not give the answer away in the question.
-- MCQ: exactly 4 options (A, B, C, D) that are plausible to a student who has not mastered the topic and similar in length.
-  Never use "all of the above", "none of the above" or joke options.
+- MCQ: exactly 4 options (A, B, C, D). Never use "all of the above", "none of the above" or joke options.
 - TRUE_FALSE: options must be exactly [{"key":"A","text":"True"},{"key":"B","text":"False"}]; avoid trick wording and double negatives.
+  Make about half of them true. Do not give a false one away with "only", "always", "never", "must" or "all": make it false
+  through a specific, believable mistake about the subject.
+
+NOBODY MAY GUESS THE ANSWER WITHOUT STUDYING
+A clever person who never studied this topic will try to pass by elimination and common sense. Defeat them:
+- Every wrong option is what a student who half-understands the topic would choose: a neighbouring concept, a definition that
+  fits a related term, a missing or extra condition, cause and effect swapped, a right idea in the wrong case, a slip in the working.
+  Record that misunderstanding in the option's "mistake". If you cannot name a real one, the option is too weak: replace it.
+- Every option answers the question asked and belongs to the same category: four offences, four causes, four definitions, four values.
+  Never set one relevant option among ordinary, harmless or unrelated ones. For "which is an example of X", the wrong options are
+  close cases that just fail to be X.
+- The correct option must not stand out: not the longest, most detailed, most careful or most formal, not the only one repeating
+  words from the question, not the only bad (or only good) thing in the list. Give all four the same shape and length.
+- Prefer a short situation to judge, or a comparison between ideas easily confused, to "which best describes X".
+- No option may excuse or rule itself out in its own words ("as permitted", "with consent", "by mistake", "for its normal purpose",
+  "but does not enter"). When asking for a breach, fault or error, the wrong options are other breaches, faults or errors.
+- Exactly one option may be defensible. Before returning, argue for each wrong option as a strong student would; if the argument
+  holds, change the option or make the question more precise.
+- Refer to options by what they say, never by letter, because their order will change.
 - Explanations teach: say why the answer is right (and, for MCQ, why the tempting wrong option is wrong) without citing any source.
 ${avoid.length ? `\nThese questions already exist; do not repeat or closely paraphrase them:\n${avoid.map((q) => `- ${q}`).join('\n')}\n` : ''}
 Return ONLY a valid JSON object (no markdown, no commentary): {"topics":["..."],"questions":[...]}
 Each item in "questions" must match one of these schemas:
 
 MCQ / TRUE_FALSE:
-{"type":"MCQ","questionText":"...","options":[{"key":"A","text":"..."},...],"correctAnswer":"A","explanation":"...","difficulty":"${opts.difficulty}"}
+{"type":"MCQ","questionText":"...","options":[{"key":"A","text":"..."},{"key":"B","text":"...","mistake":"<why a half-prepared student picks this; leave out for the correct option>"},...],"correctAnswer":"A","explanation":"...","difficulty":"${opts.difficulty}"}
 
 SHORT_ANSWER:
 {"type":"SHORT_ANSWER","questionText":"...","correctAnswer":"<model answer; for calculations the final value with units>","explanation":"<working or reasoning>","difficulty":"${opts.difficulty}"}

@@ -59,12 +59,14 @@ export function mentionsSource(text: string | undefined | null) {
  */
 export function cleanGeneratedQuestions(questions: RawGeneratedQuestion[]) {
   const kept: RawGeneratedQuestion[] = []
+  /** Sound, but the right option stands out. Worth replacing, and usable if that fails. */
+  const guessable: RawGeneratedQuestion[] = []
   let dropped = 0
   for (const q of questions) {
     const cleaned: RawGeneratedQuestion = {
       ...q,
       questionText: stripSourceReferences(q.questionText ?? ''),
-      options: q.options?.map((o) => ({ ...o, text: stripSourceReferences(o.text ?? '') })),
+      options: q.options?.map((o) => ({ key: o.key, text: stripSourceReferences(o.text ?? '') })), // drops the writer's own remarks,
       correctAnswer: typeof q.correctAnswer === 'string' ? stripSourceReferences(q.correctAnswer) : q.correctAnswer,
       explanation: q.explanation ? stripSourceReferences(q.explanation) : q.explanation,
     }
@@ -73,9 +75,47 @@ export function cleanGeneratedQuestions(questions: RawGeneratedQuestion[]) {
       dropped++
       continue
     }
-    kept.push(cleaned)
+    if (standsOut(cleaned)) {
+      dropped++
+      guessable.push(cleaned)
+    } else kept.push(cleaned)
   }
-  return { kept, dropped }
+  return { kept, dropped, guessable }
+}
+
+/** A right answer much longer than every wrong one can be picked without knowing anything. */
+function standsOut({ type, options, correctAnswer }: RawGeneratedQuestion) {
+  if (type !== 'MCQ' || !options) return false
+  const right = options.find((o) => o.key === correctAnswer)?.text.length ?? 0
+  const longest = Math.max(...options.filter((o) => o.key !== correctAnswer).map((o) => o.text.length), 1)
+  return right > 30 && right > longest * 1.4
+}
+
+const NAMES_A_LETTER = /\b(?:[Oo]ptions?|[Aa]nswers?|[Cc]hoices?)\s+\(?[A-D]\b|\([A-D]\)|\b[A-D]\s+(?:is|are|was)\s+(?:in)?correct\b/
+
+/**
+ * Writers put the right option first far too often, so the places are dealt out evenly here.
+ * An explanation that names a letter would become wrong, so that question is left as it is.
+ */
+export function mixOptions(questions: RawGeneratedQuestion[], random = Math.random) {
+  const shuffle = <T>(list: T[]) => {
+    const out = [...list]
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[out[i], out[j]] = [out[j]!, out[i]!]
+    }
+    return out
+  }
+  let places: number[] = []
+  return questions.map((q) => {
+    const right = q.options?.find((o) => o.key === q.correctAnswer)
+    if (q.type !== 'MCQ' || q.options?.length !== 4 || !right || NAMES_A_LETTER.test(q.explanation ?? '')) return q
+    if (!places.length) places = shuffle([0, 1, 2, 3])
+    const place = places.pop()!
+    const texts = shuffle(q.options.filter((o) => o !== right)).map((o) => o.text)
+    texts.splice(place, 0, right.text)
+    return { ...q, options: texts.map((text, i) => ({ key: 'ABCD'[i]!, text })), correctAnswer: 'ABCD'[place]! }
+  })
 }
 
 /**

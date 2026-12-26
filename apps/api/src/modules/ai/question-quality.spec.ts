@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanGeneratedQuestions, coverageExcerpt, mentionsSource, stripSourceReferences } from './question-quality'
+import { cleanGeneratedQuestions, coverageExcerpt, mentionsSource, mixOptions, stripSourceReferences } from './question-quality'
 
 describe('stripSourceReferences', () => {
   it.each([
@@ -35,6 +35,38 @@ describe('cleanGeneratedQuestions', () => {
     ])
     expect(dropped).toBe(1)
     expect(kept[0]).toMatchObject({ questionText: 'What is 2 + 2?', explanation: '2 + 2 = 4.' })
+  })
+})
+
+describe('answers that give themselves away', () => {
+  const mcq = (texts: string[], correctAnswer = 'A', explanation = 'Because.') => ({
+    type: 'MCQ' as const,
+    questionText: 'Which?',
+    options: texts.map((text, i) => ({ key: 'ABCD'[i]!, text, mistake: 'Mixes up two ideas' })),
+    correctAnswer,
+    explanation,
+  })
+  const even = ['one', 'two', 'three', 'four']
+
+  it('sets aside a right answer far longer than the others', () => {
+    const long = mcq(['Entering a system without any lawful permission to do so', 'Saving a file', 'Charging', 'Typing'])
+    const { kept, guessable, dropped } = cleanGeneratedQuestions([long, mcq(even)])
+    expect([kept.length, guessable.length, dropped]).toEqual([1, 1, 1])
+  })
+  it('never shows a student the reason an option is wrong', () =>
+    expect(JSON.stringify(cleanGeneratedQuestions([mcq(even)]).kept)).not.toContain('Mixes up'))
+  it('spreads the right answer evenly over the letters and keeps it right', () => {
+    const mixed = mixOptions(Array.from({ length: 8 }, () => mcq(even)))
+    expect(mixed.map((q) => q.correctAnswer).sort().join('')).toBe('AABBCCDD')
+    for (const q of mixed) {
+      expect(q.options!.find((o) => o.key === q.correctAnswer)!.text).toBe('one')
+      expect(q.options!.map((o) => o.key).join('')).toBe('ABCD')
+      expect(q.options!.map((o) => o.text).sort()).toEqual([...even].sort())
+    }
+  })
+  it('leaves a question alone when its explanation names a letter', () => {
+    const q = mcq(even, 'A', 'Option B is wrong because it is two.')
+    expect(mixOptions([q])[0]).toBe(q)
   })
 })
 
