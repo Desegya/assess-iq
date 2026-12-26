@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Alert, Linking, StyleSheet, Switch, View } from 'react-native'
 import Constants from 'expo-constants'
 import { router } from 'expo-router'
@@ -6,6 +6,7 @@ import { openBrowserAsync } from 'expo-web-browser'
 import { PickDate } from '@/components/PickDate'
 import { Group, Row, Segments } from '@/components/Settings'
 import { Button, Icon, Notice, Screen, T } from '@/components/ui'
+import { aiAllowed, askForAi, setAiAllowed } from '@/lib/ai-permission'
 import { sendWork } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { SITE_URL } from '@/lib/config'
@@ -13,6 +14,7 @@ import { box, useOffline } from '@/lib/offline'
 import { reminderSetting, setReminder, type Reminder } from '@/lib/reminders'
 import { useTheme } from '@/lib/theme'
 import type { Profile } from '@/lib/types'
+import { useOnFocus } from '@/lib/use-focus'
 import { useLoad } from '@/lib/use-load'
 
 export default function Account() {
@@ -20,6 +22,9 @@ export default function Account() {
   const { pending } = useOffline()
   const [reminder, setLocal] = useState(reminderSetting)
   const [refused, setRefused] = useState(false)
+  const [ai, setAi] = useState(aiAllowed)
+  // It can also be allowed from another screen
+  useOnFocus(useCallback(() => setAi(aiAllowed()), []))
   const { colors: c, look, setLook } = useTheme()
   const profile = useLoad<Profile>('/users/me/profile').data
   const summary =
@@ -35,6 +40,10 @@ export default function Account() {
     const allowed = await setReminder(next)
     setRefused(!allowed)
     if (!allowed) setLocal({ ...before, on: false })
+  }
+  async function changeAi(on: boolean) {
+    if (!on) setAiAllowed(false)
+    setAi(on && (await askForAi()))
   }
   async function leave() {
     // Last chance to send unsent work, since signing out clears this phone
@@ -144,10 +153,30 @@ export default function Account() {
 
       <Group title="Privacy and account">
         <Row
+          icon="sparkles-outline"
+          label="Use AI"
+          detail="Sends what you study to OpenAI to write lessons, answer questions and mark answers."
+          end={
+            <Switch
+              accessibilityLabel="Use AI"
+              value={ai}
+              onValueChange={(on) => void changeAi(on)}
+              trackColor={{ true: c.button, false: c.lineStrong }}
+              thumbColor="#fff"
+            />
+          }
+        />
+        <Row
           icon="shield-checkmark-outline"
           label="Privacy notice"
           end={web}
           onPress={() => void openBrowserAsync(`${SITE_URL}/privacy`)}
+        />
+        <Row
+          icon="help-circle-outline"
+          label="Help and support"
+          end={web}
+          onPress={() => void openBrowserAsync(`${SITE_URL}/support`)}
         />
         <Row icon="log-out-outline" label="Sign out" end={null} onPress={() => void leave()} />
         <Row

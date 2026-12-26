@@ -1,5 +1,7 @@
 import { randomUUID } from 'expo-crypto'
 import * as SecureStore from 'expo-secure-store'
+import { needAi } from './ai-permission'
+import { usesAi } from './ai-use'
 import { API_URL } from './config'
 import { box, offlineState, setOffline } from './offline'
 import type { SyncResult, Work } from './offline-core'
@@ -110,8 +112,10 @@ async function get<T>(path: string): Promise<T> {
   }
 }
 
-const send = <T>(method: string, path: string, body?: unknown) =>
-  online(session.request<T>(path, { method, body }))
+async function send<T>(method: string, path: string, body?: unknown) {
+  if (usesAi(method, path, body)) await needAi()
+  return online(session.request<T>(path, { method, body }))
+}
 export const api = {
   get,
   post: <T>(path: string, body: unknown = {}) => send<T>('POST', path, body),

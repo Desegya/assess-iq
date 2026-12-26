@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Linking, Pressable, View } from 'react-native'
+import { needAi } from '@/lib/ai-permission'
 import { api, messageOf } from '@/lib/api'
 import { useColors } from '@/lib/theme'
 import type { CourseFile, FileMap } from '@/lib/types'
@@ -82,6 +83,7 @@ export function CourseNotes({
   async function choose() {
     setError('')
     try {
+      await needAi() // once, before choosing, not once for each file
       const list = (await pickNotes()).map(
         (file): Job => ({
           key: ++nextKey,

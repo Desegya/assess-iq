@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   useFonts,
   Geist_400Regular,
@@ -27,7 +27,7 @@ void SplashScreen.preventAutoHideAsync()
 LogBox.ignoreLogs(["Unable to find the 'DomWebView' view"])
 
 /** These slide over the screen that has the small player. */
-const SHEET = /^\/(ask|profile)$|\/(new|edit|options)$/
+const SHEET = /^\/(ask|profile|ai-permission)$|\/(new|edit|options)$/
 
 export default function RootLayout() {
   const [loaded, failed] = useFonts({
@@ -66,7 +66,10 @@ function Screens() {
   const tooOld = useMustUpdate()
   const path = usePathname()
   // A mock keeps its clock running and a quiz its answers, so let them finish first
-  const busy = path.startsWith('/exams/mock/') || path.endsWith('/quiz')
+  // The AI question can appear over either, and they are still going on underneath
+  const [under, setUnder] = useState(path)
+  if (path !== '/ai-permission' && path !== under) setUnder(path)
+  const busy = under.startsWith('/exams/mock/') || under.endsWith('/quiz')
   const mustUpdate = tooOld && !busy
   // Hearing the lesson during a quiz would give answers away
   useEffect(() => listening.hold(busy || mustUpdate), [busy, mustUpdate])
@@ -141,6 +144,10 @@ function Screens() {
               <Stack.Screen
                 name="ask"
                 options={{ title: 'Ask a question', presentation: 'modal', headerLeft: Close }}
+              />
+              <Stack.Screen
+                name="ai-permission"
+                options={{ title: '', presentation: 'modal', headerLeft: Close }}
               />
             </Stack.Protected>
             <Stack.Protected guard={!user} redirectTo="(tabs)">

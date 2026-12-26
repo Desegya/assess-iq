@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Alert, Pressable, View } from 'react-native'
 import { Button, Card, Field, Icon, Notice, T } from '@/components/ui'
+import { needAi } from '@/lib/ai-permission'
 import { api, messageOf } from '@/lib/api'
 import { useColors } from '@/lib/theme'
 import type { TopicSource } from '@/lib/types'
@@ -62,6 +63,7 @@ export function AddTopics({
     run('suggest', () => find(path, body, source))
   const fromPhoto = (from: 'camera' | 'library') =>
     run('photo', async () => {
+      await needAi()
       const photo = await pickPhoto(from)
       if (photo) await find('outline/photo', await fileForm(photo), 'OUTLINE')
     })
@@ -73,6 +75,7 @@ export function AddTopics({
     ])
   const fromFile = () =>
     run('file', async () => {
+      await needAi()
       const [file] = await pickNotes(false)
       if (!file) return
       const doc = await sendNote(courseId, file)

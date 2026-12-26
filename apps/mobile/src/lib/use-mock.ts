@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
+import { needAi } from './ai-permission'
 import { api, messageOf } from './api'
 import { fillPicks } from './mock'
 import { MockAutosave, type SaveBody, type SaveStatus } from './mock-autosave'
@@ -85,7 +86,14 @@ export function useMock(id: string) {
   async function load() {
     setError('')
     try {
-      install(await api.get<MockAttempt>(path))
+      const value = await api.get<MockAttempt>(path)
+      // A paper begun on the website may not have been asked about here. AI marks written answers
+      if (
+        value.status === 'IN_PROGRESS' &&
+        value.questions.some((q) => /SHORT_ANSWER|THEORY/.test(q.questionType ?? ''))
+      )
+        await needAi()
+      install(value)
     } catch (err) {
       if (alive.current) setError(messageOf(err))
     }
