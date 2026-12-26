@@ -1,17 +1,16 @@
 import { useState } from 'react'
-import { Alert, View } from 'react-native'
+import { Alert, Linking, StyleSheet, Switch, View } from 'react-native'
 import Constants from 'expo-constants'
 import { router } from 'expo-router'
 import { openBrowserAsync } from 'expo-web-browser'
-import { Button, Card, Choice, Field, Notice, Screen, T } from '@/components/ui'
-import { api, messageOf, sendWork, publicPost } from '@/lib/api'
-import { useAuth } from '@/lib/auth'
-import { SocialButtons } from '@/components/SocialButtons'
 import { PickDate } from '@/components/PickDate'
+import { Group, Row, Segments } from '@/components/Settings'
+import { Button, Icon, Notice, Screen, T } from '@/components/ui'
+import { sendWork } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
 import { SITE_URL } from '@/lib/config'
 import { box, useOffline } from '@/lib/offline'
 import { reminderSetting, setReminder, type Reminder } from '@/lib/reminders'
-import { canUse, type SocialProvider } from '@/lib/social'
 import { useTheme } from '@/lib/theme'
 import type { Profile } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
@@ -21,16 +20,8 @@ export default function Account() {
   const { pending } = useOffline()
   const [reminder, setLocal] = useState(reminderSetting)
   const [refused, setRefused] = useState(false)
-  const { look, setLook } = useTheme()
+  const { colors: c, look, setLook } = useTheme()
   const profile = useLoad<Profile>('/users/me/profile').data
-  const me = useLoad<{ hasPassword: boolean; signInWith: SocialProvider[] }>('/auth/me').data
-  const noPassword = me?.hasPassword === false
-  const providers = me?.signInWith?.filter((p) => canUse[p]) ?? []
-  const [mailed, setMailed] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const summary =
     profile?.studyPathway === 'EXAM_PREPARATION'
       ? 'WAEC and JAMB preparation'
@@ -64,167 +55,123 @@ export default function Account() {
       ],
     )
   }
-  async function linkByEmail() {
-    setBusy(true)
-    setError('')
-    try {
-      await publicPost('/auth/forgot-password', { email: user!.email })
-      setMailed(true)
-    } catch (err) {
-      setError(messageOf(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-  async function remove(proof: { password: string } | { social: object }) {
-    setBusy(true)
-    setError('')
-    try {
-      await api.del('/users/me', { ...proof, confirmation: 'DELETE MY ACCOUNT' })
-      await signOut()
-    } catch (err) {
-      setError(messageOf(err))
-      setBusy(false)
-    }
-  }
+  const web = <Icon name="open-outline" size={17} color={c.muted} />
 
   return (
     <Screen>
-      <Card>
-        <T kind="title">{user?.name}</T>
-        <T kind="small" tone="muted">
-          {user?.email}
-        </T>
-      </Card>
-      <Card onPress={() => router.push('/profile')}>
-        <T kind="strong">What you study</T>
-        <T kind="small" tone="muted">
-          {summary || 'Add your programme and level'}
-        </T>
-      </Card>
-      <Card onPress={() => router.push('/downloads')}>
-        <T kind="strong">Offline study</T>
-        <T kind="small" tone="muted">
-          {pending ? `${pending} waiting to send` : 'Courses saved on this phone'}
-        </T>
-      </Card>
-      <Card style={{ gap: 14 }}>
-        <Choice
-          label="Daily reminder"
-          value={reminder.on ? 'on' : 'off'}
-          onChange={(value) => void remind({ ...reminder, on: value === 'on' })}
-          options={[
-            { value: 'off', label: 'Off' },
-            { value: 'on', label: 'On' },
-          ]}
+      <View style={styles.head}>
+        <View
+          style={[styles.avatar, { backgroundColor: c.tintStrong }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <T kind="title" tone="accent" maxFontSizeMultiplier={1}>
+            {user?.name.trim()[0]?.toUpperCase()}
+          </T>
+        </View>
+        <View style={{ flex: 1 }}>
+          <T kind="title">{user?.name}</T>
+          <T kind="small" tone="muted">
+            {user?.email}
+          </T>
+        </View>
+      </View>
+
+      <Group title="Your study">
+        <Row
+          icon="school-outline"
+          label="What you study"
+          detail={summary || 'Add your programme and level'}
+          onPress={() => router.push('/profile')}
         />
-        <T kind="small" tone="muted">
-          What’s due, exams coming up, and a call before a streak ends. Never more than two a day.
-        </T>
+        <Row
+          icon="cloud-download-outline"
+          label="Offline study"
+          detail={pending ? `${pending} waiting to send` : 'Courses saved on this phone'}
+          onPress={() => router.push('/downloads')}
+        />
+      </Group>
+
+      <Group title="Reminders">
+        <Row
+          icon="notifications-outline"
+          label="Daily reminder"
+          detail="What’s due, exams coming up, and streaks about to end. Two a day at most."
+          end={
+            <Switch
+              accessibilityLabel="Daily reminder"
+              value={reminder.on}
+              onValueChange={(on) => void remind({ ...reminder, on })}
+              trackColor={{ true: c.button, false: c.lineStrong }}
+              thumbColor="#fff"
+            />
+          }
+        />
         {reminder.on && (
-          <PickDate
-            label="Remind me at"
-            mode="time"
-            value={reminder.time}
-            onChange={(time) => void remind({ ...reminder, time })}
+          <View style={{ padding: 16 }}>
+            <PickDate
+              label="Remind me at"
+              mode="time"
+              value={reminder.time}
+              onChange={(time) => void remind({ ...reminder, time })}
+            />
+          </View>
+        )}
+      </Group>
+      {refused && (
+        <View style={{ gap: 4 }}>
+          <Notice tone="warn">Your phone is blocking notifications from NightKlass.</Notice>
+          <Button
+            label="Open phone settings"
+            kind="quiet"
+            onPress={() => void Linking.openSettings()}
           />
-        )}
-        {refused && (
-          <Notice tone="warn">
-            Your phone is blocking notifications. Allow them for NightKlass in its settings.
-          </Notice>
-        )}
-      </Card>
-      <Card>
-        <Choice
+        </View>
+      )}
+
+      <Group title="Appearance">
+        <Segments
           label="Appearance"
           value={look}
           onChange={setLook}
           options={[
-            { value: 'system', label: 'Match phone' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
+            { value: 'system', label: 'Match phone', icon: 'phone-portrait-outline' },
+            { value: 'light', label: 'Light', icon: 'sunny-outline' },
+            { value: 'dark', label: 'Dark', icon: 'moon-outline' },
           ]}
         />
-      </Card>
-      <Button
-        label="Privacy notice"
-        kind="secondary"
-        onPress={() => void openBrowserAsync(`${SITE_URL}/privacy`)}
-      />
-      <Button label="Sign out" kind="secondary" onPress={() => void leave()} />
-      {deleting ? (
-        <Card style={{ gap: 14 }}>
-          <T kind="heading">Delete your account?</T>
-          <T kind="small" tone="muted">
-            This removes your courses, lessons, quizzes and progress for good, on the website too.
-            It can’t be undone.
-          </T>
-          {noPassword ? (
-            providers.length ? (
-              <>
-                <T kind="small">
-                  Sign in once more to prove it’s you. Your account is deleted as soon as you do.
-                </T>
-                <SocialButtons
-                  only={providers}
-                  onProof={({ provider, idToken }) => remove({ social: { provider, idToken } })}
-                />
-              </>
-            ) : mailed ? (
-              <Notice tone="good">
-                We’ve emailed you a link to set a password. Set it, sign in with it, then come back
-                here.
-              </Notice>
-            ) : (
-              <>
-                <T kind="small">
-                  You sign in with an account this phone can’t check. Set a password first, so we
-                  know it’s you.
-                </T>
-                <Button
-                  label="Email me a link"
-                  kind="secondary"
-                  busy={busy}
-                  onPress={() => void linkByEmail()}
-                />
-              </>
-            )
-          ) : (
-            <Field
-              label="Your password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="current-password"
-            />
-          )}
-          {!!error && <Notice>{error}</Notice>}
-          <View style={{ gap: 8 }}>
-            {!noPassword && (
-              <Button
-                label="Delete my account"
-                kind="danger"
-                disabled={!password}
-                busy={busy}
-                onPress={() => void remove({ password })}
-              />
-            )}
-            <Button
-              label="Keep my account"
-              kind="quiet"
-              disabled={busy}
-              onPress={() => setDeleting(false)}
-            />
-          </View>
-        </Card>
-      ) : (
-        <Button label="Delete my account" kind="quiet" onPress={() => setDeleting(true)} />
-      )}
+      </Group>
+
+      <Group title="Privacy and account">
+        <Row
+          icon="shield-checkmark-outline"
+          label="Privacy notice"
+          end={web}
+          onPress={() => void openBrowserAsync(`${SITE_URL}/privacy`)}
+        />
+        <Row icon="log-out-outline" label="Sign out" end={null} onPress={() => void leave()} />
+        <Row
+          icon="trash-outline"
+          label="Delete my account"
+          danger
+          onPress={() => router.push('/delete-account')}
+        />
+      </Group>
+
       <T kind="small" tone="muted" center>
         NightKlass {Constants.expoConfig?.version} · Gemnol Technologies Ltd
       </T>
     </Screen>
   )
 }
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 4 },
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+})

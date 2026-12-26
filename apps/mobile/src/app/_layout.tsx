@@ -107,6 +107,7 @@ function Screens() {
               />
               <Stack.Screen name="downloads" options={{ title: '' }} />
               <Stack.Screen name="account" options={{ title: 'Account', presentation: 'card' }} />
+              <Stack.Screen name="delete-account" options={{ title: '' }} />
               <Stack.Screen
                 name="courses/new"
                 options={{ title: 'Add a course', presentation: 'modal', headerLeft: Close }}
