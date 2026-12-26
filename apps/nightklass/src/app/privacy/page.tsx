@@ -160,7 +160,11 @@ export default function PrivacyPage() {
             us.
           </li>
           <li>
-            <strong>Delete it:</strong> Account → Delete my account. This cannot be undone.
+            <strong>Delete it:</strong> Account → Delete my account. This cannot be undone. See{' '}
+            <Link className="text-violet-700 underline" href="/delete-account">
+              how to delete your account
+            </Link>
+            , including if you cannot sign in.
           </li>
           <li>
             <strong>Ask a question or complain:</strong> contact {contact}. You can also contact the
