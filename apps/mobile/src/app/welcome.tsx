@@ -1,24 +1,21 @@
-import { Image, StyleSheet, View } from 'react-native'
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SocialSignIn } from '@/components/SocialSignIn'
-import { Button, Icon, T, type IconName } from '@/components/ui'
-import { useColors } from '@/lib/theme'
-
-const POINTS: { icon: IconName; text: string }[] = [
-  { icon: 'book-outline', text: 'Lessons made for your own courses' },
-  { icon: 'play-circle-outline', text: 'Diagrams that explain themselves' },
-  { icon: 'checkmark-done-outline', text: 'Quizzes that show what to revise' },
-]
+import { Button, T } from '@/components/ui'
+import { font, useColors } from '@/lib/theme'
 
 export default function Welcome() {
   const c = useColors()
   const inset = useSafeAreaInsets()
   return (
-    <View
-      style={[
+    <ScrollView
+      style={{ backgroundColor: c.page }}
+      // Fills the screen; only scrolls on a small phone with very large text
+      alwaysBounceVertical={false}
+      contentContainerStyle={[
         styles.page,
-        { backgroundColor: c.page, paddingTop: inset.top + 24, paddingBottom: inset.bottom + 20 },
+        { paddingTop: inset.top + 24, paddingBottom: inset.bottom + 20 },
       ]}
     >
       <View style={styles.brand}>
@@ -33,37 +30,40 @@ export default function Welcome() {
           NightKlass
         </T>
       </View>
-      <View style={{ flex: 1, justifyContent: 'center', gap: 28 }}>
-        <T kind="display" style={{ fontSize: 50, lineHeight: 52 }}>
+      <View style={{ flexGrow: 1, justifyContent: 'center', gap: 14, paddingVertical: 24 }}>
+        <T kind="display" maxFontSizeMultiplier={1.15} style={{ fontSize: 46, lineHeight: 49 }}>
           Your night class, in your pocket.
         </T>
-        <View style={{ gap: 16 }}>
-          {POINTS.map((point) => (
-            <View key={point.icon} style={styles.point}>
-              <View style={[styles.icon, { backgroundColor: c.tintStrong }]}>
-                <Icon name={point.icon} size={21} />
-              </View>
-              <T style={{ flex: 1 }}>{point.text}</T>
-            </View>
-          ))}
-        </View>
+        <T tone="muted" maxFontSizeMultiplier={1.4}>
+          Lessons, quizzes and a study plan made for your own courses.
+        </T>
       </View>
-      <View style={{ gap: 10 }}>
-        <SocialSignIn divider={false} />
+      <View style={{ gap: 16 }}>
         <Button label="Create a free account" onPress={() => router.push('/sign-up')} />
-        <Button
-          label="I already have an account"
-          kind="secondary"
+        <SocialSignIn compact />
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Sign in to an account you already have"
           onPress={() => router.push('/sign-in')}
-        />
+          style={({ pressed }) => ({
+            minHeight: 44,
+            justifyContent: 'center',
+            opacity: pressed ? 0.55 : 1,
+          })}
+        >
+          <T kind="small" tone="muted" center>
+            Already have an account?{' '}
+            <T kind="small" tone="accent" style={{ fontFamily: font.bold }}>
+              Sign in
+            </T>
+          </T>
+        </Pressable>
       </View>
-    </View>
+    </ScrollView>
   )
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, paddingHorizontal: 24, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  page: { flexGrow: 1, paddingHorizontal: 24, width: '100%', maxWidth: 560, alignSelf: 'center' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  point: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  icon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 })

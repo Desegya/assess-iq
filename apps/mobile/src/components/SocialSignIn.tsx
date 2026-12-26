@@ -16,8 +16,8 @@ export interface Unfinished {
 let unfinished: Unfinished | null = null
 export const takeUnfinished = () => unfinished
 
-/** Google and Apple, above the email form. */
-export function SocialSignIn({ divider = true }: { divider?: boolean }) {
+/** Google and Apple: full buttons above an email form, or `compact` logos below other choices. */
+export function SocialSignIn({ compact }: { compact?: boolean }) {
   const { signInSocial } = useAuth()
   const c = useColors()
   if (!canUse.GOOGLE && !canUse.APPLE) return null
@@ -32,18 +32,20 @@ export function SocialSignIn({ divider = true }: { divider?: boolean }) {
     }
   }
   const line = { flex: 1, height: 1, backgroundColor: c.line }
+  const divider = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={line} />
+      <T kind="small" tone="muted">
+        {compact ? 'or continue with' : 'or use your email'}
+      </T>
+      <View style={line} />
+    </View>
+  )
   return (
     <View style={{ gap: 16 }}>
-      <SocialButtons onProof={begin} />
-      {divider && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={line} />
-          <T kind="small" tone="muted">
-            or use your email
-          </T>
-          <View style={line} />
-        </View>
-      )}
+      {compact && divider}
+      <SocialButtons onProof={begin} compact={compact} />
+      {!compact && divider}
     </View>
   )
 }
