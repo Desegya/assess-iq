@@ -3,14 +3,10 @@ import * as Speech from 'expo-speech'
 import { api } from './api'
 import { alarms, prepareAudio } from './lock-screen'
 import { audioFile, offlineState } from './offline'
+import type { Place } from './listening-core'
 import type { Speech as Script } from './types'
 
 type Clip = { status: 'ready'; url: string } | { status: 'pending' | 'missing' | 'unavailable' }
-/** Where to pick up inside one part: a sentence for the phone's voice, seconds for recorded audio. */
-export interface Place {
-  sentence: number
-  time: number
-}
 
 const POLL_MS = 1500
 // Past this the student should not keep waiting; the phone reads instead
@@ -21,6 +17,8 @@ export const WHOLE_LESSON = 'lesson'
 
 /** Speaks a lesson or a diagram: the Nigerian voice when there is one, the phone's otherwise. */
 export class Narrator {
+  /** The phone has one voice, so whoever spoke last is the only one that may stop it. */
+  private static speaking: Narrator | null = null
   rate = 1
   place: Place = { sentence: 0, time: 0 }
   private readonly scripts = new Map<string, Promise<Script | null>>()
@@ -48,7 +46,7 @@ export class Narrator {
     this.player = null
     this.finish?.()
     this.finish = null
-    await Speech.stop()
+    if (Narrator.speaking === this) await Speech.stop()
   }
 
   setRate(rate: number) {
@@ -108,8 +106,11 @@ export class Narrator {
   ): Promise<boolean> {
     const turn = ++this.turn
     // Moving to another part while one is being read must cut the first one off
+    const other = Narrator.speaking
+    if (other && other !== this) await other.hush()
     if (this.finish) await this.silence()
     if (turn !== this.turn) return true
+    Narrator.speaking = this
     const current = () => turn === this.turn
     this.place = { ...from }
     const data = id ? await this.script(id) : null

@@ -1,4 +1,5 @@
-import { Tabs } from 'expo-router'
+import { BottomTabBar, Tabs } from 'expo-router/js-tabs'
+import { MiniPlayer } from '@/components/LessonPlayer'
 import { Icon, type IconName } from '@/components/ui'
 import { font, useColors } from '@/lib/theme'
 
@@ -14,6 +15,12 @@ export default function TabLayout() {
   const c = useColors()
   return (
     <Tabs
+      tabBar={(props) => (
+        <>
+          <MiniPlayer />
+          <BottomTabBar {...props} />
+        </>
+      )}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: c.page },

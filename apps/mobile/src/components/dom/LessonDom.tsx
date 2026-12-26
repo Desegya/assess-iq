@@ -89,6 +89,7 @@ export default function LessonDom({
   }, [colors])
   useEffect(() => {
     if (!speaking) return
+    window.dispatchEvent(new CustomEvent('nk-play')) // a diagram must not talk over the lesson
     const part = document.getElementById(PART[speaking] ?? speaking.replace('section-', 's-'))
     if (!part) return
     part.classList.add('speaking')

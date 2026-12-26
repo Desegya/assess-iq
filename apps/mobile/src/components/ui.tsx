@@ -364,10 +364,16 @@ export function Notice({
   )
 }
 
-export function Bar({ percent }: { percent: number }) {
+export function Bar({ percent, thin }: { percent: number; thin?: boolean }) {
   const c = useColors()
   return (
-    <View style={[styles.bar, { backgroundColor: c.tintStrong }]}>
+    <View
+      style={[
+        styles.bar,
+        { backgroundColor: c.tintStrong },
+        thin && { height: 2, borderRadius: 0 },
+      ]}
+    >
       <View
         style={{
           width: `${Math.max(0, Math.min(100, percent))}%`,

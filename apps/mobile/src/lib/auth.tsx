@@ -4,6 +4,7 @@ import { addNetworkStateListener } from 'expo-network'
 import { onRecorded, onSignedOut, publicPost, sendWork, session } from './api'
 import { PRIVACY_NOTICE_VERSION } from './config'
 import { refreshOld } from './download'
+import { listening } from './listening'
 import { box, closeBox, openBox } from './offline'
 import { planReminders, refreshReminders } from './reminders'
 import type { Tokens, User } from './session'
@@ -30,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     onSignedOut(() => {
+      listening.stop() // first, while its place can still be saved
       clearCache()
       // The session ended by itself, so unsent work stays for when they sign in again
       closeBox(false)
@@ -48,7 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const id = user?.id
   useEffect(() => {
     if (!id) return
-    const catchUp = () => void sendWork().then(refreshOld).then(() => refreshReminders())
+    const catchUp = () =>
+      void sendWork()
+        .then(refreshOld)
+        .then(() => refreshReminders())
     catchUp()
     onRecorded(() => void planReminders())
     const opened = AppState.addEventListener('change', (now) => now === 'active' && catchUp())
@@ -99,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }),
         ),
       signOut: async () => {
+        listening.stop()
         await session.end()
         clearCache()
         closeBox(true)

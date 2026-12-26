@@ -9,6 +9,7 @@ import { openLink } from '@/components/Rich'
 import { Button, Card, Choice, Icon, Loading, Notice, Screen, T } from '@/components/ui'
 import { api, messageOf } from '@/lib/api'
 import { MODES } from '@/lib/lesson-modes'
+import { listening, showing, useListening } from '@/lib/listening'
 import { Narrator } from '@/lib/narrator'
 import { useColors } from '@/lib/theme'
 import type { Lesson, LessonMode, LessonResponse, LessonVisual } from '@/lib/types'
@@ -38,7 +39,10 @@ export default function LessonScreen() {
   }
 
   const lesson = version ? older.data : data?.lesson
-  if (data && lesson) return <Reader key={lesson.id} topic={data.topic} lesson={lesson} />
+  const shownId = lesson?.id
+  useOnFocus(useCallback(() => showing(shownId ?? null), [shownId]))
+  if (data && lesson)
+    return <Reader key={lesson.id} topic={data.topic} lesson={lesson} version={version} />
   return (
     <Screen>
       <Stack.Screen options={{ title: data?.topic.courseTitle ?? '' }} />
@@ -75,29 +79,29 @@ export default function LessonScreen() {
   )
 }
 
-function Reader({ topic, lesson }: { topic: LessonResponse['topic']; lesson: Lesson }) {
+function Reader({
+  topic,
+  lesson,
+  version,
+}: {
+  topic: LessonResponse['topic']
+  lesson: Lesson
+  version?: string
+}) {
   const c = useColors()
   const inset = useSafeAreaInsets()
   const { fontScale } = useWindowDimensions()
+  // For diagrams. The whole lesson has its own voice, which outlives this screen
   const [narrator] = useState(() => new Narrator(lesson.id))
   const highlight = useRef('')
-  const reading = useRef(false)
-  const yieldLesson = useRef<(() => void) | null>(null)
   const [hasHighlight, setHasHighlight] = useState(false)
-  const [listening, setListening] = useState(false)
-  const [speaking, setSpeaking] = useState<string | null>(null)
+  const heard = useListening()
+  const now = heard?.lessonId === lesson.id ? heard : null
+  const part = now?.playing ? now.blocks?.[now.index] : undefined
 
   useEffect(() => () => void narrator.hush(), [narrator])
-  // Opening a quiz or question should not leave a voice talking underneath
-  useOnFocus(
-    useCallback(
-      () => () => {
-        setListening(false)
-        void narrator.hush()
-      },
-      [narrator],
-    ),
-  )
+  // Opening another screen should not leave a diagram talking underneath
+  useOnFocus(useCallback(() => () => void narrator.hush(), [narrator]))
 
   const actions = useMemo(
     () => ({
@@ -113,14 +117,10 @@ function Reader({ topic, lesson }: { topic: LessonResponse['topic']; lesson: Les
         }
       },
       say: (speechId: string | null, index: number, text: string) => {
-        yieldLesson.current?.()
-        reading.current = false
+        listening.pause()
         return narrator.say(speechId, index, text)
       },
-      // A diagram stopping must not silence the lesson
-      hush: async () => {
-        if (!reading.current) await narrator.hush()
-      },
+      hush: () => narrator.hush(),
       highlighted: async (text: string) => {
         // Tapping Ask clears the highlight in some web views, so the last one is kept briefly
         if (text) highlight.current = text
@@ -140,12 +140,21 @@ function Reader({ topic, lesson }: { topic: LessonResponse['topic']; lesson: Les
             <View style={{ flexDirection: 'row' }}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={listening ? 'Stop listening' : 'Listen to this lesson'}
-                onPress={() => setListening(!listening)}
+                accessibilityLabel={now ? 'Stop listening' : 'Listen to this lesson'}
+                onPress={() =>
+                  now
+                    ? listening.stop()
+                    : listening.start({
+                        lessonId: lesson.id,
+                        topicId: topic.id,
+                        title: topic.name,
+                        version,
+                      })
+                }
                 hitSlop={6}
                 style={{ padding: 8 }}
               >
-                <Icon name={listening ? 'headset' : 'headset-outline'} size={22} />
+                <Icon name={now ? 'headset' : 'headset-outline'} size={22} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -176,22 +185,11 @@ function Reader({ topic, lesson }: { topic: LessonResponse['topic']; lesson: Les
           hush={actions.hush}
           highlighted={actions.highlighted}
           open={openLink}
-          speaking={speaking}
+          speaking={part ? (part.onPage ?? part.id) : null}
           dom={{ style: { flex: 1, backgroundColor: c.page }, containerStyle: { flex: 1 } }}
         />
       </View>
-      {listening && (
-        <LessonPlayer
-          lessonId={lesson.id}
-          narrator={narrator}
-          yieldRef={yieldLesson}
-          onPart={(part) => {
-            reading.current = !!part
-            setSpeaking(part)
-          }}
-          onClose={() => setListening(false)}
-        />
-      )}
+      {now && <LessonPlayer now={now} />}
       <View
         style={{
           flexDirection: 'row',
