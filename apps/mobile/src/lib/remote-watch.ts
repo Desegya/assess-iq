@@ -20,6 +20,12 @@ export class RemoteWatch {
     this.reached = this.last === playing
   }
 
+  /** The track was changed, so it may stop for a moment without anyone having paused it. */
+  unsettle() {
+    this.last = !this.wanted
+    this.reached = false
+  }
+
   /** 'play' or 'pause' when it came from outside the app, otherwise null. */
   hear(report: Report): 'play' | 'pause' | null {
     this.last = report.playing

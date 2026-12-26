@@ -56,3 +56,13 @@ test('play still works after a lock-screen pause that the app then confirms', ()
   watch.ask(true)
   assert.equal(watch.hear(report(false)), 'pause')
 })
+
+test('the gap while a track changes is not a pause, but a later one is', () => {
+  const watch = new RemoteWatch()
+  watch.ask(true)
+  watch.hear(report(true))
+  watch.unsettle()
+  assert.equal(watch.hear(report(false)), null)
+  assert.equal(watch.hear(report(true)), null)
+  assert.equal(watch.hear(report(false)), 'pause')
+})

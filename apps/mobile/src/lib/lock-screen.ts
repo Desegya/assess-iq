@@ -1,4 +1,4 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio'
+import { createAudioPlaylist, setAudioModeAsync, type AudioPlaylist } from 'expo-audio'
 import { Alarms } from './alarms'
 import { RemoteWatch } from './remote-watch'
 
@@ -15,17 +15,26 @@ export const prepareAudio = () =>
     interruptionMode: inBackground ? 'doNotMix' : 'mixWithOthers',
   }).catch(() => undefined)
 
+const MIDDLE = 1
+/** Seconds before the end at which the silence is wound back, so it never stops or moves on. */
+const SPARE = 15
+
 /**
  * Keeps a lesson going with the screen locked, with play and pause on the lock screen.
  *
  * A silent track plays for as long as the lesson does and owns the controls. The voice itself cannot:
  * the phone's own voice has no controls, and recorded parts have gaps between them in which the phone
  * would put the app to sleep.
+ *
+ * It is three copies of the same silence, resting on the middle one. The phone's next and previous
+ * buttons move it off the middle, which is how the app learns that they were pressed.
  */
 export class LockScreen {
   onPlay: (() => void) | null = null
   onPause: (() => void) | null = null
-  private player: AudioPlayer | null = null
+  onNext: (() => void) | null = null
+  onPrevious: (() => void) | null = null
+  private player: AudioPlaylist | null = null
   private readonly watch = new RemoteWatch()
   private wanted = false
   private title = ''
@@ -37,18 +46,32 @@ export class LockScreen {
     await prepareAudio()
     if (!this.wanted) return
     if (!this.player) {
-      const player = createAudioPlayer(require('../../assets/audio/silence.m4a'), {
-        keepAudioSessionActive: true,
+      const silence = require('../../assets/audio/silence.m4a')
+      const player = createAudioPlaylist({ sources: [silence, silence, silence], loop: 'single' })
+      player.skipTo(MIDDLE)
+      player.addListener('trackChanged', ({ currentIndex }) => {
+        if (this.player !== player || currentIndex === MIDDLE) return
+        this.watch.unsettle()
+        player.skipTo(MIDDLE)
+        if (this.wanted) player.play()
+        if (currentIndex > MIDDLE) this.onNext?.()
+        else this.onPrevious?.()
       })
-      player.loop = true
-      player.addListener('playbackStatusUpdate', (status) => {
+      player.addListener('playlistStatusUpdate', (status) => {
         alarms.tick()
+        if (status.currentIndex !== MIDDLE) return
+        if (status.duration > SPARE && status.currentTime > status.duration - SPARE)
+          void player.seekTo(0)
         const told = this.player === player ? this.watch.hear(status) : null
         if (told === 'play') this.onPlay?.()
         if (told === 'pause') this.onPause?.()
       })
       // "Live" hides the progress bar, which would only show the silent track's
-      player.setActiveForLockScreen(true, this.shown(), { isLiveStream: true })
+      player.setActiveForLockScreen(true, this.shown(), {
+        isLiveStream: true,
+        showNextTrack: true,
+        showPreviousTrack: true,
+      })
       this.player = player
     }
     this.watch.ask(true)
@@ -73,7 +96,7 @@ export class LockScreen {
     const player = this.player
     this.player = null
     player?.clearLockScreenControls()
-    player?.remove()
+    player?.destroy()
   }
 
   private shown() {

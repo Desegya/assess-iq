@@ -12,6 +12,8 @@ function setUp(parts = 3) {
   const controls = {
     onPlay: null as (() => void) | null,
     onPause: null as (() => void) | null,
+    onNext: null as (() => void) | null,
+    onPrevious: null as (() => void) | null,
     play: async () => {},
     pause: () => {},
     setTitle: () => {},
@@ -136,4 +138,20 @@ test('says so when the phone has no voice', async () => {
   await end(false)
   assert.equal(player.now?.playing, false)
   assert.match(player.now!.problem, /voice installed/)
+})
+
+test('next and previous from the lock screen stay inside the lesson', async () => {
+  const { player, said, controls, reach } = setUp(2)
+  player.start(track('a'))
+  await tick()
+  reach(9)
+  controls.onPrevious!()
+  await tick()
+  controls.onNext!()
+  await tick()
+  controls.onNext!()
+  await tick()
+  assert.deepEqual(said, ['a:0@0', 'a:0@0', 'a:1@0'])
+  assert.equal(player.now?.index, 1)
+  assert.equal(player.now?.playing, true)
 })

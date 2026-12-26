@@ -38,6 +38,8 @@ interface Voice {
 interface Controls {
   onPlay: (() => void) | null
   onPause: (() => void) | null
+  onNext: (() => void) | null
+  onPrevious: (() => void) | null
   play(title: string): Promise<void>
   pause(): void
   setTitle(title: string): void
@@ -69,6 +71,9 @@ export class ListeningPlayer {
     this.notes = notes
     controls.onPause = () => this.pause()
     controls.onPlay = () => this.resume()
+    controls.onNext = () => this.now && this.go(this.now.index + 1)
+    // On the first part, back means from its start
+    controls.onPrevious = () => this.now && this.go(Math.max(0, this.now.index - 1))
   }
 
   watch = (changed: () => void) => {
@@ -165,6 +170,7 @@ export class ListeningPlayer {
     if (!this.now?.blocks || to < 0 || to >= this.now.blocks.length) return
     this.from = START
     this.set({ index: to })
+    this.controls.setTitle(this.now.blocks[to]!.title)
     if (this.now.playing) return void this.read()
     this.save()
   }
