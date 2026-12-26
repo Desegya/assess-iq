@@ -7,3 +7,13 @@ export const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
 export const SITE_URL = 'https://nightklass.com'
 /** Must match PRIVACY_NOTICE_VERSION in the API's register-student.dto.ts. */
 export const PRIVACY_NOTICE_VERSION = '2026-10-23'
+/** The app's number in App Store Connect (App Information, "Apple ID"). Blank until it is created. */
+const APP_STORE_ID = ''
+/** Where to update the app, best first. */
+export const STORE_LINKS = {
+  android: [
+    'market://details?id=com.nightklass.app',
+    'https://play.google.com/store/apps/details?id=com.nightklass.app',
+  ],
+  ios: APP_STORE_ID ? [`https://apps.apple.com/app/id${APP_STORE_ID}`] : [],
+}

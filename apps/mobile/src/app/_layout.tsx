@@ -7,14 +7,16 @@ import {
 } from '@expo-google-fonts/geist'
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif'
 import { LogBox, Pressable } from 'react-native'
-import { router, Stack } from 'expo-router'
+import { router, Stack, usePathname } from 'expo-router'
 import { Icon } from '@/components/ui'
+import { UpdateScreen } from '@/components/UpdateScreen'
 import * as SplashScreen from 'expo-splash-screen'
 import { useLastNotificationResponse } from 'expo-notifications'
 import { StatusBar } from 'expo-status-bar'
 import * as SystemUI from 'expo-system-ui'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { font, ThemeProvider, useColors } from '@/lib/theme'
+import { useMustUpdate } from '@/lib/use-must-update'
 
 void SplashScreen.preventAutoHideAsync()
 // Expo sends a web view its content twice; the early copy can arrive before the view exists
@@ -51,7 +53,18 @@ function Screens() {
   useEffect(() => {
     if (tapped && signedIn) router.push('/today')
   }, [tapped, signedIn])
+  const tooOld = useMustUpdate()
+  const path = usePathname()
+  // A mock keeps its clock running and a quiz its answers, so let them finish first
+  const busy = path.startsWith('/exams/mock/') || path.endsWith('/quiz')
   if (user === undefined) return null
+  if (tooOld && !busy)
+    return (
+      <>
+        <StatusBar style={c.dark ? 'light' : 'dark'} />
+        <UpdateScreen />
+      </>
+    )
 
   return (
     <>
