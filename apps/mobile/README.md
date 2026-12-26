@@ -34,7 +34,7 @@ The email form always works. Google and Apple need these first:
 | What | Where it comes from | Where it goes |
 | --- | --- | --- |
 | Google web client ID | Google Cloud, allowed origin `https://nightklass.com` | `eas.json`, Vercel `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, Railway `GOOGLE_CLIENT_IDS` |
-| Google iOS client ID | Google Cloud, bundle ID `com.nightklass.app` | `eas.json`, Railway `GOOGLE_CLIENT_IDS` (after a comma) |
+| Google iOS client ID | Google Cloud, bundle ID `com.nightklass.app` | `eas.json` as `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, Railway `GOOGLE_CLIENT_IDS` (after a comma) |
 | Google Android client | Google Cloud, package `com.nightklass.app` and the SHA-1 of each signing key: EAS, then Google Play | Nowhere. It only has to exist |
 | Apple app ID | Apple Developer, `com.nightklass.app` with Sign in with Apple on | Railway `APPLE_CLIENT_IDS`, first |
 | Apple services ID | Apple Developer, `com.nightklass.app.web`, return URL `https://nightklass.com/login` | Railway `APPLE_CLIENT_IDS` (after a comma), Vercel `NEXT_PUBLIC_APPLE_CLIENT_ID` |

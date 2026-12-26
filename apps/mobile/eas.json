@@ -3,8 +3,8 @@
   "build": {
     "base": {
       "env": {
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": ""
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "1084338373847-9vgq1f4822srafer2grag58fpe4cspsc.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "1084338373847-0mu7hqt1dj07l4r11n2l4vp95lr9gip8.apps.googleusercontent.com"
       }
     },
     "preview": {
