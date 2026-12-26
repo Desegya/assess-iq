@@ -102,9 +102,11 @@ export default function PrivacyPage() {
       <Section title="AI features">
         <p>
           When you use lessons, chat, practice generation, flashcards, outline extraction or
-          written-answer marking, the relevant text — such as your notes, uploaded document text,
+          written-answer marking, the relevant content — such as your courses and topics, your
+          school, programme and level, your notes, uploaded document text, photos of course outlines,
           questions and your written answers — is sent to our AI provider, OpenAI, to produce a
-          response. Do not include personal details (such as phone numbers or addresses) in notes,
+          response. We do not add your name, email address or password. The app asks for your
+          permission first, and you can withdraw it on your account page there. Do not include personal details (such as phone numbers or addresses) in notes,
           uploads or answers.
         </p>
         <p>

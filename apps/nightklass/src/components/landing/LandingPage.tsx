@@ -393,6 +393,7 @@ function LandingContent() {
               <p className="mb-3 text-xs font-medium uppercase tracking-[0.08em] text-[#9060ef]">Company</p>
               <Link href="/terms" className="flex min-h-11 w-fit items-center text-sm text-[#707070] transition-colors hover:text-[#7040ff]">Terms of use</Link>
               <Link href="/privacy" className="flex min-h-11 w-fit items-center text-sm text-[#707070] transition-colors hover:text-[#7040ff]">Privacy notice</Link>
+              <Link href="/support" className="flex min-h-11 w-fit items-center text-sm text-[#707070] transition-colors hover:text-[#7040ff]">Help and support</Link>
               <Link href="/delete-account" className="flex min-h-11 w-fit items-center text-sm text-[#707070] transition-colors hover:text-[#7040ff]">Delete your account</Link>
               <a href={`mailto:${SUPPORT_EMAIL}`} className="flex min-h-11 w-fit items-center text-sm text-[#707070] transition-colors hover:text-[#7040ff]">Contact us</a>
             </nav>
