@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { router } from 'expo-router'
 import { CourseCard } from '@/components/CourseCard'
 import { Button, Empty, Field, Loading, Notice, Screen, T } from '@/components/ui'
+import { Grid } from '@/components/Wide'
 import type { Course, Progress } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
 
@@ -24,6 +25,7 @@ export default function Courses() {
   return (
     <Screen
       top
+      wide
       refresh={() => {
         void courses.refresh()
         void progress.reload()
@@ -60,9 +62,11 @@ export default function Courses() {
               autoCorrect={false}
             />
           )}
-          {visible.map((course) => (
-            <CourseCard key={course.id} course={course} progress={byCourse.get(course.id)} />
-          ))}
+          <Grid>
+            {visible.map((course) => (
+              <CourseCard key={course.id} course={course} progress={byCourse.get(course.id)} />
+            ))}
+          </Grid>
           {!visible.length && <T tone="muted">Nothing matches “{search}”.</T>}
         </>
       )}

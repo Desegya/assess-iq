@@ -5,6 +5,7 @@ import { listening, useListening } from '@/lib/listening'
 import type { Listening } from '@/lib/listening-core'
 import { useColors } from '@/lib/theme'
 import { Bar, Icon, T, type IconName } from './ui'
+import { Centered } from './Wide'
 
 const progress = ({ problem, waiting, blocks, index }: Listening) =>
   problem ||
@@ -27,53 +28,58 @@ export function LessonPlayer({ now }: { now: Listening }) {
         borderTopColor: c.line,
         paddingHorizontal: 16,
         paddingTop: 12,
-        gap: 8,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ flex: 1 }}>
-          <T kind="strong" numberOfLines={1}>
-            {blocks?.[index]?.title ?? 'Read aloud'}
-          </T>
-          <T kind="small" tone={problem ? 'bad' : 'muted'}>
-            {progress(now)}
-          </T>
-        </View>
-        <Control icon="close" label="Stop listening" onPress={listening.stop} />
-      </View>
-      {blocks && (
-        <>
-          <Bar percent={((index + 1) / blocks.length) * 100} />
-          <View
-            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Speed, ${speed} times`}
-              onPress={() => listening.nextSpeed()}
-              style={{ minWidth: 56, minHeight: 46, justifyContent: 'center' }}
-            >
-              <T kind="strong" tone="accent">
-                {speed}×
-              </T>
-            </Pressable>
-            <Control
-              icon="play-skip-back"
-              label="Previous part"
-              disabled={index === 0}
-              onPress={() => listening.go(index - 1)}
-            />
-            <PlayButton now={now} size={54} />
-            <Control
-              icon="play-skip-forward"
-              label="Next part"
-              disabled={index === blocks.length - 1}
-              onPress={() => listening.go(index + 1)}
-            />
-            <View style={{ minWidth: 56 }} />
+      <Centered style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <T kind="strong" numberOfLines={1}>
+              {blocks?.[index]?.title ?? 'Read aloud'}
+            </T>
+            <T kind="small" tone={problem ? 'bad' : 'muted'}>
+              {progress(now)}
+            </T>
           </View>
-        </>
-      )}
+          <Control icon="close" label="Stop listening" onPress={listening.stop} />
+        </View>
+        {blocks && (
+          <>
+            <Bar percent={((index + 1) / blocks.length) * 100} />
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Speed, ${speed} times`}
+                onPress={() => listening.nextSpeed()}
+                style={{ minWidth: 56, minHeight: 46, justifyContent: 'center' }}
+              >
+                <T kind="strong" tone="accent">
+                  {speed}×
+                </T>
+              </Pressable>
+              <Control
+                icon="play-skip-back"
+                label="Previous part"
+                disabled={index === 0}
+                onPress={() => listening.go(index - 1)}
+              />
+              <PlayButton now={now} size={54} />
+              <Control
+                icon="play-skip-forward"
+                label="Next part"
+                disabled={index === blocks.length - 1}
+                onPress={() => listening.go(index + 1)}
+              />
+              <View style={{ minWidth: 56 }} />
+            </View>
+          </>
+        )}
+      </Centered>
     </View>
   )
 }
@@ -94,7 +100,7 @@ export function MiniPlayer({ bottom = 0 }: { bottom?: number }) {
       }}
     >
       {blocks && <Bar percent={((index + 1) / blocks.length) * 100} thin />}
-      <View
+      <Centered
         style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 16, padding: 6 }}
       >
         <Pressable
@@ -127,7 +133,7 @@ export function MiniPlayer({ bottom = 0 }: { bottom?: number }) {
         </Pressable>
         {blocks && <PlayButton now={now} size={44} />}
         <Control icon="close" label="Stop listening" onPress={listening.stop} />
-      </View>
+      </Centered>
     </View>
   )
 }

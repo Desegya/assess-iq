@@ -6,6 +6,7 @@ import { CourseDownload } from '@/components/CourseDownload'
 import { CourseNotes } from '@/components/CourseNotes'
 import { Group, Row, Segments } from '@/components/Settings'
 import { Badge, Bar, Button, Card, Choice, Icon, Loading, Notice, Screen, T } from '@/components/ui'
+import { Split, useWide } from '@/components/Wide'
 import { firstOf, nextTopic, pickTopics, type Filter, type Status } from '@/lib/course-topics'
 import { font, useColors } from '@/lib/theme'
 import type { Course, Readiness, Topic } from '@/lib/types'
@@ -28,6 +29,7 @@ export default function CourseScreen() {
   const topics = data?.topics ?? []
   const main = topics.filter((t) => !t.parentTopicId)
   const status = new Map(readiness.data?.topics.map((t) => [t.topicId, t.status]))
+  const wide = useWide()
   const next = nextTopic(topics, status)
   const [tab, setTab] = useState<'topics' | 'notes' | 'offline'>('topics')
   const [notes, setNotes] = useState({ count: 0, waiting: false })
@@ -39,6 +41,7 @@ export default function CourseScreen() {
 
   return (
     <Screen
+      wide
       refresh={() => {
         void course.refresh()
         void readiness.reload()
@@ -95,80 +98,98 @@ export default function CourseScreen() {
               </>
             )}
           </View>
-          {next && !adding && (
-            <Card
-              onPress={() =>
-                router.push({ pathname: '/topics/[id]', params: { id: next.topic.id } })
-              }
-              accessibilityLabel={`Next up, ${next.topic.name}. ${next.why}`}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <T kind="label" tone="accent">
-                    Next up
-                  </T>
-                  <T kind="strong">{next.topic.name}</T>
-                  <T kind="small" tone="muted">
-                    {next.why}
-                  </T>
-                </View>
-                <Icon name="arrow-forward-circle" size={34} />
-              </View>
-            </Card>
-          )}
-          {main.length > 0 && (
-            <Group>
-              <Segments
-                label="Parts of this course"
-                value={tab}
-                onChange={setTab}
-                options={[
-                  { value: 'topics', label: `Topics · ${main.length}` },
-                  {
-                    value: 'notes',
-                    label: notes.count ? `Notes · ${notes.count}` : 'Notes',
-                    dot: notes.waiting,
-                  },
-                  { value: 'offline', label: 'Offline' },
-                ]}
-              />
-            </Group>
-          )}
-          {tab === 'topics' && (
-            <>
-              {adding || !main.length ? (
-                <AddTopics
-                  courseId={id}
-                  first={!main.length}
-                  onCancel={() => setAdding(false)}
-                  onAdded={() => {
-                    setAdding(false)
-                    reload()
-                  }}
-                />
-              ) : (
-                <TopicList
-                  key={id}
-                  topics={topics}
-                  main={main}
-                  status={status}
-                  onAdd={() => setAdding(true)}
-                />
+          <Split sizes={[1.5, 1]}>
+            <View style={{ gap: 16 }}>
+              {next && !adding && (
+                <Card
+                  onPress={() =>
+                    router.push({ pathname: '/topics/[id]', params: { id: next.topic.id } })
+                  }
+                  accessibilityLabel={`Next up, ${next.topic.name}. ${next.why}`}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <T kind="label" tone="accent">
+                        Next up
+                      </T>
+                      <T kind="strong">{next.topic.name}</T>
+                      <T kind="small" tone="muted">
+                        {next.why}
+                      </T>
+                    </View>
+                    <Icon name="arrow-forward-circle" size={34} />
+                  </View>
+                </Card>
               )}
-            </>
-          )}
-          {/* Stays in place while hidden, so an upload carries on */}
-          <View style={main.length > 0 && tab !== 'notes' && { display: 'none' }}>
-            <CourseNotes courseId={id} onTopicsAdded={reload} onChange={noted} />
-          </View>
-          {tab === 'offline' && main.length > 0 && (
-            <>
-              <T kind="small" tone="muted">
-                Save this course to read its lessons and review its cards with no internet.
-              </T>
-              <CourseDownload courseId={id} title={data.title} />
-            </>
-          )}
+              {main.length > 0 && !wide && (
+                <Group>
+                  <Segments
+                    label="Parts of this course"
+                    value={tab}
+                    onChange={setTab}
+                    options={[
+                      { value: 'topics', label: `Topics · ${main.length}` },
+                      {
+                        value: 'notes',
+                        label: notes.count ? `Notes · ${notes.count}` : 'Notes',
+                        dot: notes.waiting,
+                      },
+                      { value: 'offline', label: 'Offline' },
+                    ]}
+                  />
+                </Group>
+              )}
+              {(wide || tab === 'topics') && (
+                <>
+                  {adding || !main.length ? (
+                    <AddTopics
+                      courseId={id}
+                      first={!main.length}
+                      onCancel={() => setAdding(false)}
+                      onAdded={() => {
+                        setAdding(false)
+                        reload()
+                      }}
+                    />
+                  ) : (
+                    <TopicList
+                      key={id}
+                      topics={topics}
+                      main={main}
+                      status={status}
+                      onAdd={() => setAdding(true)}
+                    />
+                  )}
+                </>
+              )}
+            </View>
+            <View
+              style={[
+                { gap: 16 },
+                tab === 'topics' && !wide && !!main.length && { display: 'none' },
+              ]}
+            >
+              {/* Stays in place while hidden, so an upload carries on */}
+              <View
+                style={[
+                  { gap: 12 },
+                  main.length > 0 && !wide && tab !== 'notes' && { display: 'none' },
+                ]}
+              >
+                {wide && <T kind="heading">Your notes</T>}
+                <CourseNotes courseId={id} onTopicsAdded={reload} onChange={noted} />
+              </View>
+              {(wide || tab === 'offline') && main.length > 0 && (
+                <>
+                  {wide && <T kind="heading">Offline</T>}
+                  <T kind="small" tone="muted">
+                    Save this course to read its lessons and review its cards with no internet.
+                  </T>
+                  <CourseDownload courseId={id} title={data.title} />
+                </>
+              )}
+            </View>
+          </Split>
         </>
       )}
     </Screen>

@@ -198,6 +198,9 @@ only, not yet on Android or a real phone.
   player on every screen; it pauses for quizzes and mocks. Next and previous on the lock screen move by
   lesson part. The course page has Topics, Notes and Offline tabs, a "Next up" topic, and search and
   filters once a course has more than ten topics.
+- **Built 2026-12-26, tablets:** iPad and Android tablets are supported from the first release. Pages of
+  cards use columns, the course page shows topics beside notes, and lessons keep a readable width. Checked
+  upright on a 13-inch iPad simulator. Still to check: landscape, a shared screen, and any Android tablet.
 - **To check on real phones:** listening with the screen locked for a whole lesson, on Android above
   all. So far it has only run in the background on an iPhone simulator.
 - **Built, stage 2, waiting on keys:** Google and Apple sign-in on the API, the website and the app,

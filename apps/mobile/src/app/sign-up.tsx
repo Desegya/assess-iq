@@ -35,7 +35,7 @@ export default function SignUp() {
     <Screen>
       <View style={{ gap: 6, marginBottom: 8 }}>
         <T kind="display">Let’s get you started.</T>
-        <T tone="muted">One free account for your phone and the web.</T>
+        <T tone="muted">One free account for your device and the web.</T>
       </View>
       <Field
         label="Your name"

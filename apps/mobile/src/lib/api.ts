@@ -103,7 +103,7 @@ async function get<T>(path: string): Promise<T> {
     if (saved !== undefined) return saved as T
     if (path.endsWith('/lesson'))
       throw new ApiError(
-        'This lesson isn’t saved on this phone. Connect to the internet to open it.',
+        'This lesson isn’t saved on this device. Connect to the internet to open it.',
         0,
       )
     throw error

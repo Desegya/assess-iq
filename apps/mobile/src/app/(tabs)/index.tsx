@@ -14,6 +14,7 @@ import {
   T,
   type IconName,
 } from '@/components/ui'
+import { Grid, Split, useWide } from '@/components/Wide'
 import { timeZone } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useColors } from '@/lib/theme'
@@ -37,6 +38,7 @@ function greeting(hour: number) {
 
 export default function Home() {
   const c = useColors()
+  const wide = useWide()
   const { user } = useAuth()
   const profile = useLoad<Profile>('/users/me/profile')
   const courses = useLoad<Course[]>('/courses')
@@ -61,7 +63,7 @@ export default function Home() {
   }
 
   return (
-    <Screen top refresh={refreshAll} refreshing={courses.refreshing}>
+    <Screen top wide refresh={refreshAll} refreshing={courses.refreshing}>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
           <T kind="small" tone="muted">
@@ -109,77 +111,87 @@ export default function Home() {
 
       {!!courses.data?.length && (
         <>
-          {next ? (
-            <View style={[styles.hero, { backgroundColor: c.button }]}>
-              <T kind="label" tone="onButton" style={{ opacity: 0.85 }}>
-                Next up · about {next.estimatedMinutes} min
-              </T>
-              <T kind="title" tone="onButton">
-                {next.topic?.name ?? next.course.title}
-              </T>
-              {next.topic && (
-                <T kind="small" tone="onButton" style={{ opacity: 0.85 }}>
-                  {next.course.title}
-                </T>
-              )}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  next.topic
-                    ? router.push({ pathname: '/topics/[id]', params: { id: next.topic.id } })
-                    : router.push({ pathname: '/courses/[id]', params: { id: next.course.id } })
-                }
-                style={({ pressed }) => [styles.heroButton, pressed && { opacity: 0.8 }]}
+          <Split>
+            {next ? (
+              <View
+                style={[
+                  styles.hero,
+                  { backgroundColor: c.button },
+                  wide && { flex: 1, justifyContent: 'center', padding: 28 },
+                ]}
               >
-                <T kind="strong" style={{ color: '#5b32ac' }}>
-                  {next.kind === 'LEARN' ? 'Start studying' : 'Start revising'}
+                <T kind="label" tone="onButton" style={{ opacity: 0.85 }}>
+                  Next up · about {next.estimatedMinutes} min
                 </T>
-                <Icon name="arrow-forward" size={18} color="#5b32ac" />
-              </Pressable>
-              {left.length > 1 && (
-                <T
-                  kind="small"
-                  tone="onButton"
-                  style={{ opacity: 0.85 }}
-                  onPress={() => router.push('/today')}
+                <T kind="title" tone="onButton">
+                  {next.topic?.name ?? next.course.title}
+                </T>
+                {next.topic && (
+                  <T kind="small" tone="onButton" style={{ opacity: 0.85 }}>
+                    {next.course.title}
+                  </T>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    next.topic
+                      ? router.push({ pathname: '/topics/[id]', params: { id: next.topic.id } })
+                      : router.push({ pathname: '/courses/[id]', params: { id: next.course.id } })
+                  }
+                  style={({ pressed }) => [styles.heroButton, pressed && { opacity: 0.8 }]}
                 >
-                  {left.length - 1} more on your plan today
-                </T>
-              )}
-            </View>
-          ) : (
-            !!today.data?.length && (
-              <Card tint>
-                <T kind="title">Done for today.</T>
-                <T kind="small" tone="muted">
-                  You finished everything on your plan. Rest, or go through a few flashcards.
-                </T>
+                  <T kind="strong" style={{ color: '#5b32ac' }}>
+                    {next.kind === 'LEARN' ? 'Start studying' : 'Start revising'}
+                  </T>
+                  <Icon name="arrow-forward" size={18} color="#5b32ac" />
+                </Pressable>
+                {left.length > 1 && (
+                  <T
+                    kind="small"
+                    tone="onButton"
+                    style={{ opacity: 0.85 }}
+                    onPress={() => router.push('/today')}
+                  >
+                    {left.length - 1} more on your plan today
+                  </T>
+                )}
+              </View>
+            ) : (
+              !!today.data?.length && (
+                <Card tint>
+                  <T kind="title">Done for today.</T>
+                  <T kind="small" tone="muted">
+                    You finished everything on your plan. Rest, or go through a few flashcards.
+                  </T>
+                </Card>
+              )
+            )}
+
+            <View style={{ gap: 16 }}>
+              <Card>
+                <View style={styles.between}>
+                  <T kind="strong">{streak ? `${streak}-day streak` : 'This week'}</T>
+                  {streak > 0 && <Badge label="Keep it going" tone="warn" />}
+                </View>
+                <Week days={progress.data?.last30Days.slice(-7) ?? []} />
               </Card>
-            )
-          )}
 
-          <Card>
-            <View style={styles.between}>
-              <T kind="strong">{streak ? `${streak}-day streak` : 'This week'}</T>
-              {streak > 0 && <Badge label="Keep it going" tone="warn" />}
+              <View style={{ flexDirection: 'row', gap: 12 }}>
+                <Stat
+                  icon="albums"
+                  value={due.data?.length}
+                  label={due.data?.length === 1 ? 'card due' : 'cards due'}
+                  onPress={() => router.push('/cards')}
+                />
+                <Stat
+                  icon="locate"
+                  value={weak.data?.length}
+                  label={weak.data?.length === 1 ? 'weak spot' : 'weak spots'}
+                  onPress={() => router.push('/weak')}
+                />
+              </View>
             </View>
-            <Week days={progress.data?.last30Days.slice(-7) ?? []} />
-          </Card>
-
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Stat
-              icon="albums"
-              value={due.data?.length}
-              label={due.data?.length === 1 ? 'card due' : 'cards due'}
-              onPress={() => router.push('/cards')}
-            />
-            <Stat
-              icon="locate"
-              value={weak.data?.length}
-              label={weak.data?.length === 1 ? 'weak spot' : 'weak spots'}
-              onPress={() => router.push('/weak')}
-            />
-          </View>
+          </Split>
 
           <View style={styles.between}>
             <T kind="heading">{exams ? 'Your subjects' : 'Your courses'}</T>
@@ -193,14 +205,17 @@ export default function Home() {
               See all
             </T>
           </View>
-          {courses.data.slice(0, 3).map((course) => (
-            <CourseCard key={course.id} course={course} progress={byCourse.get(course.id)} />
-          ))}
+          <Grid>
+            {courses.data.slice(0, wide ? 6 : 3).map((course) => (
+              <CourseCard key={course.id} course={course} progress={byCourse.get(course.id)} />
+            ))}
+          </Grid>
           {!exams && (
             <Button
               label="My grades and GPA"
               icon="stats-chart-outline"
               kind="secondary"
+              style={wide && { alignSelf: 'flex-start' }}
               onPress={() => router.push('/gpa')}
             />
           )}

@@ -36,7 +36,14 @@ export function UpdateScreen() {
       }}
     >
       <View
-        style={{ flex: 1, justifyContent: 'center', gap: 16, width: '100%', maxWidth: 512, alignSelf: 'center' }}
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          gap: 16,
+          width: '100%',
+          maxWidth: 512,
+          alignSelf: 'center',
+        }}
       >
         <Image
           source={
@@ -47,7 +54,7 @@ export function UpdateScreen() {
         />
         <T kind="display">Time to update NightKlass</T>
         <T>This version no longer works with NightKlass. Update it to carry on studying.</T>
-        <T tone="muted">Your saved courses and finished work stay on this phone.</T>
+        <T tone="muted">Your saved courses and finished work stay on this device.</T>
         {failed && (
           <Notice tone="bad">Open the {store} and search for NightKlass to update it.</Notice>
         )}

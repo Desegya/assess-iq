@@ -65,7 +65,7 @@ export default function Quiz() {
       } else
         setError(
           offlineState().offline
-            ? 'There’s no quiz for this lesson on this phone. Connect to the internet to write one.'
+            ? 'There’s no quiz for this lesson on this device. Connect to the internet to write one.'
             : messageOf(err),
         )
     } finally {

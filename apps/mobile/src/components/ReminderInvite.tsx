@@ -35,7 +35,7 @@ export function ReminderInvite() {
   if (state === 'refused')
     return (
       <Notice tone="warn">
-        Your phone is blocking notifications. Allow them for NightKlass in its settings, then turn
+        Your device is blocking notifications. Allow them for NightKlass in its settings, then turn
         reminders on from your account page.
       </Notice>
     )

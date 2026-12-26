@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Rich } from '@/components/Rich'
 import { Earlier } from '@/components/Earlier'
 import { Button, Loading, Notice, T } from '@/components/ui'
+import { Centered, READING } from '@/components/Wide'
 import { api, messageOf } from '@/lib/api'
 import { font, useColors } from '@/lib/theme'
 
@@ -80,7 +81,13 @@ export default function Ask() {
       <ScrollView
         ref={list}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 20, gap: 14 }}
+        contentContainerStyle={{
+          padding: 20,
+          gap: 14,
+          width: '100%',
+          maxWidth: READING,
+          alignSelf: 'center',
+        }}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => messages.length && list.current?.scrollToEnd({ animated: true })}
       >
@@ -132,51 +139,57 @@ export default function Ask() {
           backgroundColor: c.surface,
           padding: 12,
           paddingBottom: Math.max(12, inset.bottom),
-          gap: 10,
         }}
       >
-        {!!quote && (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: c.tint,
-              borderRadius: 12,
-              paddingLeft: 12,
-            }}
-          >
-            <T kind="small" tone="muted" numberOfLines={2} style={{ flex: 1, paddingVertical: 8 }}>
-              “{quote}”
-            </T>
-            <Button label="Remove" kind="quiet" onPress={() => setQuote('')} />
+        <Centered style={{ gap: 10 }}>
+          {!!quote && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                backgroundColor: c.tint,
+                borderRadius: 12,
+                paddingLeft: 12,
+              }}
+            >
+              <T
+                kind="small"
+                tone="muted"
+                numberOfLines={2}
+                style={{ flex: 1, paddingVertical: 8 }}
+              >
+                “{quote}”
+              </T>
+              <Button label="Remove" kind="quiet" onPress={() => setQuote('')} />
+            </View>
+          )}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+            <TextInput
+              accessibilityLabel="Your question"
+              placeholder="Type your question"
+              placeholderTextColor={c.muted}
+              value={input}
+              onChangeText={setInput}
+              multiline
+              maxLength={2000}
+              style={{
+                flex: 1,
+                minHeight: 50,
+                maxHeight: 140,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: c.lineStrong,
+                paddingHorizontal: 14,
+                paddingVertical: 13,
+                fontFamily: font.regular,
+                fontSize: 16,
+                color: c.ink,
+              }}
+            />
+            <Button label="Send" onPress={() => void send()} disabled={!input.trim() || busy} />
           </View>
-        )}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-          <TextInput
-            accessibilityLabel="Your question"
-            placeholder="Type your question"
-            placeholderTextColor={c.muted}
-            value={input}
-            onChangeText={setInput}
-            multiline
-            maxLength={2000}
-            style={{
-              flex: 1,
-              minHeight: 50,
-              maxHeight: 140,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: c.lineStrong,
-              paddingHorizontal: 14,
-              paddingVertical: 13,
-              fontFamily: font.regular,
-              fontSize: 16,
-              color: c.ink,
-            }}
-          />
-          <Button label="Send" onPress={() => void send()} disabled={!input.trim() || busy} />
-        </View>
+        </Centered>
       </View>
     </KeyboardAvoidingView>
   )

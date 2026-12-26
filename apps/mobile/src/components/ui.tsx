@@ -20,6 +20,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useOffline } from '@/lib/offline'
 import { font, useColors, type Colors } from '@/lib/theme'
+import { Centered } from './Wide'
 
 export type IconName = ComponentProps<typeof Ionicons>['name']
 export function Icon({
@@ -72,8 +73,11 @@ export function Screen({
   refresh,
   refreshing = false,
   footer,
+  wide,
 }: {
   children: ReactNode
+  /** For pages of cards, which use a tablet's width. Text and forms stay narrow. */
+  wide?: boolean
   /** Leave room for the status bar on screens with no header. */
   top?: boolean
   refresh?: () => void
@@ -91,6 +95,7 @@ export function Screen({
       <ScrollView
         contentContainerStyle={[
           styles.screen,
+          wide && { maxWidth: 1080 },
           { paddingTop: top ? inset.top + 16 : 16, paddingBottom: footer ? 24 : inset.bottom + 32 },
         ]}
         keyboardShouldPersistTaps="handled"
@@ -115,7 +120,7 @@ export function Screen({
             },
           ]}
         >
-          {footer}
+          <Centered style={{ gap: 8 }}>{footer}</Centered>
         </View>
       )}
     </KeyboardAvoidingView>

@@ -13,6 +13,7 @@ export function CourseCard({
   const total = progress?.topicsTotal ?? 0
   return (
     <Card
+      style={{ flexGrow: 1 }} // As tall as its neighbours in a grid
       onPress={() => router.push({ pathname: '/courses/[id]', params: { id: course.id } })}
       accessibilityLabel={`${course.title}, ${total ? `${progress!.topicsCompleted} of ${total} topics studied` : 'no topics yet'}`}
     >

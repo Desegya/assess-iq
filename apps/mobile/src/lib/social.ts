@@ -47,7 +47,7 @@ async function askGoogle(): Promise<SocialProof | null> {
     if (code === google.statusCodes.IN_PROGRESS) return null
     throw new Error(
       code === google.statusCodes.PLAY_SERVICES_NOT_AVAILABLE
-        ? 'This phone needs Google Play services for that. You can use your email instead.'
+        ? 'This device needs Google Play services for that. You can use your email instead.'
         : 'Google sign-in didn’t finish. Try again, or use your email.',
     )
   }

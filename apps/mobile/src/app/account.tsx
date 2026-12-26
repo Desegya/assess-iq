@@ -44,7 +44,7 @@ export default function Account() {
       'Sign out?',
       unsent
         ? `${unsent} finished ${unsent === 1 ? 'thing hasn’t' : 'things haven’t'} been sent yet, and signing out would lose ${unsent === 1 ? 'it' : 'them'}. Connect to the internet first if you can.`
-        : 'This also removes courses saved on this phone.',
+        : 'This also removes courses saved on this device.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -87,7 +87,7 @@ export default function Account() {
         <Row
           icon="cloud-download-outline"
           label="Offline study"
-          detail={pending ? `${pending} waiting to send` : 'Courses saved on this phone'}
+          detail={pending ? `${pending} waiting to send` : 'Courses saved on this device'}
           onPress={() => router.push('/downloads')}
         />
       </Group>
@@ -120,9 +120,9 @@ export default function Account() {
       </Group>
       {refused && (
         <View style={{ gap: 4 }}>
-          <Notice tone="warn">Your phone is blocking notifications from NightKlass.</Notice>
+          <Notice tone="warn">Your device is blocking notifications from NightKlass.</Notice>
           <Button
-            label="Open phone settings"
+            label="Open device settings"
             kind="quiet"
             onPress={() => void Linking.openSettings()}
           />
@@ -135,7 +135,7 @@ export default function Account() {
           value={look}
           onChange={setLook}
           options={[
-            { value: 'system', label: 'Match phone', icon: 'phone-portrait-outline' },
+            { value: 'system', label: 'Match device', icon: 'phone-portrait-outline' },
             { value: 'light', label: 'Light', icon: 'sunny-outline' },
             { value: 'dark', label: 'Dark', icon: 'moon-outline' },
           ]}

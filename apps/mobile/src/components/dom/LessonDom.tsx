@@ -10,7 +10,8 @@ import { Diagram, DIAGRAM_CSS, type Speaker } from './Diagram'
 
 const CSS = `
 html,body{background:var(--p)}
-.page{padding:18px 20px 40px;max-width:720px;margin:0 auto}
+.nk{width:100%}
+.page{box-sizing:border-box;padding:18px 20px 40px;max-width:760px;margin:0 auto}
 h1{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:2.2em;line-height:1.1;margin:0 0 .35em}
 .from{font-size:.82em;line-height:1.5;color:var(--muted);margin-bottom:18px}
 section.s{padding:26px 0;border-top:1px solid var(--line)}section.s:first-of-type{border-top:0;padding-top:8px}

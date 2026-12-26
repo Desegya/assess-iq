@@ -70,7 +70,7 @@ export function CourseDownload({ courseId, title }: { courseId: string; title: s
       )
     })
   const remove = () =>
-    Alert.alert(`Remove ${title} from this phone?`, 'Your progress stays on your account.', [
+    Alert.alert(`Remove ${title} from this device?`, 'Your progress stays on your account.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -109,7 +109,7 @@ export function CourseDownload({ courseId, title }: { courseId: string; title: s
   if (progress)
     return (
       <Card tint>
-        <T kind="strong">Saving to this phone…</T>
+        <T kind="strong">Saving to this device…</T>
         <Bar percent={progress.total ? (progress.done / progress.total) * 100 : 5} />
         <T kind="small" tone="muted">
           {progress.done} of {lessonCount(progress.total)}. Keep the app open.
@@ -144,7 +144,7 @@ export function CourseDownload({ courseId, title }: { courseId: string; title: s
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Icon name="cloud-done-outline" size={22} />
         <View style={{ flex: 1 }}>
-          <T kind="strong">Saved on this phone</T>
+          <T kind="strong">Saved on this device</T>
           <T kind="small" tone="muted">
             {count
               ? `${lessonCount(count)} · ${megabytes(pack.bytes)}`

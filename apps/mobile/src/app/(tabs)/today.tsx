@@ -14,6 +14,7 @@ import {
   T,
 } from '@/components/ui'
 import { ReminderInvite } from '@/components/ReminderInvite'
+import { Grid } from '@/components/Wide'
 import { record, timeZone } from '@/lib/api'
 import type { StudySession } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
@@ -52,6 +53,7 @@ export default function Today() {
   return (
     <Screen
       top
+      wide
       refresh={() => {
         void today.refresh()
         void overdue.reload()
@@ -109,72 +111,74 @@ export default function Today() {
           {`${overdue.data.length} unfinished from earlier days. Open your study plan to move ${overdue.data.length === 1 ? 'it' : 'them'} to later days.`}
         </Notice>
       )}
-      {sessions.map((s) => {
-        const complete_ = s.status === 'COMPLETED'
-        return (
-          <Card key={s.id} style={complete_ && { opacity: 0.65 }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              <T kind="label" tone="muted" style={{ flexShrink: 1 }}>
-                {s.startTime && s.endTime ? `${s.startTime}–${s.endTime}` : 'Anytime'} ·{' '}
-                {s.estimatedMinutes} min
+      <Grid min={360}>
+        {sessions.map((s) => {
+          const complete_ = s.status === 'COMPLETED'
+          return (
+            <Card key={s.id} style={complete_ && { opacity: 0.65 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <T kind="label" tone="muted" style={{ flexShrink: 1 }}>
+                  {s.startTime && s.endTime ? `${s.startTime}–${s.endTime}` : 'Anytime'} ·{' '}
+                  {s.estimatedMinutes} min
+                </T>
+                <Badge
+                  label={complete_ ? 'Done' : KIND[s.kind]}
+                  tone={complete_ ? 'good' : 'accent'}
+                />
+              </View>
+              <T kind="heading">{s.topic?.name ?? 'Course study'}</T>
+              <T kind="small" tone="muted">
+                {s.course.title}
               </T>
-              <Badge
-                label={complete_ ? 'Done' : KIND[s.kind]}
-                tone={complete_ ? 'good' : 'accent'}
-              />
-            </View>
-            <T kind="heading">{s.topic?.name ?? 'Course study'}</T>
-            <T kind="small" tone="muted">
-              {s.course.title}
-            </T>
-            {!complete_ && finishing !== s.id && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-                <Button
-                  label={s.kind === 'LEARN' ? 'Study' : 'Revise'}
-                  accessibilityLabel={`Study ${s.topic?.name ?? s.course.title}`}
-                  style={{ flex: 1 }}
-                  onPress={() =>
-                    s.topic
-                      ? router.push({ pathname: '/topics/[id]', params: { id: s.topic.id } })
-                      : router.push({ pathname: '/courses/[id]', params: { id: s.course.id } })
-                  }
-                />
-                <Button
-                  label="Done"
-                  icon="checkmark"
-                  kind="secondary"
-                  accessibilityLabel={`Mark ${s.topic?.name ?? s.course.title} done`}
-                  onPress={() => {
-                    setFinishing(s.id)
-                    setFeeling(null)
-                  }}
-                />
-              </View>
-            )}
-            {finishing === s.id && !complete_ && (
-              <View style={{ gap: 12, marginTop: 6 }}>
-                <Choice
-                  label="How well did you get it? (optional)"
-                  value={feeling}
-                  options={FEELINGS}
-                  onChange={setFeeling}
-                />
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Button label="Save" style={{ flex: 1 }} onPress={() => complete(s)} />
-                  <Button label="Cancel" kind="quiet" onPress={() => setFinishing(null)} />
+              {!complete_ && finishing !== s.id && (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+                  <Button
+                    label={s.kind === 'LEARN' ? 'Study' : 'Revise'}
+                    accessibilityLabel={`Study ${s.topic?.name ?? s.course.title}`}
+                    style={{ flex: 1 }}
+                    onPress={() =>
+                      s.topic
+                        ? router.push({ pathname: '/topics/[id]', params: { id: s.topic.id } })
+                        : router.push({ pathname: '/courses/[id]', params: { id: s.course.id } })
+                    }
+                  />
+                  <Button
+                    label="Done"
+                    icon="checkmark"
+                    kind="secondary"
+                    accessibilityLabel={`Mark ${s.topic?.name ?? s.course.title} done`}
+                    onPress={() => {
+                      setFinishing(s.id)
+                      setFeeling(null)
+                    }}
+                  />
                 </View>
-              </View>
-            )}
-          </Card>
-        )
-      })}
+              )}
+              {finishing === s.id && !complete_ && (
+                <View style={{ gap: 12, marginTop: 6 }}>
+                  <Choice
+                    label="How well did you get it? (optional)"
+                    value={feeling}
+                    options={FEELINGS}
+                    onChange={setFeeling}
+                  />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <Button label="Save" style={{ flex: 1 }} onPress={() => complete(s)} />
+                    <Button label="Cancel" kind="quiet" onPress={() => setFinishing(null)} />
+                  </View>
+                </View>
+              )}
+            </Card>
+          )
+        })}
+      </Grid>
     </Screen>
   )
 }

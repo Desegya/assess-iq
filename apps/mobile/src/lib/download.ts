@@ -93,7 +93,7 @@ export function download(contents: CourseContents): Promise<void> {
   const job = (async () => {
     if (!mine) return
     if (Paths.availableDiskSpace < contents.approxBytes * 1.5 + 20_000_000)
-      throw new Error('Your phone is almost full. Free up some space and try again.')
+      throw new Error('Your device is almost full. Free up some space and try again.')
     mine.put(contents)
     const missing = mine.missing(id)
     progress({ done: 0, total: missing.length })

@@ -50,7 +50,7 @@ export default function Downloads() {
       <T kind="display">Offline study</T>
       {limit != null && (
         <T tone="muted">
-          Your plan keeps {limit} course{limit === 1 ? '' : 's'} on your phone. Remove one to make
+          Your plan keeps {limit} course{limit === 1 ? '' : 's'} on your device. Remove one to make
           room for another.
         </T>
       )}
@@ -61,7 +61,7 @@ export default function Downloads() {
             {pending} finished {pending === 1 ? 'thing' : 'things'} to send
           </T>
           <T kind="small" tone="muted">
-            Safe on this phone. It sends itself when you’re online.
+            Safe on this device. It sends itself when you’re online.
           </T>
           <Button
             label="Send now"
@@ -94,7 +94,7 @@ export default function Downloads() {
         <Row
           key={c.id}
           title={c.title}
-          detail="Saved on another phone"
+          detail="Saved on another device"
           busy={busy === c.id}
           disabled={busy !== null || offline}
           onRemove={() => remove(c.id, c.title)}

@@ -212,7 +212,7 @@ function Saving({ status }: { status: SaveStatus | null }) {
   const bad = status && ['retrying', 'error', 'ended'].includes(status.kind)
   const text =
     status?.kind === 'retrying'
-      ? 'Not saved yet. Your answers are on this phone and we’ll keep trying.'
+      ? 'Not saved yet. Your answers are on this device and we’ll keep trying.'
       : status?.kind === 'error'
         ? `Not saved: ${status.message}`
         : status?.kind === 'saving' || status?.kind === 'unsaved'

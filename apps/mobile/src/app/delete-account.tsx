@@ -47,7 +47,7 @@ export default function DeleteAccount() {
       <View style={{ gap: 6, marginBottom: 8 }}>
         <T kind="display">Delete your account?</T>
         <T tone="muted">
-          This removes your courses, lessons, quizzes and progress for good, on your phone and on
+          This removes your courses, lessons, quizzes and progress for good, on your device and on
           the web. It can’t be undone.
         </T>
       </View>
@@ -74,7 +74,7 @@ export default function DeleteAccount() {
         ) : (
           <>
             <T kind="small">
-              You sign in with an account this phone can’t check. Set a password first, so we know
+              You sign in with an account this device can’t check. Set a password first, so we know
               it’s you.
             </T>
             <Button

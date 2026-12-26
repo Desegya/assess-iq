@@ -7,6 +7,7 @@ import LessonDom from '@/components/dom/LessonDom'
 import { LessonPlayer } from '@/components/LessonPlayer'
 import { openLink } from '@/components/Rich'
 import { Button, Card, Choice, Icon, Loading, Notice, Screen, T } from '@/components/ui'
+import { Centered } from '@/components/Wide'
 import { api, messageOf } from '@/lib/api'
 import { MODES } from '@/lib/lesson-modes'
 import { listening, showing, useListening } from '@/lib/listening'
@@ -192,8 +193,6 @@ function Reader({
       {now && <LessonPlayer now={now} />}
       <View
         style={{
-          flexDirection: 'row',
-          gap: 10,
           paddingHorizontal: 16,
           paddingTop: 10,
           paddingBottom: Math.max(10, inset.bottom),
@@ -202,29 +201,31 @@ function Reader({
           backgroundColor: c.surface,
         }}
       >
-        <Button
-          label={hasHighlight ? 'Ask about this' : 'Ask'}
-          icon="chatbubble-ellipses-outline"
-          kind="secondary"
-          onPress={() =>
-            router.push({
-              pathname: '/ask',
-              params: {
-                courseId: topic.courseId,
-                topicId: topic.id,
-                lessonId: lesson.id,
-                about: topic.name,
-                ...(highlight.current && { quote: highlight.current }),
-              },
-            })
-          }
-        />
-        <Button
-          label="Quiz me on this"
-          icon="checkmark-done-outline"
-          style={{ flex: 1 }}
-          onPress={() => router.push({ pathname: '/topics/[id]/quiz', params: { id: topic.id } })}
-        />
+        <Centered style={{ flexDirection: 'row', gap: 10 }}>
+          <Button
+            label={hasHighlight ? 'Ask about this' : 'Ask'}
+            icon="chatbubble-ellipses-outline"
+            kind="secondary"
+            onPress={() =>
+              router.push({
+                pathname: '/ask',
+                params: {
+                  courseId: topic.courseId,
+                  topicId: topic.id,
+                  lessonId: lesson.id,
+                  about: topic.name,
+                  ...(highlight.current && { quote: highlight.current }),
+                },
+              })
+            }
+          />
+          <Button
+            label="Quiz me on this"
+            icon="checkmark-done-outline"
+            style={{ flex: 1 }}
+            onPress={() => router.push({ pathname: '/topics/[id]/quiz', params: { id: topic.id } })}
+          />
+        </Centered>
       </View>
     </View>
   )

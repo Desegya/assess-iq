@@ -60,7 +60,7 @@ export async function pickPhoto(from: 'camera' | 'library'): Promise<Picked | nu
     const permission = await requestCameraPermissionsAsync()
     if (!permission.granted)
       throw new Error(
-        'Allow the camera for NightKlass in your phone’s settings, or choose a photo.',
+        'Allow the camera for NightKlass in your device’s settings, or choose a photo.',
       )
   }
   // Below full quality, the phone converts every photo to JPEG, which the server can read

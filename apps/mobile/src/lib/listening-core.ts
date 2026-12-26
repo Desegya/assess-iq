@@ -141,7 +141,7 @@ export class ListeningPlayer {
         this.controls.pause()
         return this.set({
           playing: false,
-          problem: 'Your phone couldn’t read this aloud. Check that it has a voice installed.',
+          problem: 'Your device couldn’t read this aloud. Check that it has a voice installed.',
         })
       }
     }
