@@ -53,6 +53,15 @@ export const SETTINGS = {
   'referrals.purchasesPerFriend': { env: 'REFERRALS_PURCHASES_PER_FRIEND', type: 'number', default: 1, min: 1, max: 100 },
   'referrals.holdDays': { env: 'REFERRALS_HOLD_DAYS', type: 'number', default: 14, min: 0, max: 90 },
   'referrals.minimumPayoutNgn': { env: 'REFERRALS_MINIMUM_PAYOUT_NGN', type: 'number', default: 1000, min: 100, max: 100_000 },
+  // Study emails. Each kind starts off; every one carries a stop link.
+  'email.reminders': { env: 'EMAIL_REMINDERS', type: 'boolean', default: false },
+  'email.weekly': { env: 'EMAIL_WEEKLY', type: 'boolean', default: false },
+  'email.monthly': { env: 'EMAIL_MONTHLY', type: 'boolean', default: false },
+  'email.tips': { env: 'EMAIL_TIPS', type: 'boolean', default: false },
+  // Hour of the day in Nigeria, 24-hour clock
+  'email.reminderHour': { env: 'EMAIL_REMINDER_HOUR', type: 'number', default: 17, min: 6, max: 21 },
+  // Leaves room in the email provider's own limit for password resets
+  'email.dailyLimit': { env: 'EMAIL_DAILY_LIMIT', type: 'number', default: 80, min: 0, max: 1_000_000 },
   // Oldest app builds still allowed to connect. 0 allows all; older ones are asked to update.
   'app.minimumBuildAndroid': { env: 'APP_MINIMUM_BUILD_ANDROID', type: 'number', default: 0, min: 0, max: 1_000_000 },
   'app.minimumBuildIos': { env: 'APP_MINIMUM_BUILD_IOS', type: 'number', default: 0, min: 0, max: 1_000_000 },
@@ -74,7 +83,7 @@ export function parseSetting(key: SettingKey, raw: unknown): SettingValue {
     if (raw === 'false' || raw === '0') return false
   } else if (spec.type === 'number') {
     const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : NaN
-    const integral = key.endsWith('Days') || key.endsWith('Requests') || key.endsWith('Chars') || key.endsWith('Lessons') || key.startsWith('app.minimumBuild') || key.startsWith('referrals.')
+    const integral = key.endsWith('Days') || key.endsWith('Requests') || key.endsWith('Chars') || key.endsWith('Lessons') || key.startsWith('app.minimumBuild') || key.startsWith('referrals.') || key.startsWith('email.')
     if (Number.isFinite(n) && (!integral || Number.isSafeInteger(n)) && n >= spec.min! && n <= spec.max!) return n
   } else if (typeof raw === 'string' && spec.values!.includes(raw)) return raw
   throw new BadRequestException(`Invalid value for ${key}`)

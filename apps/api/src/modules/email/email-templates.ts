@@ -20,7 +20,7 @@ export interface EmailContent {
   stats?: { value: string; label: string }[]
   /** Short list, e.g. what is due today */
   items?: { title: string; detail?: string }[]
-  button: { label: string; url: string }
+  button?: { label: string; url: string }
   /** Small print under the button, e.g. when the link expires */
   note?: string
   /** Show the link in full, for emails where a dead button would lock someone out */
@@ -47,7 +47,7 @@ const escapeHtml = (s: string) =>
 
 export function renderEmail(brand: EmailBrand, c: EmailContent): { html: string; text: string } {
   const e = escapeHtml
-  const url = e(c.button.url)
+  const url = c.button ? e(c.button.url) : ''
   const site = e(brand.siteUrl)
   const paragraph = (text: string) =>
     `<p class="body" style="margin:0 0 16px;font-size:16px;line-height:26px;color:${BODY};">${e(text)}</p>`
@@ -110,14 +110,18 @@ export function renderEmail(brand: EmailBrand, c: EmailContent): { html: string;
         ${paragraph(c.greeting)}
         ${c.paragraphs.map(paragraph).join('')}
         ${stats}${items}
-        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:12px 0 28px;">
+        ${
+          c.button
+            ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:12px 0 28px;">
           <tr><td style="border-radius:12px;background:${PURPLE};">
             <a href="${url}" style="display:inline-block;padding:15px 28px;font-family:${FONT};font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:12px;">${e(c.button.label)}</a>
           </td></tr>
-        </table>
+        </table>`
+            : ''
+        }
         ${c.note ? `<p class="muted" style="margin:0 0 12px;font-size:14px;line-height:22px;color:${MUTED};">${e(c.note)}</p>` : ''}
         ${
-          c.showLink
+          c.showLink && c.button
             ? `<p class="muted" style="margin:0;font-size:14px;line-height:22px;color:${MUTED};">Button not working? Copy this link into your browser:<br><a class="link" href="${url}" style="color:${PURPLE};word-break:break-all;">${url}</a></p>`
             : ''
         }
@@ -145,8 +149,7 @@ export function renderEmail(brand: EmailBrand, c: EmailContent): { html: string;
     ...c.paragraphs.flatMap((p) => [p, '']),
     ...(c.stats?.length ? [...c.stats.map((s) => `${s.value} ${s.label}`), ''] : []),
     ...(c.items?.length ? [...c.items.map((i) => `- ${i.title}${i.detail ? ` (${i.detail})` : ''}`), ''] : []),
-    `${c.button.label}: ${c.button.url}`,
-    '',
+    ...(c.button ? [`${c.button.label}: ${c.button.url}`, ''] : []),
     ...(c.note ? [c.note, ''] : []),
     c.footer,
     '',

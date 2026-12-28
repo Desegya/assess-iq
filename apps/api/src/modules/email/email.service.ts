@@ -13,6 +13,7 @@ export interface OutgoingEmail {
   text: string
   html?: string
   app?: ProductApp
+  headers?: Record<string, string>
 }
 
 /**
@@ -42,7 +43,7 @@ export class EmailService {
     )
   }
 
-  private brand(app: ProductApp): EmailBrand {
+  brand(app: ProductApp): EmailBrand {
     if (app === 'kwikeval') {
       return { name: 'KwikEval', siteUrl: this.kwikevalUrl(), tagline: 'Quick, fair tests for your class' }
     }
@@ -78,6 +79,7 @@ export class EmailService {
       subject: message.subject,
       text: message.text,
       ...(message.html ? { html: message.html } : {}),
+      ...(message.headers ? { headers: message.headers } : {}),
     })
     if (error) throw new Error(`Email provider rejected the message: ${error.name}`)
   }
@@ -85,14 +87,16 @@ export class EmailService {
   sendPasswordReset(to: string, name: string, token: string, app: ProductApp = 'nightklass') {
     const brand = this.brand(app)
     const { html, text } = renderEmail(brand, {
-      preview: `Choose a new ${brand.name} password. The link works once, for 30 minutes.`,
-      heading: 'Reset your password',
-      greeting: `Hi ${name},`,
-      paragraphs: [`We received a request to reset the password for your ${brand.name} account.`],
+      preview: 'Here is your link to choose a new one. It works for 30 minutes.',
+      heading: 'Let’s get you back in',
+      greeting: `Hi ${firstName(name)},`,
+      paragraphs: [
+        `Forgot your ${brand.name} password? It happens to all of us. Tap the button and pick a new one.`,
+      ],
       button: { label: 'Choose a new password', url: this.link(app, 'reset-password', token) },
       showLink: true,
-      note: 'This link works once and expires in 30 minutes. Resetting signs you out on every device.',
-      footer: 'If you did not ask for this, you can ignore this email; your password will not change.',
+      note: 'The link works once, for the next 30 minutes. To keep you safe, we’ll sign you out on your other devices.',
+      footer: 'Didn’t ask for this? No worries. Ignore this email and your password stays the same.',
     })
     return this.deliver({ to, app, subject: `Reset your ${brand.name} password`, text, html })
   }
@@ -100,24 +104,33 @@ export class EmailService {
   sendEmailVerification(to: string, name: string, token: string, app: ProductApp = 'nightklass') {
     const brand = this.brand(app)
     const { html, text } = renderEmail(brand, {
-      preview:
-        app === 'kwikeval'
-          ? 'One tap to confirm your email and join your class.'
-          : 'Confirm your email so you can recover your account.',
-      heading: 'Confirm your email',
-      greeting: `Hi ${name},`,
+      preview: 'One quick tap and you’re all set.',
+      heading: `Welcome to ${brand.name}`,
+      greeting: `Hi ${firstName(name)},`,
       paragraphs:
         app === 'kwikeval'
           ? [
-              'Welcome to KwikEval. Confirm this is your email address so you can join your classes.',
-              'Most lecturers only let in students with a confirmed school email.',
+              'We’re glad you’re here. One quick thing: tap the button so we know this email is really yours.',
+              'It’s worth doing now, because most lecturers only let in students with a confirmed school email.',
             ]
-          : ['Welcome to NightKlass. Confirm this email address so you can recover your account if you forget your password.'],
-      button: { label: 'Confirm my email', url: this.link(app, 'verify-email', token) },
+          : [
+              'We’re glad you’re here. One quick thing: tap the button so we know this email is really yours.',
+              'That way, if you ever forget your password, we can help you back in.',
+            ],
+      button: { label: 'Yes, this is my email', url: this.link(app, 'verify-email', token) },
       showLink: true,
-      note: 'This link expires in 48 hours.',
-      footer: `You are receiving this because this address was used to sign up for ${brand.name}. If that wasn't you, ignore this email.`,
+      note: 'The link works for 48 hours. If it runs out, you can ask for a new one after you sign in.',
+      footer: `Didn’t sign up for ${brand.name}? Someone may have typed your address by mistake. You can ignore this email.`,
     })
     return this.deliver({ to, app, subject: `Confirm your ${brand.name} email`, text, html })
   }
+}
+
+/** "ADA OBI" and "ada obi" both greet as "Ada". */
+export function firstName(name: string) {
+  const first = name.trim().split(/\s+/)[0] ?? ''
+  if (!first) return 'there'
+  return first === first.toUpperCase() || first === first.toLowerCase()
+    ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase()
+    : first
 }

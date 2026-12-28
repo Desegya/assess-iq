@@ -65,6 +65,8 @@ export class AccountDataService {
       referralEarnings,
       referralPayouts,
       referralBankAccount,
+      emailPreferences,
+      emailsSent,
     ] = await Promise.all([
       this.prisma.course.findMany({
         where: { ownerId: id },
@@ -184,6 +186,15 @@ export class AccountDataService {
         where: { userId: id },
         select: { bankName: true, accountNumber: true, accountName: true },
       }),
+      this.prisma.emailPreference.findMany({
+        where: { userId: id },
+        select: { reminders: true, summaries: true, news: true, updatedAt: true },
+      }),
+      this.prisma.emailSend.findMany({
+        where: { userId: id },
+        take,
+        select: { kind: true, status: true, createdAt: true },
+      }),
     ])
     const sections = {
       courses,
@@ -207,6 +218,8 @@ export class AccountDataService {
       referralEarnings,
       referralPayouts,
       referralBankAccount,
+      emailPreferences,
+      emailsSent,
     }
     const truncated = Object.entries(sections)
       .filter(([, rows]) => rows.length > EXPORT_CAP)
@@ -305,6 +318,8 @@ export class AccountDataService {
         await tx.refreshToken.deleteMany({ where: { userId: id } })
         await tx.userIdentity.deleteMany({ where: { userId: id } })
         await tx.emailToken.deleteMany({ where: { userId: id } })
+        await tx.emailSend.deleteMany({ where: { userId: id } })
+        await tx.emailPreference.deleteMany({ where: { userId: id } })
         await tx.user.update({
           where: { id },
           data: {

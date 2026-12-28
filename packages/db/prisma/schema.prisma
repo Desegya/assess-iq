@@ -328,6 +328,8 @@ model User {
   referralBankAccount ReferralBankAccount?
   lessonAudioClips LessonAudioClip[]
   emailTokens    EmailToken[]
+  emailPreference EmailPreference?
+  emailSends     EmailSend[]
   examCohort     ExamCohortMember?
   questionExposures ExamQuestionExposure[]
   questionReports ExamQuestionReport[]
@@ -1774,4 +1776,102 @@ model Promotion {
   createdAt DateTime @default(now())
   payments Payment[]
   @@map("promotions")
+}
+
+/// Which optional emails a learner gets. Account emails such as password resets are not optional.
+model EmailPreference {
+  userId    String   @id
+  // Lets a link in an email change these choices without signing in, and nothing else
+  token     String   @unique
+  reminders Boolean  @default(true)
+  summaries Boolean  @default(true)
+  // Study tips and bulletins
+  news      Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_preferences")
+}
+
+enum EmailKind {
+  REMINDER
+  WEEKLY
+  MONTHLY
+  TIP
+  BULLETIN
+}
+
+enum EmailSendStatus {
+  SENDING
+  SENT
+  FAILED
+}
+
+/// Written before sending, so nobody can get the same email twice.
+model EmailSend {
+  id         String          @id @default(cuid())
+  userId     String
+  kind       EmailKind
+  // The Lagos day for automatic emails (one a day at most), or the bulletin
+  slot       String
+  // Which wording or tip was used, so it is not repeated
+  key        String
+  bulletinId String?
+  status     EmailSendStatus @default(SENDING)
+  createdAt  DateTime        @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bulletin Bulletin? @relation(fields: [bulletinId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, slot])
+  @@index([createdAt])
+  @@index([bulletinId, status])
+  @@map("email_sends")
+}
+
+/// Extra reminder wordings and tips drafted by AI. Used only once an owner approves them.
+model EmailWording {
+  id         String    @id @default(cuid())
+  situation  String
+  heading    String
+  body       String    @db.Text
+  approvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([situation, approvedAt])
+  @@map("email_wordings")
+}
+
+enum BulletinStatus {
+  DRAFT
+  SENDING
+  SENT
+  STOPPED
+}
+
+enum BulletinAudience {
+  EVERYONE
+  FREE
+  PREMIUM
+  AWAY
+}
+
+model Bulletin {
+  id          String           @id @default(cuid())
+  heading     String
+  body        String           @db.Text
+  buttonLabel String?
+  buttonUrl   String?
+  audience    BulletinAudience @default(EVERYONE)
+  status      BulletinStatus   @default(DRAFT)
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  sends EmailSend[]
+
+  @@index([status])
+  @@map("bulletins")
 }

@@ -249,6 +249,7 @@ type AiAction =
   | 'REVIEW_QUALITY'
   | 'EXTRACT_TIMETABLE'
   | 'GRADE_ANSWERS'
+  | 'CHAT'
 
 @Injectable()
 export class AiService {
@@ -575,6 +576,31 @@ It must match: {"transcription":"...","topics":[{"name":"...","description":"...
       transcription: parsed.transcription ?? '',
       topics: Array.isArray(parsed.topics) ? parsed.topics : [],
     }
+  }
+
+  // ─── Drafts for the email editor. A person approves everything before it is sent. ─
+
+  async draftEmails(
+    brief: string,
+    count: number,
+    opts: CourseGenerationOptions,
+  ): Promise<{ heading: string; body: string }[]> {
+    const output = await this.complete(
+      brief,
+      2500,
+      'CHAT',
+      opts,
+      `You write emails for NightKlass, a study app for Nigerian students. Sound like a kind, encouraging friend who respects the reader's time: warm, plain, short sentences, a little humour at most. Never guilt-trip, nag, shame or pressure. No emojis, no ALL CAPS, no slang, no exclamation marks in headings. Do not write a greeting, a sign-off or a link; those are added for you. Never invent facts, prices, dates, features, numbers or study claims that are not in the request. Each heading is under 60 characters and is also the subject line. Separate paragraphs in the body with a blank line. Return exactly ${count} ${count === 1 ? 'draft' : 'drafts, each clearly different from the others'}.`,
+      {
+        name: 'email_drafts',
+        schema: obj({ drafts: { type: 'array', items: obj({ heading: str, body: str }) } }),
+      },
+    )
+    const drafts = (JSON.parse(output) as { drafts?: { heading?: string; body?: string }[] }).drafts ?? []
+    return drafts
+      .filter((d) => d.heading?.trim() && d.body?.trim())
+      .slice(0, count)
+      .map((d) => ({ heading: d.heading!.trim(), body: d.body!.trim() }))
   }
 
   // ─── Suggest likely courses for a student's programme, level and semester ─

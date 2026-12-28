@@ -23,6 +23,7 @@ import { OfflineModule } from './modules/offline/offline.module'
 import { GpaModule } from './modules/gpa/gpa.module'
 import { AdminModule } from './modules/admin/admin.module'
 import { KwikevalAdminModule } from './modules/kwikeval-admin/kwikeval-admin.module'
+import { StudyEmailsModule } from './modules/study-emails/study-emails.module'
 import { BillingModule } from './modules/billing/billing.module'
 import { PrismaModule } from './modules/prisma/prisma.module'
 import { EmailModule } from './modules/email/email.module'
@@ -71,6 +72,7 @@ import { RuntimeSettingsModule } from './modules/operations/runtime-settings.mod
     AdminModule,
     KwikevalAdminModule,
     BillingModule,
+    StudyEmailsModule,
   ],
 })
 export class AppModule {}
