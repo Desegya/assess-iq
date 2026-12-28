@@ -133,7 +133,11 @@ export default function PrivacyPage() {
             Paystack — takes payments, checks the name on a bank account you add and sends your Refer
             and earn withdrawals.
           </li>
-          <li>Resend — sends account emails such as password resets.</li>
+          <li>
+            Resend — sends our emails: password resets, and the study reminders, summaries, tips and
+            news you have not turned off. A reminder can name your course, topic, exam date or quiz
+            score. Every one of them has a link to stop it.
+          </li>
           <li>
             Google and Apple — confirm who you are, only if you choose to sign in with them.
           </li>

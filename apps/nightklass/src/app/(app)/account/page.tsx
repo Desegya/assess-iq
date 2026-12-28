@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useApi } from '@/hooks/use-api'
 import { ThemeSettings } from '@/components/product/ThemeControls'
+import { EmailChoices } from '@/components/account/EmailChoices'
 import { useAuth } from '@/contexts/auth-context'
 import { SocialButtons } from '@/components/auth/SocialButtons'
 import type { SocialProof } from '@/lib/social'
@@ -109,6 +110,8 @@ export default function AccountPage() {
           A confirmed email lets you reset your password if you forget it.
         </p>
       </section>
+
+      {me && !managed && <EmailChoices />}
 
       <section className="card space-y-3 p-5">
         <h2 className="font-semibold">Download my data</h2>
