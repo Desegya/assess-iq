@@ -30,4 +30,9 @@ export class GenerateQuestionsDto {
   @IsString()
   @IsOptional()
   topicHint?: string
+
+  @ApiPropertyOptional({ description: 'Question bank to save the new questions in' })
+  @IsOptional()
+  @IsString()
+  bankId?: string
 }

@@ -37,6 +37,9 @@ export class UpdateAssessmentDto {
 
   @ApiPropertyOptional() @IsOptional() @IsISO8601() endTime?: string
 
+  @ApiPropertyOptional({ nullable: true, description: 'Only take questions from this bank; null uses the whole class' })
+  @IsOptional() @IsString() questionBankId?: string | null
+
   @ApiPropertyOptional({ type: () => UpdateAssessmentSettingsDto })
   @IsOptional()
   @ValidateNested()

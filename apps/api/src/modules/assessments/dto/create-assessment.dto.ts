@@ -39,6 +39,11 @@ export class CreateAssessmentDto {
   @Max(480)
   durationMinutes!: number
 
+  @ApiProperty({ required: false, description: 'Only take questions from this bank' })
+  @IsOptional()
+  @IsString()
+  questionBankId?: string
+
   @ApiProperty({ example: '2025-06-01T08:00:00Z', required: false })
   @IsOptional()
   @IsISO8601()

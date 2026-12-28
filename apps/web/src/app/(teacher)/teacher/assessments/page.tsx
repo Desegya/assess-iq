@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useApi } from '@/hooks/use-api'
+import { BankPicker } from '@/components/questions/BankPicker'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -62,7 +63,7 @@ export default function AssessmentsPage() {
   const [creating,     setCreating]     = useState(false)
   const [createError,  setCreateError]  = useState<string | null>(null)
   const [form, setForm] = useState({
-    title: '', description: '', courseId: '', durationMinutes: 60,
+    title: '', description: '', courseId: '', questionBankId: '', durationMinutes: 60,
   })
 
   // Opened from a class page: /teacher/assessments?courseId=…
@@ -92,6 +93,7 @@ export default function AssessmentsPage() {
         title: form.title,
         description: form.description || undefined,
         courseId: form.courseId,
+        questionBankId: form.questionBankId || undefined,
         durationMinutes: form.durationMinutes,
       })
       router.push(`/teacher/assessments/${created.id}`)
@@ -294,6 +296,15 @@ export default function AssessmentsPage() {
                   ))}
                 </select>
               </div>
+
+              <BankPicker
+                courseId={form.courseId}
+                value={form.questionBankId}
+                onChange={questionBankId => setForm(f => ({ ...f, questionBankId }))}
+                canCreate={false}
+                label="Take questions from"
+                noneLabel="All questions in this class"
+              />
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-2">

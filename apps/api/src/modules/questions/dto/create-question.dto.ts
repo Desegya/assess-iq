@@ -70,6 +70,11 @@ export class CreateQuestionDto {
   @IsOptional()
   @IsString()
   courseId?: string
+
+  @ApiPropertyOptional({ description: 'Question bank to keep this question in' })
+  @IsOptional()
+  @IsString()
+  bankId?: string
 }
 
 export class BulkCreateQuestionsDto {
@@ -85,4 +90,9 @@ export class BulkCreateQuestionsDto {
   @IsOptional()
   @IsString()
   courseId?: string
+
+  @ApiPropertyOptional({ description: 'Question bank for every question that does not name its own' })
+  @IsOptional()
+  @IsString()
+  bankId?: string
 }

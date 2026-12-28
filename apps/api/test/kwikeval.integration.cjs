@@ -450,3 +450,79 @@ test('unpublishing hides a test from students, submits open attempts and keeps i
   expectStatus(await call(`/assessments/${quizId}/publish`, L, {}, 'PATCH'), 200)
   assert.equal(await sees(S.token, quizId), true)
 })
+
+test('question banks: optional, tied to a class, and a test only takes from its own bank', async () => {
+  const L = await lecturer('banks')
+  const course = (await call('/courses', L, { title: 'Bank class', subject: 'Biology' })).body
+  const other = (await call('/courses', L, { title: 'Other class', subject: 'Physics' })).body
+  const tf = questionText => ({ questionText, questionType: 'TRUE_FALSE', correctAnswer: 'True', difficulty: 'EASY' })
+
+  const mid = await call('/question-banks', L, { name: '  Midsemester ', courseId: course.id })
+  expectStatus(mid, 201)
+  assert.equal(mid.body.name, 'Midsemester')
+  expectStatus(await call('/question-banks', L, { name: 'midsemester', courseId: course.id }), 409)
+  expectStatus(await call('/question-banks', L, { name: '   ', courseId: course.id }), 400)
+  expectStatus(await call('/question-banks', L, { name: 'Midsemester', courseId: other.id }), 201)
+  const exam = (await call('/question-banks', L, { name: 'Exam', courseId: course.id })).body
+
+  // Straight into a bank; a question with no class takes the bank's class; the wrong class is refused
+  const inMid = await call('/questions/bulk', L, { courseId: course.id, bankId: mid.body.id, questions: [tf('Mid one'), tf('Mid two')] })
+  expectStatus(inMid, 201)
+  assert.ok(inMid.body.questions.every(q => q.bankId === mid.body.id))
+  const single = await call('/questions', L, { ...tf('Mid three'), bankId: mid.body.id })
+  expectStatus(single, 201)
+  assert.equal(single.body.courseId, course.id)
+  expectStatus(await call('/questions', L, { ...tf('Wrong class'), courseId: other.id, bankId: mid.body.id }), 400)
+  const simulated = await call('/questions/simulate', L, { topic: 'Cells', types: ['MCQ'], count: 2, difficulty: 'EASY', courseId: course.id, bankId: exam.id })
+  expectStatus(simulated, 201)
+  assert.ok(simulated.body.questions.every(q => q.bankId === exam.id))
+
+  // Without a bank everything works as before
+  const loose = (await call('/questions', L, { ...tf('Loose'), courseId: course.id })).body
+  assert.equal(loose.bankId, null)
+  const open = await call('/assessments', L, { title: 'Open quiz', courseId: course.id, durationMinutes: 10 })
+  expectStatus(open, 201)
+  expectStatus(await call(`/assessments/${open.body.id}/questions`, L, { questionIds: [loose.id, inMid.body.questions[0].id] }), 201)
+
+  // A test tied to a bank refuses anything from outside it
+  expectStatus(await call('/assessments', L, { title: 'Bad', courseId: other.id, durationMinutes: 10, questionBankId: mid.body.id }), 400)
+  const quiz = await call('/assessments', L, { title: 'Exam', courseId: course.id, durationMinutes: 10, questionBankId: exam.id })
+  expectStatus(quiz, 201)
+  assert.equal(quiz.body.questionBank.name, 'Exam')
+  for (const id of [loose.id, inMid.body.questions[0].id]) {
+    const refused = await call(`/assessments/${quiz.body.id}/questions`, L, { questionIds: [id] })
+    expectStatus(refused, 400)
+    assert.match(JSON.stringify(refused.body), /Exam/)
+  }
+
+  // Move a question in, use it, then switch the test's bank: what is already on the test stays
+  expectStatus(await call('/question-banks/move', L, { questionIds: [loose.id], bankId: exam.id }), 200)
+  expectStatus(await call(`/assessments/${quiz.body.id}/questions`, L, { questionIds: [loose.id] }), 201)
+  const switched = await call(`/assessments/${quiz.body.id}`, L, { questionBankId: mid.body.id }, 'PATCH')
+  expectStatus(switched, 200)
+  assert.equal(switched.body.questionBank.id, mid.body.id)
+  assert.equal(switched.body.questions.length, 1)
+  expectStatus(await call(`/assessments/${quiz.body.id}`, L, { title: 'Exam renamed' }, 'PATCH'), 200)
+  assert.equal((await call(`/assessments/${quiz.body.id}`, L)).body.questionBank.id, mid.body.id)
+  const elsewhere = (await call('/questions', L, { ...tf('Physics'), courseId: other.id })).body
+  expectStatus(await call('/question-banks/move', L, { questionIds: [elsewhere.id], bankId: exam.id }), 400)
+
+  // Another lecturer and students get nothing
+  const M = await lecturer('banks-other')
+  assert.deepEqual((await call('/question-banks', M)).body, [])
+  expectStatus(await call(`/question-banks/${exam.id}`, M, { name: 'Mine' }, 'PATCH'), 404)
+  expectStatus(await call(`/question-banks/${exam.id}`, M, undefined, 'DELETE'), 404)
+  expectStatus(await call('/question-banks/move', M, { questionIds: [loose.id], bankId: null }), 400)
+  const S = await student('banks-student', 'mail.test', { confirm: false })
+  expectStatus(await call('/question-banks', S.token), 403)
+
+  // Deleting a bank keeps its questions and opens its test to the whole class
+  const before = (await call('/questions', L)).body.length
+  expectStatus(await call(`/question-banks/${mid.body.id}`, L, undefined, 'DELETE'), 200)
+  const after = (await call('/questions', L)).body
+  assert.equal(after.length, before)
+  assert.ok(!after.some(q => q.bankId === mid.body.id))
+  const freed = await call(`/assessments/${quiz.body.id}`, L)
+  assert.equal(freed.body.questionBank, null)
+  assert.equal(freed.body.questions.length, 1)
+})

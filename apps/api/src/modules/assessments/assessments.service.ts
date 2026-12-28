@@ -14,6 +14,7 @@ import { ResultSettingsDto } from './dto/result-settings.dto'
 import { AccessSettingsDto } from './dto/access-settings.dto'
 import { AttemptsService } from '../attempts/attempts.service'
 import { resultVisibility } from '../attempts/result-visibility'
+import { requireBank } from '../questions/question-banks.service'
 import { orgScope } from '../../common/org-scope'
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // no 0/O/1/I
@@ -66,12 +67,14 @@ export class AssessmentsService {
       where: { id: dto.courseId, organizationId: user.organizationId },
     })
     if (!course) throw new NotFoundException('Course not found')
+    const bank = await requireBank(this.prisma, dto.questionBankId, user, dto.courseId)
 
     return this.prisma.assessment.create({
       data: {
         organizationId: user.organizationId,
         createdById: user.id,
         courseId: dto.courseId,
+        questionBankId: bank?.id ?? null,
         title: dto.title,
         description: dto.description ?? null,
         instructions: dto.instructions ?? null,
@@ -86,6 +89,7 @@ export class AssessmentsService {
       include: {
         course: { select: { id: true, title: true } },
         createdBy: { select: { id: true, name: true } },
+        questionBank: { select: { id: true, name: true } },
       },
     })
   }
@@ -107,6 +111,7 @@ export class AssessmentsService {
       include: {
         course: { select: { id: true, title: true } },
         createdBy: { select: { id: true, name: true } },
+        questionBank: { select: { id: true, name: true } },
         _count: { select: { questions: true, attempts: true } },
       },
     })
@@ -150,6 +155,7 @@ export class AssessmentsService {
       include: {
         course: { select: { id: true, title: true } },
         createdBy: { select: { id: true, name: true } },
+        questionBank: { select: { id: true, name: true } },
         questions: {
           orderBy: { order: 'asc' },
           select: QUESTION_SELECT,
@@ -178,11 +184,15 @@ export class AssessmentsService {
         id: { in: dto.questionIds },
         organizationId: assessment.organizationId,
       },
-      select: { id: true },
+      select: { id: true, bankId: true },
     })
 
     if (questions.length !== dto.questionIds.length) {
       throw new BadRequestException('One or more questions not found')
+    }
+    const bank = assessment.questionBank
+    if (bank && questions.some(q => q.bankId !== bank.id)) {
+      throw new BadRequestException(`This test only takes questions from the "${bank.name}" bank`)
     }
 
     // Get current max order
@@ -335,6 +345,9 @@ export class AssessmentsService {
       throw new BadRequestException('Only DRAFT assessments can be edited')
     }
 
+    // Changing the bank only affects what can be added next; questions already on the test stay
+    if (dto.questionBankId) await requireBank(this.prisma, dto.questionBankId, user, assessment.courseId)
+
     // Merge incoming settings with existing defaults
     const existingSettings = (assessment.settings as Record<string, unknown>) ?? {}
     const newSettings = dto.settings ? { ...existingSettings, ...dto.settings } : undefined
@@ -348,11 +361,13 @@ export class AssessmentsService {
         ...(dto.durationMinutes !== undefined && { durationMinutes: dto.durationMinutes }),
         ...(dto.startTime !== undefined && { startTime: dto.startTime ? new Date(dto.startTime) : null }),
         ...(dto.endTime !== undefined && { endTime: dto.endTime ? new Date(dto.endTime) : null }),
+        ...(dto.questionBankId !== undefined && { questionBankId: dto.questionBankId || null }),
         ...(newSettings !== undefined && { settings: newSettings }),
       },
       include: {
         course: { select: { id: true, title: true } },
         createdBy: { select: { id: true, name: true } },
+        questionBank: { select: { id: true, name: true } },
         questions: { orderBy: { order: 'asc' }, select: QUESTION_SELECT },
         _count: { select: { attempts: true } },
       },

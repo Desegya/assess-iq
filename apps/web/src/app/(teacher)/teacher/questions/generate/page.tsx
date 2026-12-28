@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { useApi } from '@/hooks/use-api'
+import { BankPicker } from '@/components/questions/BankPicker'
 import { MathText } from '@/components/math/MathText'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -80,6 +81,10 @@ export default function GenerateQuestionsPage() {
   const [simulateSubject, setSimulateSubject] = useState('')
   const [simulateCourse,  setSimulateCourse]  = useState('')
 
+  // Optional bank to save the new questions in, within the document's or chosen class
+  const [bankId, setBankId] = useState('')
+  const bankCourseId = (mode === 'ai' ? doc?.course?.id : simulateCourse) ?? ''
+
   const [generating, setGenerating] = useState(false)
   const [questions,  setQuestions]  = useState<Question[]>([])
   const [error,      setError]      = useState<string | null>(null)
@@ -111,6 +116,7 @@ export default function GenerateQuestionsPage() {
         count,
         difficulty,
         topicHint: topicHint.trim() || undefined,
+        bankId: bankId || undefined,
       })
       setQuestions(result.questions)
     } catch (err) {
@@ -128,6 +134,7 @@ export default function GenerateQuestionsPage() {
         topic: simulateTopic.trim(),
         subject: simulateSubject.trim() || undefined,
         courseId: simulateCourse || undefined,
+        bankId: bankId || undefined,
         types: selectedTypes,
         count,
         difficulty,
@@ -304,6 +311,12 @@ export default function GenerateQuestionsPage() {
                            placeholder:text-slate-400 focus:outline-none focus:ring-2
                            focus:ring-violet-500/20 focus:border-violet-500 transition-all"
               />
+            </div>
+          )}
+
+          {bankCourseId && (
+            <div className="mb-5">
+              <BankPicker courseId={bankCourseId} value={bankId} onChange={setBankId} label="Save to question bank" />
             </div>
           )}
 

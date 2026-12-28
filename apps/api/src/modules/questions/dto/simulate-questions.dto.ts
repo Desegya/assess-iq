@@ -34,4 +34,9 @@ export class SimulateQuestionsDto {
   @IsOptional()
   @IsString()
   courseId?: string
+
+  @ApiPropertyOptional({ description: 'Question bank to save the new questions in' })
+  @IsOptional()
+  @IsString()
+  bankId?: string
 }

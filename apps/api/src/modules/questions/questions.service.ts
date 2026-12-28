@@ -12,6 +12,7 @@ import { GenerateQuestionsDto } from './dto/generate-questions.dto'
 import { UpdateQuestionDto } from './dto/update-question.dto'
 import { SimulateQuestionsDto } from './dto/simulate-questions.dto'
 import { BulkCreateQuestionsDto, CreateQuestionDto } from './dto/create-question.dto'
+import { requireBank } from './question-banks.service'
 import { QUESTION_BANK, scoreQuestion, buildTemplateQuestions } from './question-bank'
 
 @Injectable()
@@ -46,6 +47,9 @@ export class QuestionsService {
       throw new BadRequestException('Document has no extracted text')
     }
 
+    // Checked before the AI runs, so a wrong bank never costs a generation
+    const bank = await requireBank(this.prisma, dto.bankId, user, doc.courseId)
+
     // 2. Generate, pitched at the class this file belongs to
     const course = doc.courseId
       ? await this.prisma.course.findUnique({
@@ -71,7 +75,8 @@ export class QuestionsService {
           data: {
             organizationId: user.organizationId!,
             createdById: user.id,
-            courseId: doc.courseId ?? null,
+            courseId: doc.courseId ?? bank?.courseId ?? null,
+            bankId: bank?.id ?? null,
             sourceDocumentId: doc.id,
             questionText: q.questionText,
             questionType: this.mapType(q.type),
@@ -124,6 +129,7 @@ export class QuestionsService {
       })
       if (!course) throw new BadRequestException('Course not found')
     }
+    const bank = await requireBank(this.prisma, dto.bankId, user, dto.courseId)
 
     // Save to DB
     const saved = await Promise.all(
@@ -132,7 +138,8 @@ export class QuestionsService {
           data: {
             organizationId: user.organizationId!,
             createdById: user.id,
-            courseId: dto.courseId ?? null,
+            courseId: dto.courseId ?? bank?.courseId ?? null,
+            bankId: bank?.id ?? null,
             questionText: q.questionText,
             questionType: this.mapType(q.type),
             options: q.options ?? undefined,
@@ -172,7 +179,7 @@ export class QuestionsService {
     const rows = dto.questions.map((q, i) => {
       const problem = questionProblem(q)
       if (problem) problems.push(`Question ${i + 1}: ${problem}`)
-      return { ...q, courseId: q.courseId ?? dto.courseId ?? null }
+      return { ...q, courseId: q.courseId ?? dto.courseId ?? null, bankId: q.bankId ?? dto.bankId ?? null }
     })
     if (problems.length) throw new BadRequestException(problems.slice(0, 20))
 
@@ -182,6 +189,16 @@ export class QuestionsService {
       if (found !== courseIds.length) throw new BadRequestException('Course not found')
     }
 
+    // Every row's bank must belong to that row's class; a row without a class takes the bank's
+    const checked = new Set<string>()
+    for (const row of rows) {
+      const pair = `${row.bankId}:${row.courseId}`
+      if (!row.bankId || checked.has(pair)) continue
+      const bank = await requireBank(this.prisma, row.bankId, user, row.courseId)
+      if (row.courseId) checked.add(pair)
+      else row.courseId = bank!.courseId
+    }
+
     const questions = await this.prisma.$transaction(
       rows.map(q =>
         this.prisma.question.create({
@@ -189,6 +206,7 @@ export class QuestionsService {
             organizationId,
             createdById: user.id,
             courseId: q.courseId,
+            bankId: q.bankId,
             questionText: q.questionText.trim(),
             questionType: q.questionType,
             options:
@@ -229,6 +247,7 @@ export class QuestionsService {
         createdBy: { select: { id: true, name: true } },
         sourceDocument: { select: { id: true, fileName: true } },
         course: { select: { id: true, title: true } },
+        bank: { select: { id: true, name: true } },
       },
     })
   }

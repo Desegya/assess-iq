@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useApi } from '@/hooks/use-api'
 import { ResultSettingsCard } from '@/components/assessments/ResultSettingsCard'
 import { TestAccessCard } from '@/components/assessments/TestAccessCard'
+import type { QuestionBank } from '@/components/questions/BankPicker'
 import { MathText } from '@/components/math/MathText'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -20,6 +21,7 @@ interface Question {
   difficulty: string
   status: string
   course?: { id: string; title: string } | null
+  bankId?: string | null
 }
 
 interface AssessmentQuestion {
@@ -51,6 +53,7 @@ interface Assessment {
   settings: AssessmentSettings
   totalQuestions: number
   course: { id: string; title: string }
+  questionBank?: { id: string; name: string } | null
   createdBy: { id: string; name: string }
   questions: AssessmentQuestion[]
   _count: { attempts: number }
@@ -121,6 +124,9 @@ export default function AssessmentDetailPage({
   const [showBank,      setShowBank]      = useState(false)
   const [selected,      setSelected]      = useState<Set<string>>(new Set())
   const [adding,        setAdding]        = useState(false)
+  const [banks,         setBanks]         = useState<QuestionBank[]>([])
+  const [bankError,     setBankError]     = useState<string | null>(null)
+  const [switchingBank, setSwitchingBank] = useState(false)
 
   // Publish / archive / delete
   const [publishing,   setPublishing]   = useState(false)
@@ -160,17 +166,35 @@ export default function AssessmentDetailPage({
   }, [id])
 
   async function openBank() {
-    setShowBank(true); setBankLoading(true)
+    setShowBank(true); setBankLoading(true); setBankError(null)
     try {
-      const qs = await api.get<Question[]>('/questions?status=APPROVED')
+      const [qs, classBanks] = await Promise.all([
+        api.get<Question[]>('/questions?status=APPROVED'),
+        api.get<QuestionBank[]>(`/question-banks?courseId=${encodeURIComponent(assessment?.course.id ?? '')}`),
+      ])
+      setBanks(classBanks)
       const addedIds = new Set(assessment?.questions.map(aq => aq.question.id) ?? [])
       // This class's questions, plus ones not filed under any class (e.g. generated from unfiled notes)
       const classId = assessment?.course.id
       setBankQuestions(qs.filter(q => !addedIds.has(q.id) && (!q.course || q.course.id === classId)))
     } catch {
       setBankQuestions([])
+      setBankError('Could not load your questions. Close this and try again.')
     } finally {
       setBankLoading(false)
+    }
+  }
+
+  // The bank is saved on the test, so it stays tied to that pool next time
+  async function handleSwitchBank(bankId: string) {
+    setSwitchingBank(true); setBankError(null)
+    try {
+      const updated = await api.patch<Assessment>(`/assessments/${id}`, { questionBankId: bankId || null })
+      setAssessment(updated); setSelected(new Set())
+    } catch (err) {
+      setBankError(err instanceof Error ? err.message : 'Could not change the bank')
+    } finally {
+      setSwitchingBank(false)
     }
   }
 
@@ -191,7 +215,7 @@ export default function AssessmentDetailPage({
       })
       setAssessment(updated); setSelected(new Set()); setShowBank(false)
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to add questions')
+      setBankError(err instanceof Error ? err.message : 'Failed to add questions')
     } finally {
       setAdding(false)
     }
@@ -306,6 +330,10 @@ export default function AssessmentDetailPage({
       </div>
     )
   }
+
+  const testBank = assessment.questionBank
+  const available = testBank ? bankQuestions.filter(q => q.bankId === testBank.id) : bankQuestions
+  const allSelected = available.length > 0 && available.every(q => selected.has(q.id))
 
   const isDraft = assessment.status === 'DRAFT'
   const isPublished = assessment.status === 'PUBLISHED' || assessment.status === 'ACTIVE' || assessment.status === 'CLOSED'
@@ -473,6 +501,9 @@ export default function AssessmentDetailPage({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <h2 className="font-heading font-semibold text-slate-800">
             Questions ({assessment.questions.length})
+            {testBank && questionsEditable && (
+              <span className="mt-0.5 block font-sans text-xs font-normal text-slate-500">Adding from the &ldquo;{testBank.name}&rdquo; bank</span>
+            )}
           </h2>
           {questionsEditable && (
             <button
@@ -750,6 +781,27 @@ export default function AssessmentDetailPage({
               </button>
             </div>
 
+            {(banks.length > 0 || bankError) && (
+              <div className="border-b border-slate-100 px-6 py-4">
+                {banks.length > 0 && (
+                  <>
+                    <label htmlFor="test-bank" className="mb-1.5 block text-sm font-medium text-slate-700">Take questions from</label>
+                    <select
+                      id="test-bank"
+                      value={testBank?.id ?? ''}
+                      disabled={switchingBank}
+                      onChange={e => void handleSwitchBank(e.target.value)}
+                      className="input-base"
+                    >
+                      <option value="">All questions in this class</option>
+                      {banks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                    </select>
+                  </>
+                )}
+                {bankError && <p role="alert" className="mt-2 text-xs text-red-700">{bankError}</p>}
+              </div>
+            )}
+
             <div className="flex-1 overflow-y-auto px-6 py-4">
               {bankLoading ? (
                 <div className="space-y-3">
@@ -763,7 +815,7 @@ export default function AssessmentDetailPage({
                     </div>
                   ))}
                 </div>
-              ) : bankQuestions.length === 0 ? (
+              ) : available.length === 0 ? (
                 <div className="text-center py-14">
                   <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-3">
                     <svg className="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -771,7 +823,9 @@ export default function AssessmentDetailPage({
                         d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                   </div>
-                  <p className="text-sm font-medium text-slate-600">No approved questions found</p>
+                  <p className="text-sm font-medium text-slate-600">
+                    {testBank ? `No more approved questions in the "${testBank.name}" bank` : 'No approved questions found'}
+                  </p>
                   <a href={`/teacher/questions?courseId=${assessment?.course.id ?? ''}`}
                      className="text-sm text-violet-600 hover:underline mt-2 inline-block font-medium">
                     Write, import or generate questions →
@@ -779,10 +833,19 @@ export default function AssessmentDetailPage({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <p className="text-xs text-slate-400 mb-3 font-medium">
-                    {bankQuestions.length} questions available · {selected.size} selected
-                  </p>
-                  {bankQuestions.map(q => (
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <p className="text-xs text-slate-500 font-medium">
+                      {available.length} question{available.length === 1 ? '' : 's'} available · {selected.size} selected
+                    </p>
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-violet-700 hover:underline"
+                      onClick={() => setSelected(allSelected ? new Set() : new Set(available.map(q => q.id)))}
+                    >
+                      {allSelected ? 'Clear all' : 'Select all'}
+                    </button>
+                  </div>
+                  {available.map(q => (
                     <label
                       key={q.id}
                       className={`flex items-start gap-3 p-3.5 rounded-2xl border-2 cursor-pointer
@@ -823,7 +886,7 @@ export default function AssessmentDetailPage({
             <div className="px-6 py-5 border-t border-slate-100 bg-slate-50/60">
               <button
                 onClick={() => void handleAddQuestions()}
-                disabled={selected.size === 0 || adding}
+                disabled={selected.size === 0 || adding || switchingBank}
                 className="w-full bg-violet-600 hover:bg-violet-700 active:scale-[0.98]
                            disabled:opacity-60 text-white font-semibold py-3 rounded-xl text-sm transition-all"
               >

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useApi } from '@/hooks/use-api'
+import { BankPicker } from '@/components/questions/BankPicker'
 import { Notice } from '@/components/auth/FormParts'
 import { MathHint, MathPreview, MathText, hasMath } from '@/components/math/MathText'
 import {
@@ -58,14 +59,16 @@ const TYPES: { value: QuestionType; label: string }[] = [
   { value: 'THEORY', label: 'Theory / essay' },
 ]
 
-export function WriteQuestionDialog({ courses, defaultCourseId, onClose, onSaved }: {
+export function WriteQuestionDialog({ courses, defaultCourseId, defaultBankId = '', onClose, onSaved }: {
   courses: Course[]
   defaultCourseId: string
+  defaultBankId?: string
   onClose: () => void
   onSaved: (q: unknown) => void
 }) {
   const api = useApi()
   const [courseId, setCourseId] = useState(defaultCourseId)
+  const [bankId, setBankId] = useState(defaultBankId)
   const [type, setType] = useState<QuestionType>('MCQ')
   const [text, setText] = useState('')
   const [options, setOptions] = useState(['', '', '', ''])
@@ -90,6 +93,7 @@ export function WriteQuestionDialog({ courses, defaultCourseId, onClose, onSaved
     try {
       const saved = await api.post('/questions', {
         courseId,
+        bankId: bankId || undefined,
         questionText: text.trim(),
         questionType: type,
         options: type === 'MCQ' ? filled : undefined,
@@ -123,6 +127,7 @@ export function WriteQuestionDialog({ courses, defaultCourseId, onClose, onSaved
       {error && <Notice kind="error">{error}</Notice>}
       {savedCount > 0 && <Notice kind="ok">{savedCount} saved. Keep going.</Notice>}
       <CoursePicker courses={courses} value={courseId} onChange={setCourseId} />
+      <BankPicker courseId={courseId} value={bankId} onChange={setBankId} />
       <div>
         <p className="mb-1.5 text-sm font-medium text-slate-700">Type</p>
         <div className="flex flex-wrap gap-2">
@@ -216,14 +221,16 @@ export function WriteQuestionDialog({ courses, defaultCourseId, onClose, onSaved
   )
 }
 
-export function ImportPaperDialog({ courses, defaultCourseId, onClose, onImported }: {
+export function ImportPaperDialog({ courses, defaultCourseId, defaultBankId = '', onClose, onImported }: {
   courses: Course[]
   defaultCourseId: string
+  defaultBankId?: string
   onClose: () => void
   onImported: (questions: unknown[]) => void
 }) {
   const api = useApi()
   const [courseId, setCourseId] = useState(defaultCourseId)
+  const [bankId, setBankId] = useState(defaultBankId)
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -241,7 +248,7 @@ export function ImportPaperDialog({ courses, defaultCourseId, onClose, onImporte
     if (!courseId) return setError('Choose a class.')
     setSaving(true)
     try {
-      const res = await api.post<{ count: number; questions: unknown[] }>('/questions/bulk', { courseId, questions: ready })
+      const res = await api.post<{ count: number; questions: unknown[] }>('/questions/bulk', { courseId, bankId: bankId || undefined, questions: ready })
       onImported(res.questions)
       onClose()
     } catch (err) {
@@ -268,6 +275,7 @@ export function ImportPaperDialog({ courses, defaultCourseId, onClose, onImporte
     >
       {error && <Notice kind="error">{error}</Notice>}
       <CoursePicker courses={courses} value={courseId} onChange={setCourseId} />
+      <BankPicker courseId={courseId} value={bankId} onChange={setBankId} />
       <div className="rounded-2xl border border-violet-100 bg-violet-50 p-4 text-sm text-violet-900">
         <p className="font-medium">Columns: type, question, A–E (options), answer, difficulty, explanation</p>
         <p className="mt-1 text-xs text-violet-800">

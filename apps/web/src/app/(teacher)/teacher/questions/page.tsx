@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useApi } from '@/hooks/use-api'
 import { ImportPaperDialog, WriteQuestionDialog } from '@/components/questions/QuestionDialogs'
+import { BankPicker, type QuestionBank } from '@/components/questions/BankPicker'
+import { BankTabs } from '@/components/questions/BankTabs'
 import { MathText } from '@/components/math/MathText'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -22,6 +24,7 @@ interface Question {
   createdBy: { id: string; name: string }
   sourceDocument?: { id: string; fileName: string } | null
   course?: { id: string; title: string } | null
+  bankId?: string | null
 }
 
 interface Course { id: string; title: string }
@@ -64,10 +67,16 @@ function withDefaults(q: unknown, courses: Course[]): Question {
 
 function QuestionRow({
   q,
+  bankName,
+  selected,
+  onSelect,
   onApprove,
   onDelete,
 }: {
   q: Question
+  bankName?: string
+  selected: boolean
+  onSelect: () => void
   onApprove: (id: string) => void
   onDelete: (id: string) => void
 }) {
@@ -78,6 +87,13 @@ function QuestionRow({
       expanded ? 'bg-violet-50/30' : 'hover:bg-slate-50/50'
     }`}>
       <div className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onSelect}
+          aria-label={`Select question: ${q.questionText.slice(0, 80)}`}
+          className="mt-1 flex-shrink-0 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+        />
         {/* Badges */}
         <div className="flex flex-col gap-1.5 pt-0.5 flex-shrink-0 w-20">
           <span className="text-xs font-semibold bg-violet-100 text-violet-700
@@ -94,6 +110,8 @@ function QuestionRow({
           <p className={`text-sm text-slate-800 font-medium leading-relaxed ${expanded ? '' : 'line-clamp-2'}`}>
             <MathText>{q.questionText}</MathText>
           </p>
+
+          {bankName && <p className="mt-1 text-xs text-slate-500">Bank: {bankName}</p>}
 
           {expanded && (
             <div className="mt-3 space-y-2">
@@ -202,6 +220,22 @@ export default function QuestionsPage() {
   const [search,       setSearch]       = useState('')
   const [dialog,       setDialog]       = useState<'write' | 'import' | null>(null)
 
+  const [banks,      setBanks]      = useState<QuestionBank[]>([])
+  const [bankFilter, setBankFilter] = useState<string>('ALL')
+  const [selected,   setSelected]   = useState<Set<string>>(new Set())
+  const [moveTo,     setMoveTo]     = useState('')
+  const [moving,     setMoving]     = useState(false)
+  const [moveError,  setMoveError]  = useState<string | null>(null)
+
+  async function loadBanks() {
+    setBanks(await apiRef.current.get<QuestionBank[]>('/question-banks'))
+  }
+
+  // Only what is on screen can be selected, so nothing hidden gets moved by mistake
+  useEffect(() => {
+    setSelected(new Set()); setMoveError(null)
+  }, [statusFilter, courseFilter, bankFilter, search])
+
   // Opened from a class page: /teacher/questions?courseId=…
   useEffect(() => {
     const courseId = new URLSearchParams(window.location.search).get('courseId')
@@ -212,8 +246,9 @@ export default function QuestionsPage() {
     Promise.all([
       apiRef.current.get<Question[]>('/questions').catch(() => []),
       apiRef.current.get<Course[]>('/courses').catch(() => []),
-    ]).then(([qs, cs]) => {
-      setQuestions(qs); setCourses(cs)
+      apiRef.current.get<QuestionBank[]>('/question-banks').catch(() => []),
+    ]).then(([qs, cs, bs]) => {
+      setQuestions(qs); setCourses(cs); setBanks(bs)
     }).finally(() => setLoading(false))
   }, [])
 
@@ -221,10 +256,48 @@ export default function QuestionsPage() {
     return questions.filter(q => {
       if (statusFilter !== 'ALL' && q.status !== statusFilter) return false
       if (courseFilter !== 'ALL' && q.course?.id !== courseFilter) return false
+      if (bankFilter === 'NONE' ? !!q.bankId : bankFilter !== 'ALL' && q.bankId !== bankFilter) return false
       if (search && !q.questionText.toLowerCase().includes(search.toLowerCase())) return false
       return true
     })
-  }, [questions, statusFilter, courseFilter, search])
+  }, [questions, statusFilter, courseFilter, bankFilter, search])
+
+  const inClass = questions.filter(q => courseFilter === 'ALL' || q.course?.id === courseFilter)
+  const shownBanks = banks.filter(b => courseFilter === 'ALL' || b.courseId === courseFilter)
+  const activeBank = banks.find(b => b.id === bankFilter)
+  const defaultCourseId = activeBank?.courseId ?? (courseFilter === 'ALL' ? '' : courseFilter)
+
+  // A bank belongs to one class, so the selected questions must too
+  const selectedClasses = [...new Set(questions.filter(q => selected.has(q.id) && q.course).map(q => q.course!.id))]
+  const moveCourseId =
+    selectedClasses.length === 1 ? selectedClasses[0]!
+    : selectedClasses.length > 1 ? ''
+    : defaultCourseId || (courses.length === 1 ? courses[0]!.id : '')
+
+  function toggleSelect(id: string) {
+    setSelected(prev => {
+      const next = new Set(prev)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }
+
+  async function handleMove() {
+    setMoving(true); setMoveError(null)
+    try {
+      await api.post('/question-banks/move', { questionIds: [...selected], bankId: moveTo || null })
+      const course = courses.find(c => c.id === moveCourseId)
+      setQuestions(prev => prev.map(q => selected.has(q.id)
+        ? { ...q, bankId: moveTo || null, course: moveTo && !q.course ? course : q.course }
+        : q))
+      setSelected(new Set())
+      await loadBanks().catch(() => undefined)
+    } catch (err) {
+      setMoveError(err instanceof Error ? err.message : 'Could not move the questions')
+    } finally {
+      setMoving(false)
+    }
+  }
 
   async function handleApprove(id: string) {
     await api.patch(`/questions/${id}/approve`, {}).catch(() => undefined)
@@ -236,6 +309,7 @@ export default function QuestionsPage() {
   async function handleDelete(id: string) {
     await api.del(`/questions/${id}`).catch(() => undefined)
     setQuestions(prev => prev.filter(q => q.id !== id))
+    setSelected(prev => new Set([...prev].filter(x => x !== id)))
   }
 
   const counts = useMemo(() => ({
@@ -264,17 +338,36 @@ export default function QuestionsPage() {
       {dialog === 'write' && (
         <WriteQuestionDialog
           courses={courses}
-          defaultCourseId={courseFilter === 'ALL' ? '' : courseFilter}
-          onClose={() => setDialog(null)}
+          defaultCourseId={defaultCourseId}
+          defaultBankId={activeBank?.id}
+          onClose={() => { setDialog(null); void loadBanks().catch(() => undefined) }}
           onSaved={q => setQuestions(prev => [withDefaults(q, courses), ...prev])}
         />
       )}
       {dialog === 'import' && (
         <ImportPaperDialog
           courses={courses}
-          defaultCourseId={courseFilter === 'ALL' ? '' : courseFilter}
-          onClose={() => setDialog(null)}
+          defaultCourseId={defaultCourseId}
+          defaultBankId={activeBank?.id}
+          onClose={() => { setDialog(null); void loadBanks().catch(() => undefined) }}
           onImported={qs => setQuestions(prev => [...qs.map(q => withDefaults(q, courses)), ...prev])}
+        />
+      )}
+
+      {!loading && (
+        <BankTabs
+          banks={shownBanks}
+          courses={courses}
+          courseId={courseFilter === 'ALL' ? '' : courseFilter}
+          value={bankFilter}
+          countIn={bankId => questions.filter(q => q.bankId === bankId).length}
+          unbanked={inClass.filter(q => !q.bankId).length}
+          onChange={setBankFilter}
+          onBanksChanged={async () => {
+            // Deleting a bank also ungroups its questions, so refresh both
+            const [qs] = await Promise.all([api.get<Question[]>('/questions'), loadBanks()])
+            setQuestions(qs)
+          }}
         />
       )}
 
@@ -322,7 +415,7 @@ export default function QuestionsPage() {
           {courses.length > 0 && (
             <select
               value={courseFilter}
-              onChange={e => setCourseFilter(e.target.value)}
+              onChange={e => { setCourseFilter(e.target.value); setBankFilter('ALL') }}
               className="text-sm border border-slate-200 rounded-xl px-3 py-2.5 bg-slate-50
                          focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-500/20
                          focus:border-violet-500 transition-all"
@@ -372,11 +465,18 @@ export default function QuestionsPage() {
                   Upload a document →
                 </a>
               </>
+            ) : activeBank && !questions.some(q => q.bankId === activeBank.id) ? (
+              <>
+                <p className="font-medium text-slate-600">&ldquo;{activeBank.name}&rdquo; is empty</p>
+                <p className="mx-auto mt-1.5 max-w-sm px-4 text-sm text-slate-500">
+                  Write or import questions while this bank is open and they go straight in. Or open All questions, select some and move them here.
+                </p>
+              </>
             ) : (
               <>
                 <p className="font-medium text-slate-600">No questions match your filters</p>
                 <button
-                  onClick={() => { setStatusFilter('ALL'); setCourseFilter('ALL'); setSearch('') }}
+                  onClick={() => { setStatusFilter('ALL'); setCourseFilter('ALL'); setBankFilter('ALL'); setSearch('') }}
                   className="mt-2 text-sm text-violet-600 hover:underline"
                 >
                   Clear filters
@@ -412,11 +512,41 @@ export default function QuestionsPage() {
               </div>
             )}
 
+            <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-3 sm:flex-row sm:items-end sm:justify-between">
+              <label className="flex items-center gap-3 text-sm text-slate-600 sm:py-2.5">
+                <input
+                  type="checkbox"
+                  checked={filtered.every(q => selected.has(q.id))}
+                  onChange={e => setSelected(e.target.checked ? new Set(filtered.map(q => q.id)) : new Set())}
+                  className="rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+                />
+                {selected.size ? `${selected.size} selected` : 'Select all'}
+              </label>
+              {selected.size > 0 && (moveCourseId ? (
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1 sm:w-60">
+                    <BankPicker courseId={moveCourseId} value={moveTo} onChange={setMoveTo} label="Move to bank" noneLabel="Take out of bank" optional={false} />
+                  </div>
+                  <button type="button" className="btn-primary shrink-0" disabled={moving || (!moveTo && !questions.some(q => selected.has(q.id) && q.bankId))} onClick={() => void handleMove()}>
+                    {moving ? 'Moving…' : 'Move'}
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  {selectedClasses.length > 1 ? 'To move these into a bank, select questions from one class only.' : 'To move these into a bank, choose their course in the filter above first.'}
+                </p>
+              ))}
+            </div>
+            {moveError && <p role="alert" className="px-5 py-3 text-sm text-red-700">{moveError}</p>}
+
             <div className="divide-y divide-slate-50">
               {filtered.map(q => (
                 <QuestionRow
                   key={q.id}
                   q={q}
+                  bankName={banks.find(b => b.id === q.bankId)?.name}
+                  selected={selected.has(q.id)}
+                  onSelect={() => toggleSelect(q.id)}
                   onApprove={() => void handleApprove(q.id)}
                   onDelete={() => void handleDelete(q.id)}
                 />
