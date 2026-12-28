@@ -13,6 +13,7 @@ import { TimetableService } from './timetable.service'
 import { dailyTimetableSlots } from './daily-timetable'
 import { freeSlots, weeklyBudgetSlots, type BudgetPreferences } from './weekly-budget'
 import { planQuiz } from './quiz-plan'
+import { arrangeDay, orderKey, readOrder, savedOrder } from './study-order'
 import { defaultMarks, recommendDifficulty } from './quiz-scoring'
 import { extractTopicsHeuristically } from '../documents/topic-extraction-fallback'
 import {
@@ -297,11 +298,95 @@ export class StudyService {
     const tomorrow = new Date(today)
     tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
 
-    return this.prisma.studySession.findMany({
+    const sessions = await this.prisma.studySession.findMany({
       where: { studentId: user.id, studyPlan: { status: 'ACTIVE' }, scheduledDate: { gte: today, lt: tomorrow } },
       include: { topic: true, course: { select: { id: true, title: true } } },
-      orderBy: [{ courseId: 'asc' }, { startTime: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ courseId: 'asc' }, { startTime: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     })
+    const courses = await this.prisma.course.findMany({
+      where: { id: { in: [...new Set(sessions.map(s => s.courseId))] } },
+      select: { id: true, studyOrder: true },
+    })
+    return arrangeDay(sessions, new Map(courses.map(c => [c.id, savedOrder(c.studyOrder)])))
+  }
+
+  /** What was moved today because it was not studied on its day, and where it went. */
+  async getMovedSessions(user: AuthUser, timeZone = 'UTC') {
+    const today = this.nextBudgetDay({ timeZone } as BudgetPreferences)
+    today.setUTCDate(today.getUTCDate() - 1)
+    const localDate = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(at)
+    const missed = (
+      await this.prisma.studySession.findMany({
+        where: {
+          studentId: user.id, status: 'MISSED', topicId: { not: null }, studyPlan: { status: 'ACTIVE' },
+          updatedAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        },
+        include: { topic: { select: { id: true, name: true } }, course: { select: { id: true, title: true } } },
+        orderBy: { scheduledDate: 'desc' },
+      })
+    ).filter(s => localDate(s.updatedAt) === localDate(new Date()))
+    if (!missed.length) return []
+    const later = await this.prisma.studySession.findMany({
+      where: {
+        studentId: user.id, topicId: { in: missed.map(s => s.topicId!) }, studyPlan: { status: 'ACTIVE' },
+        status: { in: ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'] }, scheduledDate: { gte: today },
+      },
+      select: { topicId: true, status: true, scheduledDate: true },
+      orderBy: { scheduledDate: 'asc' },
+    })
+    const moved = new Map<string, { id: string; topic: object; course: object; from: Date; to: Date | null }>()
+    for (const s of missed) {
+      if (moved.has(s.topicId!)) continue
+      const next = later.find(l => l.topicId === s.topicId)
+      // Studied since, or only practice that needs no new date: nothing to tell
+      if (next?.status === 'COMPLETED' || (!next && s.kind !== 'LEARN')) continue
+      moved.set(s.topicId!, { id: s.id, topic: s.topic!, course: s.course, from: s.scheduledDate, to: next?.scheduledDate ?? null })
+    }
+    return [...moved.values()].sort((a, b) => +(a.to ?? Infinity) - +(b.to ?? Infinity))
+  }
+
+  /**
+   * Works out the easiest path through each course, once per outline. Its own request, never part of building a
+   * plan, because it sends topic names to the AI provider and the app must be able to ask first.
+   * Without course ids it covers the current timetable, which is then rearranged.
+   */
+  async arrangeCourses(courseIds: string[] | undefined, user: AuthUser) {
+    const current = courseIds ? null : await this.timetables?.current(user)
+    const ids = courseIds ?? current?.courses.map(c => c.id) ?? []
+    if (!ids.length) return { arranged: 0 }
+    const courses = await this.prisma.course.findMany({
+      where: { id: { in: ids }, ...(user.organizationId ? { organizationId: user.organizationId } : { ownerId: user.id }) },
+      include: {
+        topics: {
+          where: { parentTopicId: null, archivedAt: null },
+          orderBy: { order: 'asc' },
+          select: { id: true, name: true, description: true },
+        },
+      },
+    })
+    const done = await Promise.all(
+      courses.map(async course => {
+        // Two topics or fewer leave nothing to arrange, and more than 80 is not a study outline
+        if (course.topics.length < 3 || course.topics.length > 80) return false
+        if (savedOrder(course.studyOrder)?.key === orderKey(course.topics)) return false
+        try {
+          const raw = await this.ai.orderTopics(describeCourse(course), course.topics, {
+            userId: user.id, organizationId: user.organizationId ?? undefined, relatedEntityId: course.id,
+          })
+          const order = readOrder(raw, course.topics)
+          await this.prisma.course.update({ where: { id: course.id }, data: { studyOrder: order as unknown as Prisma.InputJsonValue } })
+          return true
+        } catch (err) {
+          // The outline's own order still makes a sound plan
+          this.logger.warn(`Study order failed for course ${course.id}: ${err instanceof Error ? err.message : String(err)}`)
+          return false
+        }
+      }),
+    )
+    const arranged = done.filter(Boolean).length
+    if (arranged && current)
+      await this.timetables!.adapt(current.id, user, 'Topics arranged so each one builds on what you already know', true)
+    return { arranged }
   }
 
   async getOverdueSessions(user: AuthUser, timeZone = 'UTC') {

@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native'
 import { router } from 'expo-router'
 import { PickDate } from '@/components/PickDate'
 import { Button, Card, Choice, Icon, Loading, Notice, Screen, T } from '@/components/ui'
+import { arrangeTopics } from '@/lib/arrange-topics'
 import { api, messageOf } from '@/lib/api'
 import { formatDay, formatMinutes } from '@/lib/study-week'
 import { useColors } from '@/lib/theme'
@@ -173,15 +174,19 @@ function Planner({ courses, current }: { courses: Course[]; current: Timetable |
             busy={busy}
             disabled={!!problem}
             onPress={() =>
-              void run(async () =>
-                setPreview(await api.post<PlanPreview>('/study/timetables/preview', settings)),
-              )
+              void run(async () => {
+                await arrangeTopics(settings.courses.map((course) => course.courseId))
+                setPreview(await api.post<PlanPreview>('/study/timetables/preview', settings))
+              })
             }
           />
         </>
       }
     >
-      <T tone="muted">Pick your hours and days. We share the time across your courses.</T>
+      <T tone="muted">
+        Pick your hours and days. We share the time across your courses and put topics in the order
+        that makes them easiest to understand.
+      </T>
       <Choice
         label="Hours a week, for all your courses"
         value={settings.weeklyHours}

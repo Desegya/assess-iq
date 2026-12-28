@@ -473,6 +473,36 @@ ${courseDescription}`
     return this.parseJsonArray<RawExtractedTopic>(output)
   }
 
+  // ─── The easiest path through a course ────────────────────────────────────
+
+  async orderTopics(
+    courseDescription: string,
+    topics: { name: string; description?: string | null }[],
+    opts: CourseGenerationOptions,
+  ): Promise<unknown[]> {
+    const prompt = `You are an experienced lecturer planning how one student will study this course alone.
+Arrange the topics below in the order that makes the course easiest to understand and remember.
+
+- Start with the foundations: the ideas and vocabulary that the rest of the course uses
+- A topic comes after every topic it builds on
+- Keep closely related topics near each other, and move from the concrete to the abstract
+- The given order is usually the order it is taught and tested. Only move a topic when that clearly helps understanding
+- "needs" lists only topics that a student truly could not follow this one without. Most topics need 0, 1 or 2. Never list a topic just because it comes earlier
+- "effort" is how demanding the topic is for a typical student at this level, compared with the rest of this course: 1 light, 2 usual, 3 demanding
+
+Return ONLY a valid JSON array in the recommended order, with every topic exactly once. No markdown, no explanation.
+Refer to topics by number. Each item must match: {"topic":3,"needs":[1],"effort":2}
+
+COURSE:
+${courseDescription}
+
+TOPICS:
+${topics.map((t, i) => `${i + 1}. ${t.name}${t.description ? `: ${t.description.slice(0, 200)}` : ''}`).join('\n')}`
+
+    const output = await this.complete(prompt, 4096, 'EXTRACT_TOPICS', opts)
+    return this.parseJsonArray<unknown>(output)
+  }
+
   // ─── Expand an outline with AI subtopics (the Nightklass learning layer) ──
 
   async expandOutline(

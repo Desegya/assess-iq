@@ -177,7 +177,7 @@ test('combined planner supports timed sessions and explains insufficient capacit
   await planner.getByText('Courses and more options').click()
   await planner.getByRole('checkbox', { name: /Adjust automatically as I study/ }).uncheck()
   await planner.getByRole('button', { name: 'Preview suggested plan' }).click()
-  expect(payload).toMatchObject({
+  await expect.poll(() => payload).toMatchObject({
     schedulingStyle: 'TIMED',
     startTime: '19:00',
     endTime: '21:00',
@@ -402,6 +402,45 @@ test('a daily timetable asks for days and workload without asking for clock time
   expect(payload).toMatchObject({ schedulingStyle: 'DAILY', weeklyHours: 3, studyDays: [1, 3, 5] })
   expect(payload.workStart).toBeUndefined()
   await expect(page).toHaveURL(/\/courses\/biology\/plan$/)
+})
+
+test('Today says what was missed and where it moved, and gets topics put in order', async ({ page }) => {
+  await setup(page, [course('biology', 'Biology')])
+  const day = (offset: number) => {
+    const date = new Date()
+    date.setDate(date.getDate() + offset)
+    return `${new Intl.DateTimeFormat('en-CA').format(date)}T00:00:00.000Z`
+  }
+  const moved = (id: string, name: string, from: number, to: number | null) => ({
+    id,
+    topic: { id, name },
+    course: { id: 'biology', title: 'Biology' },
+    from: day(from),
+    to: to === null ? null : day(to),
+  })
+  const calls: string[] = []
+  await page.route('**/api/v1/study/sessions/today?*', async (route) => {
+    await new Promise((done) => setTimeout(done, 300))
+    calls.push('today')
+    await route.fulfill({ json: [] })
+  })
+  await page.route('**/api/v1/study/sessions/overdue?*', (route) => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/study/sessions/moved?*', (route) => {
+    calls.push('moved')
+    return route.fulfill({
+      json: [moved('cells', 'Cell structure', -1, 0), moved('dna', 'DNA', -1, 1), moved('eco', 'Ecology', -1, null)],
+    })
+  })
+  const order = page.waitForRequest((r) => r.url().endsWith('/study/topic-order'))
+  await page.route('**/api/v1/study/topic-order', (route) => route.fulfill({ status: 500, json: {} }))
+  await page.goto('/today')
+  await order
+  const note = page.locator('.card').filter({ hasText: 'We moved what you missed' })
+  await expect(note).toContainText('Cell structure was for yesterday, now today')
+  await expect(note).toContainText('DNA was for yesterday, now tomorrow')
+  await expect(note).toContainText('Ecology was for yesterday. There is no free time left')
+  expect(calls.indexOf('today')).toBeLessThan(calls.indexOf('moved'))
+  await page.screenshot({ path: test.info().outputPath('moved.png') })
 })
 
 test('Today lists flexible tasks, tracks completion across reloads, and shows missed work separately', async ({

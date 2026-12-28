@@ -3,6 +3,7 @@ import { loadPlanTopics } from './plan-topics'
 
 it('includes subtopic quiz performance, confidence and completed effort in the scheduled topic', async () => {
   const database = {
+    course: { findUnique: vi.fn().mockResolvedValue({ studyOrder: null }) },
     topic: {
       findMany: vi
         .fn()

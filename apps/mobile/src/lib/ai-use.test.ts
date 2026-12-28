@@ -5,6 +5,7 @@ import { usesAi } from './ai-use.ts'
 test('asks before anything that sends study to the AI provider', () => {
   for (const path of [
     '/study/course-suggestions',
+    '/study/topic-order',
     '/study/courses/c1/chat',
     '/study/courses/c1/outline/text',
     '/study/courses/c1/outline/photo',

@@ -125,6 +125,10 @@ export function CourseTimetablePlanner({
     }
     setBusy('preview')
     try {
+      // Quick after the first time. Without it the plan follows the outline as written
+      await api
+        .post('/study/topic-order', { courseIds: settings.courses.map((c) => c.courseId) })
+        .catch(() => undefined)
       setPreview(await api.post<Preview>('/study/timetables/preview', settings))
       requestAnimationFrame(() => previewRef.current?.focus())
     } catch (err) {
@@ -168,7 +172,8 @@ export function CourseTimetablePlanner({
         <div>
           <h2 className="font-heading text-lg font-bold text-slate-900">Plan your study week</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Pick your hours and days. We share the time across your courses.
+            Pick your hours and days. We share the time across your courses and put topics in the
+            order that makes them easiest to understand.
           </p>
         </div>
         <button

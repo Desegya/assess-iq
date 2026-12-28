@@ -380,6 +380,8 @@ model Course {
   // The original course outline exactly as provided (uploaded, pasted or photographed), never modified by AI
   outlineText    String?      @db.Text
   outlineSource  OutlineSource?
+  // The easiest path through the topics, worked out by AI: { key, topics: [{ id, needs, effort }] }
+  studyOrder     Json?
   // KwikEval class access (unused for Nightklass personal courses)
   joinCode            String?         @unique
   joinPolicy          ClassJoinPolicy @default(EMAIL_DOMAIN)

@@ -97,6 +97,42 @@ describe('buildPlan', () => {
     expect(sessions.filter(s => s.kind === 'LEARN').every(s => s.estimatedMinutes >= 15)).toBe(true)
   })
 
+  it('comes back to a finished topic at growing intervals', () => {
+    const { sessions } = buildPlan([topic('A')], slots(60, 65), { planStart: START, examDate: day(70) })
+    const reviewDays = sessions.filter(s => s.kind === 'REVIEW').map(s => (+s.scheduledDate - +START) / DAY)
+    expect(reviewDays).toEqual([3, 10, 24]) // 3, then 7, then 14 days after the last
+  })
+
+  it('puts back a review that was missed, and keeps the later ones, when the plan is rebuilt', () => {
+    const finished = topic('done', { completedMinutes: 65, lastStudied: day(-6), reviewsDone: 0 })
+    const { sessions } = buildPlan([finished, topic('new')], slots(20, 60), { planStart: START, examDate: day(30) })
+    const reviews = sessions.filter(s => s.topicId === 'done' && s.kind === 'REVIEW')
+    expect(reviews.map(s => +s.scheduledDate)).toEqual([+day(0), +day(7)])
+    // Not due yet: revised five times, last seen yesterday
+    const fresh = buildPlan([{ ...finished, lastStudied: day(-1), reviewsDone: 5 }, topic('new')], slots(20, 60), { planStart: START, examDate: day(30) })
+    expect(fresh.sessions.some(s => s.topicId === 'done' && s.kind === 'REVIEW')).toBe(false)
+  })
+
+  it('does not let a pile of old reviews crowd out new topics in short sessions', () => {
+    const old = Array.from({ length: 8 }, (_, i) => topic(`old${i}`, { completedMinutes: 65, lastStudied: day(-20) }))
+    const fresh = ['x', 'y', 'z'].map(id => topic(id))
+    const { sessions, unscheduledTopics } = buildPlan([...old, ...fresh], slots(14, 30), { planStart: START, examDate: day(20) })
+    expect(unscheduledTopics).toEqual([])
+    expect(sessions.find(s => s.kind === 'LEARN')!.scheduledDate <= day(1)).toBe(true)
+    expect(sessions.some(s => s.kind === 'REVIEW')).toBe(true)
+  })
+
+  it('says which coming topic builds on this one, and only practises what was learned', () => {
+    const { sessions } = buildPlan([topic('base'), topic('top', { needs: ['base'] })], slots(12, 60), { planStart: START, examDate: day(14), fillPractice: true })
+    expect(sessions.find(s => s.topicId === 'base')?.note).toBe('top builds on this')
+    const firstTop = sessions.findIndex(s => s.topicId === 'top')
+    expect(sessions[firstTop]!.kind).toBe('LEARN')
+  })
+
+  it('gives a demanding topic more time than a light one', () => {
+    expect(learningNeed(topic('hard', { effort: 3 }))).toBeGreaterThan(learningNeed(topic('light', { effort: 1 })))
+  })
+
   it('books extra time for a fully studied but weak topic as revision, with a note', () => {
     const weak = topic('w', { estimatedMinutes: 60, completedMinutes: 60, mastery: 30 })
     const { sessions } = buildPlan([weak], slots(10), { planStart: START, examDate: day(10) })

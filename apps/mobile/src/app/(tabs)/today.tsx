@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { router } from 'expo-router'
 import {
@@ -16,7 +16,9 @@ import {
 import { ReminderInvite } from '@/components/ReminderInvite'
 import { Grid } from '@/components/Wide'
 import { record, timeZone } from '@/lib/api'
-import type { StudySession } from '@/lib/types'
+import { arrangeTopics } from '@/lib/arrange-topics'
+import { relativeDay } from '@/lib/study-week'
+import type { MovedSession, StudySession } from '@/lib/types'
 import { useLoad } from '@/lib/use-load'
 
 const KIND = { LEARN: 'Learn', REVIEW: 'Review', REVISION: 'Final revision' } as const
@@ -28,13 +30,38 @@ const FEELINGS = [
   { value: 5, label: 'Could teach it' },
 ]
 
+const dayName = (iso: string) => {
+  const today = new Intl.DateTimeFormat('en-CA').format(new Date())
+  const name = relativeDay(iso.slice(0, 10), today)
+  return /^(Today|Tomorrow|Yesterday)$/.test(name) ? name.toLowerCase() : name
+}
+// Topics are put in order once per outline; asking again while the app is open would change nothing
+let arranged = false
+
 export default function Today() {
   const today = useLoad<StudySession[]>(`/study/sessions/today?timeZone=${timeZone()}`)
-  const overdue = useLoad<{ id: string }[]>(`/study/sessions/overdue?timeZone=${timeZone()}`)
+  // After today's list, because opening Today on a new day is what moves missed study
+  const after = today.data || today.error ? timeZone() : null
+  const overdue = useLoad<{ id: string }[]>(after && `/study/sessions/overdue?timeZone=${after}`)
+  const moved = useLoad<MovedSession[]>(after && `/study/sessions/moved?timeZone=${after}`)
   const [finishing, setFinishing] = useState<string | null>(null)
   const [feeling, setFeeling] = useState<number | null>(null)
   const sessions = today.data ?? []
   const done = sessions.filter((s) => s.status === 'COMPLETED').length
+  // Yesterday's list can still be showing when these first load, so look again once today's arrives
+  const reloadMoved = moved.reload
+  const reloadOverdue = overdue.reload
+  useEffect(() => {
+    if (!today.data) return
+    void reloadMoved()
+    void reloadOverdue()
+  }, [today.data, reloadMoved, reloadOverdue])
+  const loaded = !!today.data?.length
+  useEffect(() => {
+    if (!loaded || arranged) return
+    arranged = true
+    void arrangeTopics()
+  }, [loaded])
   const minutes = sessions
     .filter((s) => s.status !== 'COMPLETED')
     .reduce((sum, s) => sum + s.estimatedMinutes, 0)
@@ -55,8 +82,7 @@ export default function Today() {
       top
       wide
       refresh={() => {
-        void today.refresh()
-        void overdue.reload()
+        void today.refresh().then(() => Promise.all([overdue.reload(), moved.reload()]))
       }}
       refreshing={today.refreshing}
     >
@@ -106,6 +132,24 @@ export default function Today() {
         </Card>
       )}
       {done > 0 && <ReminderInvite />}
+      {!!moved.data?.length && (
+        <Card>
+          <T kind="strong">We moved what you missed</T>
+          {moved.data.slice(0, 4).map((m) => (
+            <T key={m.id} kind="small" tone="muted">
+              <T kind="small">{m.topic.name}</T>{' '}
+              {m.to
+                ? `was for ${dayName(m.from)}, now ${dayName(m.to)}`
+                : `was for ${dayName(m.from)}. There is no free time left for it in your plan`}
+            </T>
+          ))}
+          {moved.data.length > 4 && (
+            <T kind="small" tone="muted">
+              and {moved.data.length - 4} more
+            </T>
+          )}
+        </Card>
+      )}
       {!!overdue.data?.length && (
         <Notice tone="warn">
           {`${overdue.data.length} unfinished from earlier days. Open your study plan to move ${overdue.data.length === 1 ? 'it' : 'them'} to later days.`}
@@ -137,6 +181,11 @@ export default function Today() {
               <T kind="small" tone="muted">
                 {s.course.title}
               </T>
+              {!!s.note && !complete_ && (
+                <T kind="small" tone="muted">
+                  {s.note}
+                </T>
+              )}
               {!complete_ && finishing !== s.id && (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
                   <Button

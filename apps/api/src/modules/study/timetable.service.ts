@@ -41,10 +41,13 @@ export class TimetableService {
     db: Database,
     anchor?: Date,
     ends?: Map<string, Date>,
+    replanToday = false,
   ) {
     const today = localDay(settings.timeZone)
     // Adaptations keep today's commitments; new plans default to starting today.
-    const earliest = new Date(+today + (ends || settings.startDay === 'TOMORROW' ? DAY : 0))
+    const earliest = new Date(
+      +today + ((ends ? !replanToday : settings.startDay === 'TOMORROW') ? DAY : 0),
+    )
     const from = anchor ?? earliest
     const end = ends
       ? new Date(Math.max(...[...ends.values()].map((date) => +date)))
@@ -94,12 +97,16 @@ export class TimetableService {
         OR: [
           { courseId: { notIn: ids }, studyPlan: { status: 'ACTIVE' }, status: 'NOT_STARTED' },
           { status: { in: ['COMPLETED', 'IN_PROGRESS'] } },
-          {
-            courseId: { in: ids },
-            studyPlan: { status: 'ACTIVE' },
-            status: 'NOT_STARTED',
-            scheduledDate: { gte: today, lt: new Date(+today + DAY) },
-          },
+          ...(replanToday
+            ? []
+            : [
+                {
+                  courseId: { in: ids },
+                  studyPlan: { status: 'ACTIVE' as const },
+                  status: 'NOT_STARTED' as const,
+                  scheduledDate: { gte: today, lt: new Date(+today + DAY) },
+                },
+              ]),
         ],
       },
       select: {
@@ -333,7 +340,44 @@ export class TimetableService {
     }
   }
 
-  async adapt(timetableId: string, user: AuthUser, reason: string, automatic = false) {
+  /**
+   * On a new day, with something missed and nothing begun, today can still change. What was missed then comes
+   * first, instead of today opening with a topic that builds on it.
+   */
+  private async canReplanToday(db: Database, settings: TimetableDto, planIds: string[]) {
+    const today = localDay(settings.timeZone)
+    if (settings.schedulingStyle === 'TIMED') {
+      const now = new Intl.DateTimeFormat('en-GB', {
+        timeZone: settings.timeZone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(new Date())
+      if (now >= (settings.startTime ?? '18:00')) return false
+    }
+    const sessions = await db.studySession.findMany({
+      where: {
+        studyPlanId: { in: planIds },
+        OR: [
+          { status: 'NOT_STARTED', scheduledDate: { lt: today } },
+          {
+            status: { in: ['IN_PROGRESS', 'COMPLETED'] },
+            scheduledDate: { gte: today, lt: new Date(+today + DAY) },
+          },
+        ],
+      },
+      select: { status: true },
+    })
+    return sessions.length > 0 && sessions.every((session) => session.status === 'NOT_STARTED')
+  }
+
+  async adapt(
+    timetableId: string,
+    user: AuthUser,
+    reason: string,
+    automatic = false,
+    newDay = false,
+  ) {
     await this.prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))::text`
@@ -357,10 +401,16 @@ export class TimetableService {
           tx,
           from,
           new Map(plans.map((plan) => [plan.courseId, plan.examDate])),
+          newDay &&
+            (await this.canReplanToday(
+              tx,
+              settings,
+              plans.map((plan) => plan.id),
+            )),
         )
+        const today = localDay(settings.timeZone)
         for (const plan of plans) {
           const next = prepared.plans.find((course) => course.courseId === plan.courseId)!
-          const today = new Date(+prepared.earliest - DAY)
           await tx.studySession.updateMany({
             where: { studyPlanId: plan.id, status: 'NOT_STARTED', scheduledDate: { lt: today } },
             data: { status: 'MISSED' },
@@ -441,6 +491,7 @@ export class TimetableService {
         plan.timetableId!,
         user,
         'Daily review of progress and unfinished study',
+        true,
         true,
       )
     }

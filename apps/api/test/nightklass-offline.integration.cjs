@@ -157,6 +157,60 @@ test('finishing a topic’s quiz ticks it off today’s plan, and only that topi
   assert.ok(missed)
 })
 
+test('a missed topic leads the next study day, Today says so, and the course order is respected', async () => {
+  const user = await learner('missed'), c = await course(user)
+  await prisma.course.update({ where: { id: c.id }, data: { createdAt: long } })
+  const names = ['Optics', 'Lenses', 'Telescopes']
+  const [optics, lenses, scopes] = await Promise.all(names.map((name, i) => prisma.topic.create({ data: { courseId: c.id, name, order: i + 1, estimatedMinutes: 45 } })))
+  // Best learned as Optics, Waves, Lenses, Telescopes
+  const step = (id, needs) => ({ id, needs, effort: 2 })
+  await prisma.course.update({ where: { id: c.id }, data: { studyOrder: { key: 'test', topics: [step(optics.id, []), step(c.topic.id, [optics.id]), step(lenses.id, [c.topic.id]), step(scopes.id, [lenses.id])] } } })
+  const settings = { courses: [{ courseId: c.id }], schedulingStyle: 'DAILY', weeklyHours: 7, dailyMinutes: 60, maxCoursesPerDay: 1, weeks: 4, studyDays: [0, 1, 2, 3, 4, 5, 6], timeZone: 'UTC', autoAdjust: true }
+  const applied = await call('/study/timetables/apply', user.token, settings)
+  assert.ok(applied.status < 300, JSON.stringify(applied.body))
+  const today = () => call('/study/sessions/today?timeZone=UTC', user.token)
+  const moved = async () => (await call('/study/sessions/moved?timeZone=UTC', user.token)).body
+  assert.equal((await today()).body[0].topic.name, 'Optics')
+  assert.deepEqual(await moved(), [])
+
+  // A day passes with nothing studied
+  const plan = await prisma.studyPlan.findFirst({ where: { studentId: user.id, status: 'ACTIVE' } })
+  const yesterday = new Date(Date.now() - DAY).toISOString().slice(0, 10)
+  const passDay = async () => {
+    for (const s of await prisma.studySession.findMany({ where: { studyPlanId: plan.id }, orderBy: { scheduledDate: 'asc' } }))
+      await prisma.studySession.update({ where: { id: s.id }, data: { scheduledDate: new Date(+s.scheduledDate - DAY) } })
+    const { schedulingPreferences } = await prisma.studyPlan.findUnique({ where: { id: plan.id } })
+    await prisma.studyPlan.update({ where: { id: plan.id }, data: { startDate: new Date(yesterday), schedulingPreferences: { ...schedulingPreferences, anchorStart: yesterday, lastAutoAdjustedDay: yesterday } } })
+  }
+  await passDay()
+  const next = (await today()).body
+  assert.equal(next[0].topic.name, 'Optics', 'the missed topic comes back today, before what builds on it')
+  const told = await moved()
+  assert.equal(told[0].topic.name, 'Optics'); assert.equal(told[0].from.slice(0, 10), yesterday)
+  assert.equal(told[0].to.slice(0, 10), new Date().toISOString().slice(0, 10))
+  assert.deepEqual((await call('/study/sessions/overdue?timeZone=UTC', user.token)).body, [])
+  // Opening Today again changes nothing
+  assert.deepEqual((await today()).body.map(s => s.id), next.map(s => s.id))
+
+  // Once studied there is nothing left to say, and its first review is booked
+  const learn = next.filter(s => s.topic.name === 'Optics')
+  for (const s of learn) assert.ok((await call(`/study/sessions/${s.id}/complete`, user.token, { confidenceRating: 4 })).status < 300)
+  assert.ok(!(await moved()).some(m => m.topic.name === 'Optics'))
+  const review = await prisma.studySession.findFirst({ where: { studyPlanId: plan.id, topicId: optics.id, kind: 'REVIEW', status: 'NOT_STARTED' }, orderBy: { scheduledDate: 'asc' } })
+  assert.ok(review, 'a finished topic keeps its spaced review after a rebuild')
+
+  // With work already done today, a new miss waits for tomorrow instead of changing today
+  const before = (await today()).body.map(s => s.id)
+  await call(`/study/plans/${plan.id}/adapt`, user.token, {})
+  assert.deepEqual((await today()).body.map(s => s.id), before)
+
+  // Nobody else can see or arrange it, and an AI failure leaves the plan standing
+  const other = await learner('nosy')
+  assert.deepEqual((await call('/study/sessions/moved?timeZone=UTC', other.token)).body, [])
+  assert.deepEqual((await call('/study/topic-order', other.token, { courseIds: [c.id] })).body, { arranged: 0 })
+  assert.deepEqual((await prisma.course.findUnique({ where: { id: c.id } })).studyOrder.key, 'test')
+})
+
 test('a download has the newest lesson, only its own quiz, and nothing secret', async () => {
   const user = await learner('download'), c = await course(user)
   const mine = await c.question(['nightklass-self-quiz', `lesson:${c.lesson.id}`])

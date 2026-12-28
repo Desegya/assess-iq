@@ -23,6 +23,7 @@ import { SetAvailabilityDto } from './dto/set-availability.dto'
 import { TimetableService } from './timetable.service'
 import { TimetableDto } from './dto/timetable.dto'
 import { GeneratePlanDto, SetExamDateDto, StudyDayQueryDto } from './dto/generate-plan.dto'
+import { TopicOrderDto } from './dto/topic-order.dto'
 import { CompleteSessionDto } from './dto/complete-session.dto'
 import { GenerateQuizDto } from './dto/generate-quiz.dto'
 import { SubmitQuizDto } from './dto/submit-quiz.dto'
@@ -96,6 +97,20 @@ export class StudyController {
   @Get('sessions/overdue')
   getOverdueSessions(@CurrentUser() user: AuthUser, @Query() query: StudyDayQueryDto) {
     return this.studyService.getOverdueSessions(user, query.timeZone)
+  }
+
+  @Get('sessions/moved')
+  @ApiOperation({ summary: 'Missed study that was moved today, with its new day' })
+  getMovedSessions(@CurrentUser() user: AuthUser, @Query() query: StudyDayQueryDto) {
+    return this.studyService.getMovedSessions(user, query.timeZone)
+  }
+
+  @AiThrottle()
+  @FeatureAccess('studyPlans')
+  @Post('topic-order')
+  @ApiOperation({ summary: 'Work out the easiest order to learn each course, and rearrange the current timetable' })
+  arrangeCourses(@Body() dto: TopicOrderDto, @CurrentUser() user: AuthUser) {
+    return this.studyService.arrangeCourses(dto.courseIds, user)
   }
 
   @Post('sessions/:id/complete')

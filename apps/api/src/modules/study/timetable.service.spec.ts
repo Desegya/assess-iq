@@ -27,7 +27,10 @@ function setup() {
   }))
   let scores: Record<string, number> = {}
   const db: any = {
-    course: { findMany: vi.fn().mockResolvedValue(courses) },
+    course: {
+      findMany: vi.fn().mockResolvedValue(courses),
+      findUnique: vi.fn().mockResolvedValue({ studyOrder: null }),
+    },
     topic: {
       findMany: vi.fn(async (query: any) => [
         {

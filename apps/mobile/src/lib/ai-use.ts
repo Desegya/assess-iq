@@ -1,6 +1,7 @@
 /** Requests the server answers by sending a student's study to its AI provider. */
 const AI_WORK = [
   /^\/study\/course-suggestions$/,
+  /^\/study\/topic-order$/,
   /^\/study\/courses\/[^/]+\/(chat|outline\/.+|topics\/suggest)$/,
   /^\/study\/topics\/[^/]+\/(quiz|flashcards)\/generate$/,
   /^\/learning\/topics\/[^/]+\/lesson\/generate$/,

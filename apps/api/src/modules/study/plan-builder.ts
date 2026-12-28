@@ -12,6 +12,12 @@ export interface PlanTopic {
   confidence: number | null
   // Learning minutes already completed for this topic in earlier sessions
   completedMinutes: number
+  // When it was last studied or quizzed, and how many times it has been revised
+  lastStudied?: Date | null
+  reviewsDone?: number
+  // From the course's study order: topics it builds on, and how demanding it is (1-3)
+  needs?: string[]
+  effort?: number
 }
 
 export interface PlanSlot {
@@ -35,7 +41,8 @@ export interface PlannedSession {
 export const DEFAULT_TOPIC_MINUTES = 45
 const MIN_LEARN_MINUTES = 20
 const REVIEW_MINUTES = 20
-const REVIEW_GAP_DAYS = 7
+// Each return to a topic comes later than the last: memory holds longer every time it is refreshed
+const REVIEW_GAP_DAYS = [3, 7, 14, 30]
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // Weak topics get more time, strong ones less; low self-confidence counts like a weak quiz score
@@ -50,11 +57,21 @@ export function topicWeight(t: Pick<PlanTopic, 'mastery' | 'confidence'>): numbe
 }
 
 function baseMinutes(t: PlanTopic): number {
-  return t.estimatedMinutes ?? Math.min(120, DEFAULT_TOPIC_MINUTES + 10 * t.subtopicCount)
+  if (t.estimatedMinutes) return t.estimatedMinutes
+  const effort = t.effort === 1 ? 0.8 : t.effort === 3 ? 1.25 : 1
+  return Math.min(120, Math.round((DEFAULT_TOPIC_MINUTES + 10 * t.subtopicCount) * effort))
 }
 
 export function learningNeed(t: PlanTopic): number {
   return Math.max(0, Math.round(baseMinutes(t) * topicWeight(t)) - t.completedMinutes)
+}
+
+const isWeak = (t: PlanTopic) => t.mastery !== null && t.mastery < 50
+
+// By calendar day, so studying in the evening does not push a review a day later
+function nextReview(from: Date, level: number): Date {
+  const day = Math.floor(from.getTime() / DAY_MS) * DAY_MS
+  return new Date(day + REVIEW_GAP_DAYS[Math.min(level, REVIEW_GAP_DAYS.length - 1)]! * DAY_MS)
 }
 
 export function buildPlan(
@@ -84,58 +101,96 @@ export function buildPlan(
     for (const n of needs) n.minutes = Math.max(MIN_LEARN_MINUTES, Math.round(n.minutes * factor))
   }
 
-  // 3. Fill slots in outline order; queue a spaced review a week after each topic finishes
+  // 3. Fill slots in learning order, coming back to each finished topic at growing intervals
   const sessions: PlannedSession[] = []
-  const reviews: { topic: PlanTopic; due: Date }[] = []
+  const inNeed = new Set(needs.map(n => n.topic.id))
+  const learned = topics.filter(t => !inNeed.has(t.id))
+  // Topics finished before this (re)build keep their place in the cycle; a missed review is simply due already
+  const reviews = learned
+    .filter(t => t.lastStudied)
+    .map(topic => {
+      const level = Math.max(0, (topic.reviewsDone ?? 0) - (isWeak(topic) ? 1 : 0))
+      return { topic, level, due: nextReview(topic.lastStudied!, level) }
+    })
   let needIndex = 0
+  let practice = 0
+  let onlyReviewed = false
+  let capacityLeft = capacity
+  let needLeft = needs.reduce((sum, n) => sum + n.minutes, 0)
   const unscheduled = new Set(needs.map(n => n.topic.name))
+  const started = new Set<string>()
 
   for (const slot of learnSlots) {
     let remaining = slot.capacityMinutes
+    let reviewed = 0
     const push = (s: Omit<PlannedSession, 'scheduledDate' | 'startTime' | 'endTime' | 'weekNumber'>) => {
       const startTime = addMinutes(slot.startTime, slot.capacityMinutes - remaining)
       sessions.push({ ...s, scheduledDate: slot.date, startTime, endTime: addMinutes(startTime, s.estimatedMinutes), weekNumber: weekOf(slot.date) })
+      remaining -= s.estimatedMinutes
     }
 
-    // Due reviews first, weakest topics first, but never more than half the slot
-    reviews.sort((a, b) => (a.topic.mastery ?? 50) - (b.topic.mastery ?? 50))
-    for (let i = 0; i < reviews.length && remaining >= REVIEW_MINUTES; ) {
+    // Due reviews first, the longest overdue ahead. They never take more than half a slot that could fit both,
+    // never two whole slots in a row, and never the time that new topics still need.
+    reviews.sort((a, b) => +a.due - +b.due || (a.topic.mastery ?? 50) - (b.topic.mastery ?? 50))
+    for (let i = 0; i < reviews.length; ) {
       const r = reviews[i]!
-      if (r.due <= slot.date && remaining > slot.capacityMinutes / 2) {
-        push({ topicId: r.topic.id, kind: 'REVIEW', estimatedMinutes: REVIEW_MINUTES, note: 'Spaced review' })
-        remaining -= REVIEW_MINUTES
-        reviews.splice(i, 1)
-      } else i++
+      if (r.due > slot.date) break
+      const learning = needIndex < needs.length
+      // Under 15 minutes is too short to start something new, so the review uses it
+      const minutes = remaining - REVIEW_MINUTES < 15 ? remaining : REVIEW_MINUTES
+      if (
+        remaining < 15 ||
+        (learning &&
+          ((reviewed > 0 && reviewed + minutes > slot.capacityMinutes / 2) ||
+            (minutes === remaining && onlyReviewed) ||
+            capacityLeft - minutes < needLeft))
+      )
+        break
+      push({ topicId: r.topic.id, kind: 'REVIEW', estimatedMinutes: minutes, note: 'Spaced review' })
+      reviewed += minutes
+      capacityLeft -= minutes
+      reviews.splice(i, 1)
+      reviews.push({ topic: r.topic, level: r.level + 1, due: nextReview(slot.date, r.level + 1) })
     }
+    onlyReviewed = remaining === 0
 
     while (remaining > 0 && needIndex < needs.length) {
       const need = needs[needIndex]!
-      const chunk = Math.min(need.minutes, remaining)
+      let chunk = Math.min(need.minutes, remaining)
+      // Stop a little early rather than leave the topic a scrap to finish another day
+      const tail = need.minutes - chunk
+      if (tail > 0 && tail < 15 && chunk + tail >= 30) chunk -= 15 - tail
       // Avoid tiny leftover fragments: a sliver under 15 minutes waits for the next slot
       if (chunk < 15 && need.minutes > chunk) break
       // Time owed to a topic the student already studied fully is extra revision, not first-time learning
       const alreadyLearned = need.topic.completedMinutes >= baseMinutes(need.topic)
+      const next = needs.slice(needIndex + 1).find(n => n.topic.needs?.includes(need.topic.id))?.topic.name
+      const note = alreadyLearned
+        ? isWeak(need.topic) &&
+          `Extra revision: quiz average ${Math.round(need.topic.mastery!)}%${next ? `. ${next} builds on it` : ''}`
+        : !started.has(need.topic.id) && next && `${next} builds on this`
       push({
         topicId: need.topic.id,
         kind: alreadyLearned ? 'REVIEW' : 'LEARN',
         estimatedMinutes: chunk,
-        ...(alreadyLearned &&
-          need.topic.mastery !== null &&
-          need.topic.mastery < 50 && { note: `Extra revision: quiz average ${Math.round(need.topic.mastery)}%` }),
+        ...(note && { note }),
       })
+      started.add(need.topic.id)
       unscheduled.delete(need.topic.name)
       need.minutes -= chunk
-      remaining -= chunk
+      needLeft -= chunk
       if (need.minutes <= 0) {
-        reviews.push({ topic: need.topic, due: new Date(slot.date.getTime() + REVIEW_GAP_DAYS * DAY_MS) })
+        learned.push(need.topic)
+        reviews.push({ topic: need.topic, level: 0, due: nextReview(slot.date, 0) })
         needIndex++
       }
     }
-    if (options.fillPractice && remaining >= 15 && topics.length) {
-      const weakest = [...topics].sort((a, b) => (a.mastery ?? 40) - (b.mastery ?? 40))
-      const index = Math.floor((slot.date.getTime() - options.planStart.getTime()) / DAY_MS) % weakest.length
-      push({ topicId: weakest[index]!.id, kind: 'REVIEW', estimatedMinutes: remaining, note: 'Weekly practice and recall' })
+    // Practice is only for topics already covered; nobody can recall what they have not learned
+    if (options.fillPractice && remaining >= 15 && learned.length) {
+      const weakest = [...learned].sort((a, b) => (a.mastery ?? 40) - (b.mastery ?? 40))
+      push({ topicId: weakest[practice++ % weakest.length]!.id, kind: 'REVIEW', estimatedMinutes: remaining, note: 'Weekly practice and recall' })
     }
+    capacityLeft = learnSlots.slice(learnSlots.indexOf(slot) + 1).reduce((sum, s) => sum + s.capacityMinutes, 0)
   }
 
   // 4. Revision: weakest (or never-assessed) topics first, rotating through all of them

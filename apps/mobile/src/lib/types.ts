@@ -60,6 +60,14 @@ export interface StudySession {
   topic: Named | null
   course: CourseRef
 }
+/** Study that was missed and given a new day; `to` is null when the plan has no room left. */
+export interface MovedSession {
+  id: string
+  topic: Named
+  course: CourseRef
+  from: string
+  to: string | null
+}
 export interface Flashcard {
   id: string
   front: string

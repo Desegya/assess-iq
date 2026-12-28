@@ -27,6 +27,31 @@ interface OverdueSession {
   course: { id: string; title: string }
 }
 
+interface MovedSession {
+  id: string
+  topic: { id: string; name: string }
+  course: { id: string; title: string }
+  from: string
+  to: string | null
+}
+
+const dayOf = (iso: string) => iso.slice(0, 10)
+/** "today", "tomorrow", "yesterday" or the weekday, for a study day saved as midnight UTC. */
+function dayName(iso: string) {
+  const now = new Intl.DateTimeFormat('en-CA').format(new Date())
+  const away = Math.round((Date.parse(dayOf(iso)) - Date.parse(now)) / 86_400_000)
+  if (away === 0) return 'today'
+  if (Math.abs(away) === 1) return away > 0 ? 'tomorrow' : 'yesterday'
+  return new Intl.DateTimeFormat('en-NG', {
+    weekday: 'long',
+    ...(Math.abs(away) > 6 && { day: 'numeric', month: 'long' }),
+    timeZone: 'UTC',
+  }).format(new Date(`${dayOf(iso)}T00:00:00Z`))
+}
+
+// Each course's topics are put in order once; asking again in the same visit would change nothing
+let arranged = false
+
 const KIND_LABEL = { LEARN: 'Learn', REVIEW: 'Review', REVISION: 'Final revision' } as const
 
 const CONFIDENCE_LABELS = [
@@ -43,6 +68,7 @@ export default function TodayPage() {
   const [error, setError] = useState<string | null>(null)
   const [confidence, setConfidence] = useState<Record<string, number>>({})
   const [overdue, setOverdue] = useState<OverdueSession[]>([])
+  const [moved, setMoved] = useState<MovedSession[]>([])
   const [saving, setSaving] = useState<string[]>([])
   const [sessionErrors, setSessionErrors] = useState<Record<string, string>>({})
 
@@ -52,25 +78,30 @@ export default function TodayPage() {
     if (failedSession && sessionErrors[failedSession]) completionErrorRef.current?.focus()
   }, [failedSession, sessionErrors])
 
-  function load() {
+  async function load() {
+    const zone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)
+    try {
+      // First, because opening Today on a new day is what moves missed study
+      setSessions(await api.get<Session[]>(`/study/sessions/today?timeZone=${zone}`))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load today’s sessions')
+    }
     api
-      .get<Session[]>(
-        `/study/sessions/today?timeZone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`,
-      )
-      .then(setSessions)
-      .catch((err) =>
-        setError(err instanceof Error ? err.message : 'Failed to load today’s sessions'),
-      )
-    api
-      .get<OverdueSession[]>(
-        `/study/sessions/overdue?timeZone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`,
-      )
+      .get<OverdueSession[]>(`/study/sessions/overdue?timeZone=${zone}`)
       .then(setOverdue)
+      .catch(() => undefined)
+    api
+      .get<MovedSession[]>(`/study/sessions/moved?timeZone=${zone}`)
+      .then(setMoved)
       .catch(() => undefined)
   }
 
   useEffect(() => {
-    load()
+    void load()
+    if (arranged) return
+    arranged = true
+    // Rearranges later days only, so nothing on this page changes under the student
+    api.post('/study/topic-order', {}).catch(() => undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -131,6 +162,30 @@ export default function TodayPage() {
               finish; opening a lesson alone does not mark it done.
             </p>
           )}
+        </div>
+      )}
+
+      {moved.length > 0 && (
+        <div data-focus-distraction className="card mb-4 p-4 text-sm text-slate-700">
+          <p className="font-semibold">We moved what you missed</p>
+          <ul className="mt-2 space-y-1">
+            {moved.slice(0, 4).map((m) => (
+              <li key={m.id}>
+                <span className="font-medium">{m.topic.name}</span>{' '}
+                <span className="text-slate-500">
+                  {m.to
+                    ? `was for ${dayName(m.from)}, now ${dayName(m.to)}`
+                    : `was for ${dayName(m.from)}. There is no free time left for it in your plan`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {moved.length > 4 && (
+            <p className="mt-1 text-slate-500">and {moved.length - 4} more</p>
+          )}
+          <Link href="/study-plan" className="mt-2 inline-block font-semibold text-violet-700">
+            See your study plan
+          </Link>
         </div>
       )}
 

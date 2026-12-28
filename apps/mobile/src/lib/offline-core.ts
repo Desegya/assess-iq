@@ -429,7 +429,7 @@ export class Offline {
       return topicId && (this.load<SavedLesson>(`lesson-${topicId}.json`)?.speech ?? undefined)
     }
     if (route === TODAY) return this.today()
-    if (route === '/study/sessions/overdue') return []
+    if (route === '/study/sessions/overdue' || route === '/study/sessions/moved') return []
 
     const course = COURSE.exec(route)
     if (course && this.packs[course[1]!]) {

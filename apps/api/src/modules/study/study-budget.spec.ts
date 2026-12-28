@@ -12,6 +12,10 @@ function setup() {
         .mockResolvedValue([{ id: 'topic', name: 'Cells', estimatedMinutes: 45, subTopics: [] }]),
     },
     topicMastery: { findMany: vi.fn().mockResolvedValue([]) },
+    course: {
+      findUnique: vi.fn().mockResolvedValue({ studyOrder: null }),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     studySession: { findMany: vi.fn().mockResolvedValue([]) },
     studyAvailability: {
       findMany: vi.fn(() => {
