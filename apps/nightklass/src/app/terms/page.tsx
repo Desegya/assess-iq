@@ -4,7 +4,7 @@ import { COMPANY_NAME, SUPPORT_EMAIL } from '@/lib/company'
 
 export const metadata: Metadata = { title: 'Terms of use' }
 
-const UPDATED = '13 December 2026'
+const UPDATED = '28 December 2026'
 
 function Section({
   id,
@@ -143,6 +143,34 @@ export default function TermsPage() {
           these terms. This does not affect any rights you have under Nigerian consumer protection
           law.
         </p>
+      </Section>
+
+      <Section id="refer" title="Refer and earn">
+        <p>This applies when Refer and earn is open. Your page in the app shows the current rates.</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            You earn when someone new signs up through your invite and buys a pass. The rate is the
+            one in force on the day they pay. Later changes do not affect money already earned.
+          </li>
+          <li>
+            Earnings wait for the number of days shown before you can withdraw them. If the sale is
+            refunded or reversed, the earning is taken back, including from later earnings if it was
+            already paid to you.
+          </li>
+          <li>
+            Withdrawals go to a Nigerian bank account and are checked by us first. We may refuse
+            earnings from accounts you control yourself, misleading adverts, spam or fraud.
+          </li>
+          <li>Any tax on what you earn is yours to handle.</li>
+          <li>
+            If you are under 18, a parent or guardian must agree to you taking part and to the bank
+            account used.
+          </li>
+          <li>
+            We may change or close the programme. Money you had already earned can still be withdrawn
+            once it reaches the minimum. Unpaid earnings end if you delete your account.
+          </li>
+        </ul>
       </Section>
 
       <Section title="Availability and changes to the service">

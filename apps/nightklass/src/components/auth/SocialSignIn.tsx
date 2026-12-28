@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth, type AuthUser } from '@/contexts/auth-context'
 import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 import { hasSocial, type SocialProof } from '@/lib/social'
+import { inviteCode } from '@/lib/invite'
 import { Agreement } from './Agreement'
 import { SocialButtons } from './SocialButtons'
 
@@ -89,7 +90,7 @@ export function SocialSignIn() {
           void send(
             ask.proof,
             ask.what === 'NEW_ACCOUNT'
-              ? { privacyNoticeVersion: PRIVACY_NOTICE_VERSION }
+              ? { privacyNoticeVersion: PRIVACY_NOTICE_VERSION, referralCode: inviteCode() }
               : { password },
           )
         }}

@@ -96,6 +96,7 @@ export default function PremiumPage() {
     <PassPicker
       plans={plans}
       member={!!until}
+      friendDiscountPercent={me.friendDiscountPercent}
       catalogue={access.catalogue}
       code={code}
       onCode={(value) => {

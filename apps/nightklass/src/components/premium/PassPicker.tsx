@@ -4,6 +4,7 @@ import { limitText, naira, perDay, visibleLimits, type Catalogue, type PlanId, t
 interface Props {
   plans: Plans
   member: boolean
+  friendDiscountPercent?: number | null
   catalogue?: Catalogue
   code: string
   onCode: (code: string) => void
@@ -36,6 +37,12 @@ export function PassPicker(props: Props) {
           ? 'New days start when your current pass ends, so you never lose any.'
           : 'Both passes include everything in Premium. Pay by card, transfer or USSD.'}
       </p>
+
+      {!!props.friendDiscountPercent && (
+        <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
+          Your friend’s invite gives you <strong>{props.friendDiscountPercent}% off</strong> your first pass. We take it off before you pay.
+        </p>
+      )}
 
       {!plans.paymentsEnabled && (
         <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
@@ -79,9 +86,9 @@ export function PassPicker(props: Props) {
       <p className="mt-3 text-xs text-slate-500">You’ll see the final price before you pay anything.</p>
 
       <details className="mt-3 text-sm" open={!plans.paymentsEnabled || undefined}>
-        <summary className="w-fit cursor-pointer font-medium text-violet-700">Have a discount code?</summary>
+        <summary className="w-fit cursor-pointer font-medium text-violet-700">Have a discount or invite code?</summary>
         <label className="mt-3 block max-w-md">
-          Discount code (optional)
+          Discount or invite code (optional)
           <input
             className="input-base mt-2"
             value={code}
@@ -136,7 +143,7 @@ function Review({
       </p>
       {quote.discountKobo > 0 && (
         <p className="text-sm text-emerald-700">
-          Discount: {naira(quote.discountKobo / 100)} from {naira(quote.baseAmountKobo / 100)}
+          {quote.friendDiscount ? 'Friend invite discount' : 'Discount'}: {naira(quote.discountKobo / 100)} from {naira(quote.baseAmountKobo / 100)}
         </p>
       )}
       <button className="btn-primary w-full" disabled={busy} onClick={onConfirm}>

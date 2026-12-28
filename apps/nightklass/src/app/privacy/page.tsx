@@ -38,7 +38,7 @@ export default function PrivacyPage() {
       <Section title="Payment records after account deletion">
         <p>
           Deleting your account removes your learning data and anonymizes your account profile.
-          Payment, pass and administrator audit records remain linked to the anonymized account
+          Payment, pass, withdrawal (including the bank account paid) and administrator audit records remain linked to the anonymized account
           record for accounting and payment support. Your account export includes your payment and
           pass history.
         </p>
@@ -70,6 +70,11 @@ export default function PrivacyPage() {
           <li>
             Payment records: pass type, payment reference, amount, discount, outcome and access
             dates. Paystack handles paid checkout; Nightklass does not collect your card details.
+          </li>
+          <li>
+            If you use Refer and earn: who joined through your invite, what you earned, and the bank
+            account you add for withdrawals. A friend who invited you sees your first name, when you
+            joined and what they earned from your purchase, which can show that you bought a pass.
           </li>
           <li>Exam goals: WAEC or JAMB, exam year, series and the subjects you choose.</li>
           <li>
@@ -124,6 +129,10 @@ export default function PrivacyPage() {
             short-lived links.
           </li>
           <li>OpenAI — processes text for AI features, as described above.</li>
+          <li>
+            Paystack — takes payments, checks the name on a bank account you add and sends your Refer
+            and earn withdrawals.
+          </li>
           <li>Resend — sends account emails such as password resets.</li>
           <li>
             Google and Apple — confirm who you are, only if you choose to sign in with them.

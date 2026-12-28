@@ -23,6 +23,7 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: '/admin/activity', label: 'Learning activity', icon: 'chart' },
   { href: '/admin/reports', label: 'Content reports', icon: 'chat' },
   { href: '/admin/monetization', label: 'Plans & access', icon: 'cards' },
+  { href: '/admin/referrals', label: 'Refer & earn', icon: 'user' },
   { href: '/admin/operations', label: 'Operations', icon: 'chart' },
   { href: '/admin/audit', label: 'Audit history', icon: 'clock' },
   { href: '/admin/access', label: 'Admin access', icon: 'user' },

@@ -161,7 +161,7 @@ export function AdminOperations() {
           <section className="card space-y-3 p-5">
             <h2 className="font-semibold">Switches and limits</h2>
             <p className="text-xs text-slate-500">Only owners can change these. Every change is recorded in the audit history.</p>
-            {summary.data.settings.map((s) => (
+            {summary.data.settings.filter((s) => !s.key.startsWith('referrals.')).map((s) => (
               <div key={s.key} className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="min-w-72">{LABELS[s.key] ?? s.key}</span>
                 {typeof s.value === 'boolean' ? (

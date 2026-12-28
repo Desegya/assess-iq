@@ -38,6 +38,7 @@ const ICONS = {
   flashcards: 'M4 6a2 2 0 012-2h9l5 5v9a2 2 0 01-2 2H6a2 2 0 01-2-2V6z M14 4v5h5',
   gpa: 'M9 7h6m-6 4h6m-6 4h3M5 3h14a1 1 0 011 1v16a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z',
   profile: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
+  refer: 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7m0 0H7.5a2.5 2.5 0 110-5C11 2 12 7 12 7zm0 0h4.5a2.5 2.5 0 100-5C13 2 12 7 12 7z',
   premium: 'M5 16l-2-9 5 4 4-7 4 7 5-4-2 9H5zm0 4h14',
 }
 
@@ -70,6 +71,8 @@ const NAV_SECTIONS = [
     items: [
       { href: '/onboarding', label: 'Profile', icon: ICONS.profile },
       { href: '/premium', label: 'Premium', icon: ICONS.premium },
+      // Shown only while refer and earn is running, or to someone with earnings
+      { href: '/refer', label: 'Refer & earn', icon: ICONS.refer },
       { href: '/account', label: 'Account & privacy', icon: ICONS.profile },
       { href: '/guide', label: 'Quick guide', icon: ICONS.courses },
     ],
@@ -91,6 +94,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const api = useApi()
   const [dueCount, setDueCount] = useState(0)
   const [examLearner, setExamLearner] = useState(false)
+  const [referOpen, setReferOpen] = useState(false)
   const studyRoute =
     /^\/topics\/[^/]+\/(learn|quiz)$/.test(pathname) ||
     ['/today', '/flashcards', '/exam-preparation/practice', '/exam-preparation/mocks'].includes(
@@ -111,10 +115,19 @@ function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [api, pathname])
 
+  useEffect(() => {
+    api
+      .get<{ open: boolean }>('/referrals/open')
+      .then((r) => setReferOpen(r.open === true))
+      .catch(() => undefined)
+  }, [api])
+
   const navSections = NAV_SECTIONS.map((section) => ({
     ...section,
     items: section.items.filter((item) =>
-      examLearner
+      item.href === '/refer'
+        ? referOpen
+        : examLearner
         ? item.href !== '/gpa' && item.href !== '/courses'
         : item.href !== '/exam-preparation',
     ),
@@ -298,6 +311,25 @@ function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           )}
           {children}
+          {/* Phones have no side menu, so Home carries the pages missing from the tab bar */}
+          {pathname === '/dashboard' && (
+            <nav aria-label="More pages" className="card mt-8 divide-y divide-nk-line lg:hidden">
+              {navSections
+                .flatMap((section) => section.items)
+                .filter((item) => ['/study-plan', '/premium', '/refer', '/account'].includes(item.href))
+                .map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="flex min-h-14 items-center gap-3 px-5 text-sm font-medium"
+                  >
+                    <Icon d={item.icon} />
+                    <span className="flex-1">{item.label}</span>
+                    <ProductIcon name="arrow" className="h-4 w-4 text-nk-muted" />
+                  </Link>
+                ))}
+            </nav>
+          )}
         </main>
       </div>
       <nav

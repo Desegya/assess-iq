@@ -21,6 +21,8 @@ export interface Quote {
   baseAmountKobo: number
   amountKobo: number
   discountKobo: number
+  /** The discount is for joining through a friend, not from a code */
+  friendDiscount?: boolean
   days: number
   benefits: Limits
   expiresAt: string
@@ -34,6 +36,8 @@ export interface Access {
 export interface Me {
   premium: boolean
   premiumUntil: string | null
+  /** Off the first pass for someone a friend invited */
+  friendDiscountPercent?: number | null
   payments: {
     reference: string
     plan: PlanId

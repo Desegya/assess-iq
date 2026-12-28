@@ -2,6 +2,8 @@
 
 import { PRIVACY_NOTICE_VERSION } from '@/lib/privacy'
 import { Suspense, useState } from 'react'
+import { InviteNote } from './InviteNote'
+import { inviteCode } from '@/lib/invite'
 import { Agreement } from './Agreement'
 import { SocialSignIn } from './SocialSignIn'
 import { Icon } from '@/components/product/Icon'
@@ -49,6 +51,7 @@ export function RegisterForm() {
           email: form.email,
           password: form.password,
           privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+          referralCode: inviteCode(),
         }),
       })
 
@@ -80,6 +83,8 @@ export function RegisterForm() {
           No school or organisation needed — just you and your goals.
         </p>
       </div>
+
+      <InviteNote />
 
       <Suspense fallback={null}>
         <SocialSignIn />
