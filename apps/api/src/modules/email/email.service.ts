@@ -44,10 +44,10 @@ export class EmailService {
 
   private brand(app: ProductApp): EmailBrand {
     if (app === 'kwikeval') {
-      return { name: 'KwikEval', wordmark: ['Kwik', 'Eval'], siteUrl: this.kwikevalUrl(), tagline: 'Quick, fair tests for your class' }
+      return { name: 'KwikEval', siteUrl: this.kwikevalUrl(), tagline: 'Quick, fair tests for your class' }
     }
     const reset = new URL(this.config.get<string>('PASSWORD_RESET_URL', 'http://localhost:3002/reset-password'))
-    return { name: 'Nightklass', wordmark: ['Night', 'klass'], siteUrl: reset.origin, tagline: 'Your personal study coach' }
+    return { name: 'NightKlass', siteUrl: reset.origin, tagline: 'Your personal study coach' }
   }
 
   private link(app: ProductApp, path: 'reset-password' | 'verify-email', token: string) {
@@ -90,6 +90,7 @@ export class EmailService {
       greeting: `Hi ${name},`,
       paragraphs: [`We received a request to reset the password for your ${brand.name} account.`],
       button: { label: 'Choose a new password', url: this.link(app, 'reset-password', token) },
+      showLink: true,
       note: 'This link works once and expires in 30 minutes. Resetting signs you out on every device.',
       footer: 'If you did not ask for this, you can ignore this email; your password will not change.',
     })
@@ -111,8 +112,9 @@ export class EmailService {
               'Welcome to KwikEval. Confirm this is your email address so you can join your classes.',
               'Most lecturers only let in students with a confirmed school email.',
             ]
-          : ['Welcome to Nightklass. Confirm this email address so you can recover your account if you forget your password.'],
+          : ['Welcome to NightKlass. Confirm this email address so you can recover your account if you forget your password.'],
       button: { label: 'Confirm my email', url: this.link(app, 'verify-email', token) },
+      showLink: true,
       note: 'This link expires in 48 hours.',
       footer: `You are receiving this because this address was used to sign up for ${brand.name}. If that wasn't you, ignore this email.`,
     })

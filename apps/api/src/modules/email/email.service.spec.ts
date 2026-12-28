@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { EmailService } from './email.service'
+import { renderEmail } from './email-templates'
 
 function service(env: Record<string, string | undefined>) {
   const config = { get: (key: string, fallback?: string) => env[key] ?? fallback }
@@ -56,5 +57,19 @@ describe('EmailService', () => {
     } finally {
       process.env.NODE_ENV = prev
     }
+  })
+
+  it('puts the unsubscribe link in both versions, after the main link', () => {
+    const { html, text } = renderEmail(
+      { name: 'NightKlass', siteUrl: 'https://nightklass.com', tagline: 'Your personal study coach' },
+      {
+        preview: 'p', heading: 'h', greeting: 'Hi Ada,', paragraphs: ['One topic is due.'],
+        button: { label: 'Start', url: 'https://nightklass.com/today' },
+        footer: 'You asked for study reminders.',
+        unsubscribe: { label: 'Stop these', url: 'https://nightklass.com/stop?a=1&b=2', settingsUrl: 'https://nightklass.com/account' },
+      },
+    )
+    expect(html).toContain('href="https://nightklass.com/stop?a=1&amp;b=2"')
+    expect(text.match(/https:\S+/g)!.slice(0, 2)).toEqual(['https://nightklass.com/today', 'https://nightklass.com/stop?a=1&b=2'])
   })
 })
