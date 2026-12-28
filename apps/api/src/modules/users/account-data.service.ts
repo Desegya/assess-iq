@@ -61,6 +61,10 @@ export class AccountDataService {
       payments,
       passes,
       identities,
+      invites,
+      referralEarnings,
+      referralPayouts,
+      referralBankAccount,
     ] = await Promise.all([
       this.prisma.course.findMany({
         where: { ownerId: id },
@@ -155,6 +159,31 @@ export class AccountDataService {
         take,
         select: { provider: true, createdAt: true },
       }),
+      // Friends' names and emails are theirs, so only the dates are included
+      this.prisma.referral.findMany({ where: { referrerId: id }, take, select: { createdAt: true } }),
+      this.prisma.referralEarning.findMany({
+        where: { referrerId: id },
+        take,
+        select: { amountKobo: true, percent: true, availableAt: true, reversedAt: true, createdAt: true },
+      }),
+      this.prisma.referralPayout.findMany({
+        where: { userId: id },
+        take,
+        select: {
+          amountKobo: true,
+          status: true,
+          reference: true,
+          bankName: true,
+          accountNumber: true,
+          accountName: true,
+          createdAt: true,
+          paidAt: true,
+        },
+      }),
+      this.prisma.referralBankAccount.findMany({
+        where: { userId: id },
+        select: { bankName: true, accountNumber: true, accountName: true },
+      }),
     ])
     const sections = {
       courses,
@@ -174,6 +203,10 @@ export class AccountDataService {
       payments,
       passes,
       identities,
+      invites,
+      referralEarnings,
+      referralPayouts,
+      referralBankAccount,
     }
     const truncated = Object.entries(sections)
       .filter(([, rows]) => rows.length > EXPORT_CAP)
@@ -263,6 +296,12 @@ export class AccountDataService {
         await tx.course.deleteMany({ where: { ownerId: id } })
         await tx.featureUsage.deleteMany({ where: { userId: id } })
         await tx.featureOverride.deleteMany({ where: { userId: id } })
+        await tx.referralBankAccount.deleteMany({ where: { userId: id } })
+        // Not sent yet, so it never will be. Paid ones stay as payment records.
+        await tx.referralPayout.updateMany({
+          where: { userId: id, status: 'REQUESTED' },
+          data: { status: 'REJECTED', note: 'Account deleted' },
+        })
         await tx.refreshToken.deleteMany({ where: { userId: id } })
         await tx.userIdentity.deleteMany({ where: { userId: id } })
         await tx.emailToken.deleteMany({ where: { userId: id } })
@@ -270,6 +309,7 @@ export class AccountDataService {
           where: { id },
           data: {
             name: 'Deleted learner',
+            referralCode: null,
             email: `deleted-${id}@deleted.nightklass.invalid`,
             passwordHash: await hashPassword(randomBytes(32).toString('hex')),
             status: 'INACTIVE',

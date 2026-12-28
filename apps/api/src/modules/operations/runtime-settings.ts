@@ -44,6 +44,15 @@ export const SETTINGS = {
   'voice.premiumMonthlyLessons': { env: 'VOICE_PREMIUM_MONTHLY_LESSONS', type: 'number', default: 4, min: 0, max: 10_000 },
   'voice.freeMonthlyLessons': { env: 'VOICE_FREE_MONTHLY_LESSONS', type: 'number', default: 0, min: 0, max: 10_000 },
   'voice.globalMonthlyChars': { env: 'VOICE_GLOBAL_MONTHLY_CHARS', type: 'number', default: 60_000, min: 0, max: 100_000_000 },
+  // Refer and earn. Changes apply to purchases made afterwards; money already earned keeps its rate.
+  // Off stops new invites, discounts and earnings. Money already earned can still be withdrawn.
+  'referrals.enabled': { env: 'REFERRALS_ENABLED', type: 'boolean', default: false },
+  'referrals.percent': { env: 'REFERRALS_PERCENT', type: 'number', default: 20, min: 0, max: 50 },
+  'referrals.friendPercent': { env: 'REFERRALS_FRIEND_PERCENT', type: 'number', default: 10, min: 0, max: 50 },
+  // How many of each friend's purchases earn: 1 is the first only
+  'referrals.purchasesPerFriend': { env: 'REFERRALS_PURCHASES_PER_FRIEND', type: 'number', default: 1, min: 1, max: 100 },
+  'referrals.holdDays': { env: 'REFERRALS_HOLD_DAYS', type: 'number', default: 14, min: 0, max: 90 },
+  'referrals.minimumPayoutNgn': { env: 'REFERRALS_MINIMUM_PAYOUT_NGN', type: 'number', default: 1000, min: 100, max: 100_000 },
   // Oldest app builds still allowed to connect. 0 allows all; older ones are asked to update.
   'app.minimumBuildAndroid': { env: 'APP_MINIMUM_BUILD_ANDROID', type: 'number', default: 0, min: 0, max: 1_000_000 },
   'app.minimumBuildIos': { env: 'APP_MINIMUM_BUILD_IOS', type: 'number', default: 0, min: 0, max: 1_000_000 },
@@ -65,7 +74,7 @@ export function parseSetting(key: SettingKey, raw: unknown): SettingValue {
     if (raw === 'false' || raw === '0') return false
   } else if (spec.type === 'number') {
     const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw) : NaN
-    const integral = key.endsWith('Days') || key.endsWith('Requests') || key.endsWith('Chars') || key.endsWith('Lessons') || key.startsWith('app.minimumBuild')
+    const integral = key.endsWith('Days') || key.endsWith('Requests') || key.endsWith('Chars') || key.endsWith('Lessons') || key.startsWith('app.minimumBuild') || key.startsWith('referrals.')
     if (Number.isFinite(n) && (!integral || Number.isSafeInteger(n)) && n >= spec.min! && n <= spec.max!) return n
   } else if (typeof raw === 'string' && spec.values!.includes(raw)) return raw
   throw new BadRequestException(`Invalid value for ${key}`)

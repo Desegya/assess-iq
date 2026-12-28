@@ -32,6 +32,12 @@ export class RegisterStudentDto {
   @IsIn(PRODUCT_APPS)
   app?: ProductApp
 
+  /** A friend's invite code. A wrong one never stops the sign-up. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  referralCode?: string
+
   @IsOptional()
   @IsIn(SESSION_CLIENTS)
   client?: SessionClient

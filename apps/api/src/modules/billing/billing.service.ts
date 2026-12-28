@@ -16,8 +16,10 @@ import { Prisma } from '@assessiq/db'
 import { AuthUser } from '@assessiq/types'
 import { PrismaService } from '../prisma/prisma.service'
 import { RuntimeSettingsService } from '../operations/runtime-settings.service'
+import { ReferralsService } from '../referrals/referrals.service'
 import { PaystackClient, type PaystackTransaction } from './paystack.client'
 import { activePassWhere, addPass, lockPasses } from './premium'
+import { percentOf } from '../referrals/referral-rules'
 
 export type Plan = 'MONTH' | 'SEMESTER'
 
@@ -41,6 +43,7 @@ export class BillingService {
     private readonly config: ConfigService,
     private readonly entitlements: EntitlementsService,
     private readonly promotions: PromotionsService,
+    private readonly referrals: ReferralsService,
   ) {}
 
   // ─── Plans and status ──────────────────────────────────────────────────────
@@ -95,8 +98,10 @@ export class BillingService {
   }
 
   async me(user: AuthUser) {
-    const [status, payments] = await Promise.all([
+    const [status, friendDiscountPercent, payments] = await Promise.all([
       this.status(user.id),
+      // Set for someone who joined through a friend and has not bought yet
+      this.referrals.friendPercent(user.id),
       this.prisma.payment.findMany({
         where: { userId: user.id },
         orderBy: { createdAt: 'desc' },
@@ -114,7 +119,7 @@ export class BillingService {
         },
       }),
     ])
-    return { ...status, payments }
+    return { ...status, friendDiscountPercent, payments }
   }
 
   // ─── Checkout ─────────────────────────────────────────────────────────────
@@ -145,11 +150,14 @@ export class BillingService {
     )
     const durationDays = await this.days(plan)
     const policy = await this.entitlements.policy('PREMIUM')
+    // A friend's invite code typed here works like following their link
+    if (code?.trim() && (await this.referrals.claim(user, code))) code = undefined
+    const friendPercent = code?.trim() ? null : await this.referrals.friendPercent(user.id)
     const payment = await this.prisma.$transaction(async (db) => {
       // Serialise code reservations across every buyer before checking its use limits.
       const discount = code?.trim()
         ? await this.promotions.discount(db, code, user.id, plan, baseAmountKobo)
-        : { promotionId: null, discountKobo: 0, existing: null }
+        : { promotionId: null, discountKobo: percentOf(baseAmountKobo, friendPercent ?? 0), existing: null }
       if (discount.existing) return discount.existing
       const amountKobo = baseAmountKobo - discount.discountKobo
       if (amountKobo > 0 && !this.paystack.isConfigured())
@@ -177,6 +185,7 @@ export class BillingService {
       baseAmountKobo: payment.baseAmountKobo,
       amountKobo: payment.amountKobo,
       discountKobo: payment.discountKobo,
+      friendDiscount: !payment.promotionId && payment.discountKobo > 0,
       days: payment.durationDays,
       benefits: payment.benefits,
       expiresAt: payment.quoteExpiresAt,
@@ -319,6 +328,8 @@ export class BillingService {
         })
       } else if (event.event.startsWith('refund.') || event.event.startsWith('charge.dispute.')) {
         await this.settle(await this.paystack.verify(reference))
+      } else if (event.event.startsWith('transfer.')) {
+        await this.referrals.checkPayout(reference)
       }
     }
     await this.prisma.paymentEvent.update({ where: { id }, data: { processedAt: new Date() } })
@@ -347,6 +358,7 @@ export class BillingService {
           where: { paymentId: payment.id, revokedAt: null },
           data: { revokedAt: new Date() },
         })
+        await this.referrals.takeBack(db, payment.id)
         const now = new Date()
         const remaining = await db.premiumPass.findMany({
           where: { userId: payment.userId, revokedAt: null, endsAt: { gt: now } },
@@ -399,6 +411,7 @@ export class BillingService {
         return
       }
       const days = payment.durationDays ?? (await this.days(payment.plan))
+      const rates = await this.referrals.rates()
       const granted = await this.transaction(payment.userId, async (db) => {
         const claimed = await db.payment.updateMany({
           where: { id: payment.id, status: { in: ['PENDING', 'FAILED', 'REVIEW'] } },
@@ -417,6 +430,7 @@ export class BillingService {
           benefits: (payment.benefits as Prisma.InputJsonValue) ?? undefined,
           policyVersion: payment.policyVersion ?? undefined,
         })
+        await this.referrals.earn(db, payment, rates)
         return true
       })
       if (granted)

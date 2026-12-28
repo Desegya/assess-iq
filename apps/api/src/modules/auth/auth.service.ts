@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { LoginDto, type SessionClient } from './dto/login.dto'
 import { RegisterOrgDto } from './dto/register-org.dto'
 import { JoinOrgDto } from './dto/join-org.dto'
+import { ReferralsService } from '../referrals/referrals.service'
 import { RegisterStudentDto } from './dto/register-student.dto'
 import { RegisterLecturerDto } from './dto/register-lecturer.dto'
 import { AuthUser, UserRole } from '@assessiq/types'
@@ -58,6 +59,7 @@ export class AuthService {
     private readonly loginLimiter: LoginAttemptLimiter,
     private readonly email: EmailService,
     private readonly social: SocialIdentityService,
+    private readonly referrals: ReferralsService,
   ) {}
   private readonly logger = new Logger(AuthService.name)
 
@@ -336,6 +338,7 @@ export class AuthService {
         identities: { create: { provider, subject } },
       },
     })
+    await this.referrals.joined(user, dto.referralCode)
     if (!emailProven) await this.sendVerification(user.id, user.email, user.name, 'nightklass')
     return true
   }
@@ -487,6 +490,7 @@ export class AuthService {
           : {}),
       },
     })
+    await this.referrals.joined(user, dto.referralCode)
     await this.sendVerification(user.id, user.email, user.name, dto.app)
 
     const tokens = await this.generateTokenPair({

@@ -7,16 +7,15 @@ import { Module } from '@nestjs/common'
 import { RuntimeSettingsModule } from '../operations/runtime-settings.module'
 import { BillingController } from './billing.controller'
 import { BillingService } from './billing.service'
-import { PaystackClient } from './paystack.client'
+import { ReferralsModule } from '../referrals/referrals.module'
 
 @Module({
-  imports: [RuntimeSettingsModule],
+  imports: [RuntimeSettingsModule, ReferralsModule],
   controllers: [BillingController, PromotionsController, BillingAdminController],
   providers: [
     PromotionsService,
     NightklassAdminGuard,
     BillingService,
-    PaystackClient,
     BillingReconciliationService,
   ],
   exports: [BillingService],

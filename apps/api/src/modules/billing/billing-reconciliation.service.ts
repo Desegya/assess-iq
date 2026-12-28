@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common'
 import { PrismaService } from '../prisma/prisma.service'
 import { BillingService } from './billing.service'
+import { ReferralsService } from '../referrals/referrals.service'
 import { PaystackClient } from './paystack.client'
 
 @Injectable()
@@ -12,6 +13,7 @@ export class BillingReconciliationService implements OnModuleInit, OnModuleDestr
     private readonly prisma: PrismaService,
     private readonly billing: BillingService,
     private readonly provider: PaystackClient,
+    private readonly referrals: ReferralsService,
   ) {}
   onModuleInit() {
     this.timer = setInterval(() => void this.run(), 30_000)
@@ -37,7 +39,9 @@ export class BillingReconciliationService implements OnModuleInit, OnModuleDestr
         })
         if (!claim.count) continue
         try {
-          if (event.reference)
+          if (event.reference && event.event.startsWith('transfer.'))
+            await this.referrals.checkPayout(event.reference)
+          else if (event.reference)
             await this.billing.settle(await this.provider.verify(event.reference))
           await this.prisma.paymentEvent.update({
             where: { id: event.id },
@@ -85,6 +89,7 @@ export class BillingReconciliationService implements OnModuleInit, OnModuleDestr
           this.logger.warn(`event=payment_reconciliation_failed reference=${payment.reference}`)
         }
       }
+      await this.referrals.checkSending()
     } catch {
       this.logger.error('event=payment_reconciliation_unavailable')
     } finally {

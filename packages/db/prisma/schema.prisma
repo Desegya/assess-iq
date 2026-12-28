@@ -318,6 +318,14 @@ model User {
   payments       Payment[]
   premiumPasses  PremiumPass[] @relation("PremiumPassHolder")
   premiumGrants  PremiumPass[] @relation("PremiumPassGrantedBy")
+  // Refer and earn: this learner's own invite code, made when they first open the page
+  referralCode   String?       @unique
+  invitedBy      Referral?     @relation("ReferralFriend")
+  invited        Referral[]    @relation("ReferralReferrer")
+  referralEarnings ReferralEarning[]
+  referralPayouts ReferralPayout[] @relation("ReferralPayoutUser")
+  referralPayoutsDecided ReferralPayout[] @relation("ReferralPayoutDecider")
+  referralBankAccount ReferralBankAccount?
   lessonAudioClips LessonAudioClip[]
   emailTokens    EmailToken[]
   examCohort     ExamCohortMember?
@@ -1546,6 +1554,7 @@ model Payment {
   updatedAt     DateTime      @updatedAt
   user          User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   pass          PremiumPass?
+  referralEarning ReferralEarning?
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@index([promotionId])
@@ -1572,6 +1581,88 @@ model PremiumPass {
   grantedBy   User?         @relation("PremiumPassGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
   @@index([userId, endsAt])
   @@map("premium_passes")
+}
+
+// ─── Refer and earn ──────────────────────────────────────────────────────────
+// Who invited whom. Written once, at sign-up or soon after, and never changed.
+
+model Referral {
+  friendId   String   @id
+  referrerId String
+  createdAt  DateTime @default(now())
+  friend     User     @relation("ReferralFriend", fields: [friendId], references: [id], onDelete: Cascade)
+  referrer   User     @relation("ReferralReferrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  @@index([referrerId, createdAt])
+  @@map("referrals")
+}
+
+// One per payment, so a payment can never earn twice. The rate is kept as it was that day.
+// What a learner can withdraw = earnings past availableAt and not reversed, minus their payouts.
+model ReferralEarning {
+  id            String    @id @default(cuid())
+  referrerId    String
+  friendId      String
+  paymentId     String    @unique
+  saleKobo      Int
+  percent       Int
+  amountKobo    Int
+  availableAt   DateTime
+  reversedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  referrer      User      @relation(fields: [referrerId], references: [id], onDelete: Restrict)
+  payment       Payment   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  @@index([referrerId, availableAt])
+  @@index([friendId])
+  @@map("referral_earnings")
+}
+
+model ReferralBankAccount {
+  userId        String   @id
+  bankCode      String
+  bankName      String
+  accountNumber String
+  accountName   String
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([bankCode, accountNumber])
+  @@map("referral_bank_accounts")
+}
+
+enum ReferralPayoutStatus {
+  REQUESTED
+  SENDING
+  PAID
+  FAILED
+  REJECTED
+}
+
+model ReferralPayout {
+  id            String               @id @default(cuid())
+  userId        String
+  amountKobo    Int
+  status        ReferralPayoutStatus @default(REQUESTED)
+  // Sent to Paystack, which refuses to pay the same reference twice
+  reference     String               @unique
+  // The account as it was when requested
+  bankCode      String
+  bankName      String
+  accountNumber String
+  accountName   String
+  recipientCode String?
+  transferCode  String?
+  needsOtp      Boolean              @default(false)
+  note          String?
+  decidedById   String?
+  decidedAt     DateTime?
+  paidAt        DateTime?
+  nextCheckAt   DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  user          User                 @relation("ReferralPayoutUser", fields: [userId], references: [id], onDelete: Restrict)
+  decidedBy     User?                @relation("ReferralPayoutDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  @@index([userId, createdAt])
+  @@index([status, nextCheckAt])
+  @@map("referral_payouts")
 }
 
 // ─── Lesson read-aloud ───────────────────────────────────────────────────────

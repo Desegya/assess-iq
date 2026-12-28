@@ -40,6 +40,12 @@ export class SocialSignInDto extends SocialProofDto {
   @IsIn([PRIVACY_NOTICE_VERSION], { message: 'Please review the current privacy notice' })
   privacyNoticeVersion?: string
 
+  /** A friend's invite code. A wrong one never stops the sign-up. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  referralCode?: string
+
   @IsOptional()
   @IsIn(SESSION_CLIENTS)
   client?: SessionClient

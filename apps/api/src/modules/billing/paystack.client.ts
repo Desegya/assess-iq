@@ -17,7 +17,27 @@ export interface PaystackTransaction {
   paidAt: string | null
 }
 
-/** Minimal Paystack REST client: one-off transactions and webhook signatures only. */
+export interface PaystackTransfer {
+  /** success, failed, reversed, pending, otp, abandoned, blocked, rejected, received, processing */
+  status: string
+  amount: number
+  transferCode: string | null
+}
+
+/**
+ * Paystack answered and said no. Any other failure (timeout, outage, 5xx) leaves the outcome
+ * unknown, which matters when money may have moved.
+ */
+export class PaystackRejected extends ServiceUnavailableException {
+  constructor(
+    readonly httpStatus: number,
+    readonly reason: string,
+  ) {
+    super("The payment provider didn't accept the request. Please try again.")
+  }
+}
+
+/** Minimal Paystack REST client: one-off transactions, transfers and webhook signatures. */
 @Injectable()
 export class PaystackClient {
   private readonly logger = new Logger(PaystackClient.name)
@@ -32,6 +52,7 @@ export class PaystackClient {
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const logged = path.split('?')[0] // queries can hold account numbers
     if (!this.isConfigured())
       throw new ServiceUnavailableException(
         "Payments aren't switched on yet. Please try again later.",
@@ -49,7 +70,7 @@ export class PaystackClient {
       })
     } catch (error) {
       this.logger.error(
-        `event=paystack_unreachable path=${path} error=${error instanceof Error ? error.message : error}`,
+        `event=paystack_unreachable path=${logged} error=${error instanceof Error ? error.message : error}`,
       )
       throw new ServiceUnavailableException(
         "We couldn't reach the payment provider. Please try again in a moment.",
@@ -62,8 +83,10 @@ export class PaystackClient {
     } | null
     if (!res.ok || !body?.status || body.data === undefined) {
       this.logger.error(
-        `event=paystack_error path=${path} http=${res.status} message=${body?.message ?? 'none'}`,
+        `event=paystack_error path=${logged} http=${res.status} message=${body?.message ?? 'none'}`,
       )
+      if (res.status >= 400 && res.status < 500 && res.status !== 429)
+        throw new PaystackRejected(res.status, body?.message ?? 'No reason given')
       throw new ServiceUnavailableException(
         "The payment provider didn't accept the request. Please try again.",
       )
@@ -111,6 +134,77 @@ export class PaystackClient {
       channel: d.channel ?? null,
       paidAt: d.paid_at ?? null,
     }
+  }
+
+  // ─── Transfers (paying learners what they earned) ─────────────────────────
+
+  async banks(): Promise<{ code: string; name: string }[]> {
+    const rows = await this.request<{ code: string; name: string; active?: boolean }[]>(
+      '/bank?country=nigeria&currency=NGN&perPage=100&use_cursor=false',
+    )
+    const seen = new Set<string>()
+    return rows
+      .filter((b) => b.active !== false && !seen.has(b.code) && seen.add(b.code))
+      .map(({ code, name }) => ({ code, name }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  /** The name the bank holds for an account number. */
+  async accountName(bankCode: string, accountNumber: string) {
+    const d = await this.request<{ account_name: string }>(
+      `/bank/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bankCode)}`,
+    )
+    return d.account_name
+  }
+
+  async createRecipient(input: { name: string; accountNumber: string; bankCode: string }) {
+    const d = await this.request<{ recipient_code: string }>('/transferrecipient', {
+      method: 'POST',
+      body: JSON.stringify({
+        type: 'nuban',
+        name: input.name,
+        account_number: input.accountNumber,
+        bank_code: input.bankCode,
+        currency: 'NGN',
+      }),
+    })
+    return d.recipient_code
+  }
+
+  /** Sends money from the Paystack balance. Paystack refuses a reference it has already used. */
+  async transfer(input: { amountKobo: number; recipientCode: string; reference: string; reason: string }) {
+    return transferResult(
+      await this.request<RawTransfer>('/transfer', {
+        method: 'POST',
+        body: JSON.stringify({
+          source: 'balance',
+          currency: 'NGN',
+          amount: input.amountKobo,
+          recipient: input.recipientCode,
+          reference: input.reference,
+          reason: input.reason,
+        }),
+      }),
+    )
+  }
+
+  async verifyTransfer(reference: string) {
+    return transferResult(
+      await this.request<RawTransfer>(`/transfer/verify/${encodeURIComponent(reference)}`),
+    )
+  }
+
+  /** Completes a transfer when the Paystack account asks for a one-time code. */
+  async finalizeTransfer(transferCode: string, otp: string) {
+    await this.request<unknown>('/transfer/finalize_transfer', {
+      method: 'POST',
+      body: JSON.stringify({ transfer_code: transferCode, otp }),
+    })
+  }
+
+  async balanceKobo() {
+    const rows = await this.request<{ currency: string; balance: number }[]>('/balance')
+    return rows.find((b) => b.currency === 'NGN')?.balance ?? 0
   }
 
   /**
@@ -228,6 +322,17 @@ export class PaystackClient {
     return keys
   }
 }
+
+interface RawTransfer {
+  status: string
+  amount: number
+  transfer_code?: string | null
+}
+const transferResult = (d: RawTransfer): PaystackTransfer => ({
+  status: d.status,
+  amount: d.amount,
+  transferCode: d.transfer_code ?? null,
+})
 
 function safeEqual(a: Buffer, b: Buffer) {
   return a.length === b.length && timingSafeEqual(a, b)
